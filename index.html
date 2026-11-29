@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112244';
+const APP_V = '2026112245';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -9105,7 +9105,7 @@ function scnWalk(id, tx, tz, d) {
   a.path = segs.map(([x, z, l]) => [x, z, Math.max(0.05, d * l / (L || 1))]);
   const f = a.path.shift(); a.w = { x0: a.x, y0: a.y, x1: sTile(f[0]), y1: sTile(f[1]), t0: SCN.tt, d: f[2] };
 }
-function scnSay(id, m) { const a = SCN.actors[id]; a.msg = m; a.msgAt = performance.now(); a.msgT = now(); }
+function scnSay(id, m) { const a = SCN.actors[id]; a.msg = m; a.msgAt = performance.now() - 3200; a.msgT = now(); }   // balon ~3 sn
 function scnTick() {
   const tt = SCN.tt = (performance.now() - SCN.t0) / 1000;
   for (const b of SCN.beats) if (!b.done && tt >= b[0]) { b.done = 1; try { b[1](); } catch (e) { console.log('scn', e); } }
@@ -9130,7 +9130,7 @@ function scnTick() {
 }
 function scnAds() {
   const f = SCN._f; if (!f || typeof AD3 === 'undefined') return;
-  for (const k in AD3) { const g = AD3[k] && AD3[k].g; if (!g) continue; const dz = g.position.z - f.z, dx = Math.abs(g.position.x - f.x); g.visible = !(dz > 0.3 && dz < 14 && dx < 6); }
+  for (const D of [AD3, typeof ADS3D !== 'undefined' ? ADS3D : {}]) for (const k in D) { const g = D[k] && D[k].g; if (g) g.visible = false; }   // sahnede panolar gizli
 }
 function scnPost() {
   const tt = SCN.tt, pt = performance.now(); let i = 0;
@@ -9350,7 +9350,7 @@ function scnStart(txt) {
 }
 function scnStop() {
   SCN.on = false; SCN.actors = {};
-  try { for (const k in AD3) if (AD3[k] && AD3[k].g) AD3[k].g.visible = true; } catch (e) { }
+  try { for (const D of [AD3, ADS3D]) for (const k in D) if (D[k] && D[k].g) D[k].g.visible = true; } catch (e) { }
   for (const m of SCN.props) scene.remove(m); SCN.props = [];
   document.body.classList.remove('scn');
   document.getElementById('hud').style.display = SCN.hudWas || ''; if (ADMIN) adminEl.style.display = SCN.admWas || 'block';
