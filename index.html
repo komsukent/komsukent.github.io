@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112242';
+const APP_V = '2026112243';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -9095,15 +9095,32 @@ function scnTick() {
     a.x = w.x0 + (w.x1 - w.x0) * e; a.y = w.y0 + (w.y1 - w.y0) * e; a.tx = a.x; a.ty = a.y; a._mv = k < 1;
     if (k >= 1) { a.w = null; if (a.sitAfter != null) { a.sit = a.sitAfter; a.sitAfter = null; } }
   }
-  const C_ = SCN.cam; let c = C_[0];
-  for (let i = 0; i < C_.length - 1; i++) if (tt >= C_[i][0]) { const a = C_[i], b = C_[i + 1], k = Math.min(1, (tt - a[0]) / Math.max(0.01, b[0] - a[0])), e = k * k * (3 - 2 * k); c = [0, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e]; }
-  if (tt >= C_[C_.length - 1][0]) c = C_[C_.length - 1];
-  SCN.zoom = c[3];
+  const C_ = SCN.cam; let px, pz, zm;
+  const last = C_[C_.length - 1];
+  if (tt >= last.t || C_.length === 1) { const p = scnCamAt(last); px = p.x; pz = p.z; zm = last.zm; }
+  else {
+    let i = 0; while (i < C_.length - 2 && tt >= C_[i + 1].t) i++;
+    const a = C_[i], b = C_[i + 1], k = tt < a.t ? 0 : Math.min(1, (tt - a.t) / Math.max(0.01, b.t - a.t)), e = k * k * (3 - 2 * k), pa = scnCamAt(a), pb = scnCamAt(b);
+    px = pa.x + (pb.x - pa.x) * e; pz = pa.z + (pb.z - pa.z) * e; zm = a.zm + (b.zm - a.zm) * e;
+  }
+  SCN.zoom = zm;
   if (tt > SCN.dur) scnStop();
-  return { x: c[1], z: c[2] };
+  return { x: px, z: pz };
 }
 function scnPost() {
-  for (const id in SCN.actors) { const a = SCN.actors[id], m = peopleMesh[id]; if (!m || a._mv || a.sit != null || a.face == null) continue; m.ry = a.face; m.g.rotation.y = a.face; }
+  const tt = SCN.tt, pt = performance.now(); let i = 0;
+  for (const id in SCN.actors) {
+    const a = SCN.actors[id], m = peopleMesh[id]; i++; if (!m || !m.g.visible) continue;
+    if (!a._mv && a.sit == null && a.face != null) { m.ry = a.face; m.g.rotation.y = a.face; }
+    if (a.danceU > tt && !a._mv) danceAnim(m, 1, pt, i % 4);
+    if (a.jumpU > tt) m.g.position.y += Math.abs(Math.sin(pt / 140)) * 0.45;
+    if (a.waveU > tt) { m.armR.rotation.x = -2.7; m.armR.rotation.z = Math.sin(pt / 110) * 0.5; } else if (m.armR) m.armR.rotation.z = 0;
+  }
+  for (const g of SCN.fx || []) {
+    const k = tt - g.userData.t0, on = k < g.userData.d + 2; g.visible = on; if (!on) continue;
+    const f = SCN._f || { x: 0, z: 0 };
+    g.children.forEach(m => { const u = m.userData; m.position.set(f.x + u.x + Math.sin(k * 2 + u.r) * 0.4, Math.max(0.05, u.y - k * u.s), f.z + u.z); m.rotation.set(k * 4 + u.r, k * 3, 0); });
+  }
 }
 function scnProp(mesh) { scene.add(mesh); SCN.props.push(mesh); }
 function scnTea(x, z) {
@@ -9112,64 +9129,185 @@ function scnTea(x, z) {
   const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 12), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
   cup.position.y = 0.1; g.add(cup); g.add(plate); g.position.set(x, 0.86, z); return g;
 }
-// ---- sahneler (karo koordinatı: 3B dünya birimi) ----
+// ---- senaryo metni → sahne ----
+const SCN_PLACES = { firin: 'firin', fırın: 'firin', karakol: 'polis', polis: 'polis', kuafor: 'kuafor', kuaför: 'kuafor', kulup: 'kulup', kulüp: 'kulup', adliye: 'adalet', adalet: 'adalet', cumhurbaşkanlığı: 'cumhur', saray: 'cumhur' };
 function scnFindHome(n) {
-  const L = n.toLowerCase().replace(/^@/, '');
+  const L = String(n).toLowerCase().replace(/^@/, '');
   const k = Object.keys(plots).find(k => plots[k] && plots[k].type === 'ev' && String(plots[k].name || '').toLowerCase() === L);
   return k ? PMAP[k] : null;
 }
-const SCENES = {
-  ev: {
-    n: '🏡 Ev arkadaşları (yan yana evler)', roles: ['1. kişi (soldaki ev)', '2. kişi (sağdaki ev)'],
-    build(N) {
-      let a = scnFindHome(N[0]), b = scnFindHome(N[1]);
-      if (!a || !b) return `Önce iki kişiye yan yana ev ver (🔑 Rezerve ev ver). Bulunamayan: ${!a ? N[0] : ''} ${!b ? N[1] : ''}`;
-      if (plotBlk(a.k) !== plotBlk(b.k)) return 'Bu iki ev aynı sokakta değil, yan yana ev ver';
-      if (a.x > b.x) [a, b] = [b, a], N = [N[1], N[0]];
-      const dz = p => p.y + p.h / 2 + 0.85, ax = a.x + a.w / 2, bx = b.x + b.w / 2, az = dz(a), bz = dz(b), sz = Math.max(az, bz) + 1.5, mx = (ax + bx) / 2, mz = (az + bz) / 2;
-      const A = scnActor(N[0], SCN_COL[0], ax, az), B = scnActor(N[1], SCN_COL[1], bx, bz);
-      SCN.dur = 12; SCN.cam = [[0, mx, mz + 0.6, 0.55], [8.2, mx, mz + 0.8, 0.5], [11.2, mx, mz + 0.4, 0.8], [12, mx, mz + 0.4, 0.8]];
-      SCN.beats = [
-        [0.4, () => { scnWalk(A, ax, sz, 1.2); scnSay(A, '🏡 Evim hazır!'); }],
-        [2.0, () => { scnWalk(B, bx, sz, 1.2); scnSay(B, '😮 Komşum sen misin?!'); }],
-        [3.6, () => { scnWalk(A, mx - 0.45, sz, 1.5); scnWalk(B, mx + 0.45, sz, 1.5); }],
-        [5.2, () => { SCN.actors[A].face = Math.PI / 2; SCN.actors[B].face = -Math.PI / 2; scnSay(A, '👋 Merhaba komşu!'); }],
-        [6.9, () => scnSay(B, '❤️ Artık yan yanayız!')],
-        [8.6, () => { scnSay(A, '🎉🎉'); scnSay(B, '🥳'); SCN.actors[A].face = 0; SCN.actors[B].face = 0; }],
-      ];
+function scnPlace(w) {   // yer adı → karo koordinatı {x,z}
+  w = String(w || '').trim(); const lw = w.toLocaleLowerCase('tr');
+  let m = lw.match(/^(-?[\d.]+),(-?[\d.]+)$/); if (m) return { x: +m[1], z: +m[2] };
+  m = lw.match(/^masa(\d)$/); if (m && KTABLES[m[1] - 1]) { const t = KTABLES[m[1] - 1]; return { x: t.x, z: t.z + 1.1 }; }
+  m = lw.match(/^bank(\d)$/); if (m && KSEATS[24 + (m[1] - 1) * 2]) { const s = KSEATS[24 + (m[1] - 1) * 2]; return { x: s.x - 0.8, z: s.z + 0.45 }; }
+  m = w.match(/^ev:@?(.+)$/i); if (m) { const p = scnFindHome(m[1]); return p ? { x: p.x + p.w / 2, z: p.y + p.h / 2 + 0.85, home: p } : null; }
+  if (lw === 'kafe' || lw === 'teras') { const t = KTABLES[1]; return { x: t.x, z: t.z + 0.6 }; }
+  const id = SCN_PLACES[lw] || lw, b = BMAP[id];
+  if (b) return { x: b.x + b.w / 2, z: b.y + b.h + 1.2 };
+  return null;
+}
+function scnRng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const scnHash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+function scnParse(txt) {
+  const out = { dur: 12, cam: [], acts: [], extras: [], colors: {} }, err = [];
+  const lines = String(txt || '').split('\n');
+  lines.forEach((raw, i) => {
+    const ln = i + 1, L = raw.replace(/\s+#.*$/, '').trim(); if (!L) return;
+    const say = L.match(/"([^"]*)"|“([^”]*)”/); const sayTxt = say ? (say[1] ?? say[2]) : null;
+    const P = L.replace(/"[^"]*"|“[^”]*”/, ' ').trim().split(/\s+/), K = P[0].toLocaleUpperCase('tr');
+    if (K === 'SAHNE') { out.dur = Math.min(60, Math.max(3, +P[1] || 12)); return; }
+    if (K === 'KAMERA') { const t = +P[1], tg = P[2], z = +(P[3] || 0.6); if (isNaN(t) || !tg) return err.push(`${ln}. satır: KAMERA <saniye> <yer/isim> <yakınlık>`); out.cam.push({ t, tg, z: Math.min(2, Math.max(0.3, z)), ln }); return; }
+    if (K === 'RENK') { if (P[1] && /^#[0-9a-f]{6}$/i.test(P[2] || '')) out.colors[P[1].replace(/^@/, '')] = P[2]; else err.push(`${ln}. satır: RENK <isim> #rrggbb`); return; }
+    if (K === 'FİGÜRAN' || K === 'FIGURAN') {
+      const m = L.match(/^\S+\s+(\S+)(?:\s+([\d.]+))?\s*:\s*(.+)$/); if (!m) return err.push(`${ln}. satır: FİGÜRAN <yer> [yarıçap]: isim1, isim2`);
+      const pl = scnPlace(m[1]); if (!pl) return err.push(`${ln}. satır: "${m[1]}" diye bir yer yok`);
+      out.extras.push({ pl, r: Math.min(12, +(m[2] || 4)), names: m[3].split(',').map(s => s.trim().replace(/^@/, '')).filter(Boolean).slice(0, 20) }); return;
     }
-  },
-  kafe: {
-    n: "☕ Falez Kafe'de çay ısmarlama", roles: ['Çay ısmarlayan', 'Misafir'],
-    build(N) {
-      const s0 = KSEATS[0], s1 = KSEATS[1], tb = KTABLES[0];
-      const A = scnActor(N[0], SCN_COL[0], 104.4, 158.6), B = scnActor(N[1], SCN_COL[2], 110.6, 158.8);
-      SCN.dur = 12; SCN.cam = [[0, tb.x, tb.z + 1.6, 0.6], [3.0, tb.x, tb.z + 0.6, 0.48], [9.5, tb.x, tb.z + 0.5, 0.45], [12, tb.x, tb.z + 0.8, 0.62]];
-      SCN.beats = [
-        [0.2, () => { scnWalk(A, s0.x - 0.45, s0.z + 0.2, 1.8); SCN.actors[A].sitAfter = 0; scnSay(A, '☕ Çay içelim mi?'); }],
-        [1.0, () => { scnWalk(B, s1.x + 0.45, s1.z + 0.2, 1.8); SCN.actors[B].sitAfter = 1; }],
-        [3.2, () => scnSay(A, '🫖 Çaylar benden!')],
-        [4.4, () => { scnProp(scnTea(tb.x - 0.3, tb.z)); scnProp(scnTea(tb.x + 0.3, tb.z)); }],
-        [4.9, () => scnSay(B, '😍 Sağ ol kardeşim!')],
-        [6.9, () => scnSay(A, '🍵 Afiyet olsun!')],
-        [8.7, () => scnSay(B, "❤️ Falez'de çay başka!")],
-      ];
+    const t = +P[0]; if (isNaN(t)) return err.push(`${ln}. satır anlaşılmadı: ${raw.trim().slice(0, 40)}`);
+    const w1 = (P[1] || '').toLocaleLowerCase('tr');
+    if (w1 === 'çay' || w1 === 'cay') { const pl = scnPlace(P[2] || 'masa1'); if (!pl) return err.push(`${ln}. satır: masa bulunamadı`); out.acts.push({ t, g: 'cay', m: +(String(P[2] || 'masa1').replace(/\D/g, '') || 1), ln }); return; }
+    if (w1 === 'konfeti') { out.acts.push({ t, g: 'konfeti', d: +(P[2] || 4), ln }); return; }
+    const who = (P[1] || '').replace(/^@/, ''), a = (P[2] || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ö/g, 'o').replace(/ğ/g, 'g');
+    if (!who || !a) return err.push(`${ln}. satır: <saniye> <isim> <hareket> şeklinde olmalı`);
+    const A = { t, who, ln };
+    if (a === 'de' || a === 'soyle') { if (sayTxt == null) return err.push(`${ln}. satır: söz tırnak içinde olmalı: de "Merhaba"`); A.a = 'de'; A.m = sayTxt; }
+    else if (a === 'yuru' || a === 'kos' || a === 'belir') {
+      const pl = scnPlace(P[3]); if (!pl) return err.push(`${ln}. satır: "${P[3] || ''}" diye bir yer yok`);
+      A.a = a; A.pl = pl; const d = +P[4]; if (!isNaN(d) && P[4]) A.d = d;
+      const rest = P.slice(4).join(' ').toLocaleLowerCase('tr'); if (rest.includes('otur')) A.sit = String(P[3]).toLowerCase();
     }
-  },
+    else if (a === 'evden') { const p = scnFindHome(who); if (!p) return err.push(`${ln}. satır: ${who} için ev yok (önce 🔑 rezerve ev ver)`); A.a = 'evden'; A.p = p; }
+    else if (a === 'otur') { A.a = 'otur'; A.sit = String(P[3] || '').toLowerCase(); if (!/^(masa\d|bank\d)$/.test(A.sit)) return err.push(`${ln}. satır: otur masa1…masa6 ya da bank1…bank6`); }
+    else if (a === 'kalk') A.a = 'kalk';
+    else if (a === 'bulus') { A.a = 'bulus'; A.to = (P[3] || '').replace(/^@/, ''); A.d = +(P[4] || 0) || null; if (!A.to) return err.push(`${ln}. satır: buluş <diğer kişi>`); }
+    else if (a === 'dans') { A.a = 'dans'; A.d = +(P[3] || 3); }
+    else if (a === 'zipla') { A.a = 'zipla'; A.d = +(P[3] || 1); }
+    else if (a === 'salla') { A.a = 'salla'; A.d = +(P[3] || 1.5); }
+    else if (a === 'kalp') { A.a = 'de'; A.m = '❤️'; }
+    else if (a === 'bak') { A.a = 'bak'; A.to = P[3]; if (!A.to) return err.push(`${ln}. satır: bak <isim/yer>`); }
+    else if (a === 'kaybol' || a === 'gir') A.a = 'kaybol';
+    else return err.push(`${ln}. satır: "${P[2]}" hareketi bilinmiyor`);
+    out.acts.push(A);
+  });
+  if (!out.acts.length && !out.extras.length) err.push('Senaryoda hiç hareket yok');
+  out.acts.sort((a, b) => a.t - b.t); out.cam.sort((a, b) => a.t - b.t);
+  return { sc: out, err };
+}
+function scnSeat(sit, who) {   // masaN/bankN → boş sandalye
+  const used = new Set(Object.values(SCN.actors).filter(a => a.name !== who).map(a => a.sit ?? a.sitAfter).filter(v => v != null));
+  let idx = [];
+  const m = sit.match(/^masa(\d)$/); if (m) idx = KSEATS.map((s, i) => [s, i]).filter(([s]) => s.tb === m[1] - 1).map(([, i]) => i);
+  const b = sit.match(/^bank(\d)$/); if (b) idx = [24 + (b[1] - 1) * 2, 25 + (b[1] - 1) * 2];
+  return idx.find(i => KSEATS[i] && !used.has(i)) ?? null;
+}
+function scnBuild(txt) {
+  const { sc, err } = scnParse(txt); if (err.length) return err.slice(0, 6).join('\n');
+  const rnd = scnRng(scnHash(txt)), ids = {};
+  const col = n => sc.colors[n] || SCN_COL[scnHash(n) % SCN_COL.length];
+  const get = (n, x, z) => ids[n] || (ids[n] = scnActor(n, col(n), x, z));
+  SCN.dur = sc.dur; SCN.beats = []; SCN.fx = [];
+  const tdist = (a, x, z) => Math.hypot(a.x / T - x, a.y / T - z);
+  for (const A of sc.acts) SCN.beats.push([A.t, () => {
+    if (A.g === 'cay') { const tb = KTABLES[A.m - 1] || KTABLES[0]; scnProp(scnTea(tb.x - 0.3, tb.z)); scnProp(scnTea(tb.x + 0.3, tb.z)); return; }
+    if (A.g === 'konfeti') { scnConfetti(A.d); return; }
+    let id = ids[A.who];
+    if (!id) { const p0 = A.pl || (A.p ? { x: A.p.x + A.p.w / 2, z: A.p.y + A.p.h / 2 + 0.85 } : scnPlace('kafe')); const far = A.a === 'yuru' || A.a === 'kos'; id = get(A.who, p0.x + (far ? (rnd() - 0.5) * 3 : 0), p0.z + (far ? 4.5 : 0)); }
+    const a = SCN.actors[id];
+    if (A.a === 'de') { scnSay(id, A.m); if (a.inside === 'scn') a.inside = null; }
+    else if (A.a === 'belir') { a.x = a.tx = sTile(A.pl.x); a.y = a.ty = sTile(A.pl.z); a.inside = null; a.w = null; if (A.sit) { const s = scnSeat(A.sit, A.who); if (s != null) a.sit = s; } }
+    else if (A.a === 'yuru' || A.a === 'kos') {
+      let tx = A.pl.x, tz = A.pl.z; let s = null;
+      if (A.sit) { s = scnSeat(A.sit, A.who); if (s != null) { const q = KSEATS[s]; tx = q.x - Math.sin(q.r) * 0.45; tz = q.z - Math.cos(q.r) * 0.45; } }
+      const d = A.d || Math.max(0.6, tdist(a, tx, tz) / (A.a === 'kos' ? 4.2 : 2.2));
+      scnWalk(id, tx, tz, d); a.sitAfter = s;
+    }
+    else if (A.a === 'evden') { const p = A.p, x = p.x + p.w / 2, z = p.y + p.h / 2 + 0.85; a.x = a.tx = sTile(x); a.y = a.ty = sTile(z); scnWalk(id, x, z + 1.4, 1.2); }
+    else if (A.a === 'otur') { const s = scnSeat(A.sit, A.who); if (s != null) { const q = KSEATS[s]; scnWalk(id, q.x - Math.sin(q.r) * 0.45, q.z - Math.cos(q.r) * 0.45, Math.max(0.5, tdist(a, q.x, q.z) / 2.2)); a.sitAfter = s; } }
+    else if (A.a === 'bulus') {
+      const o = ids[A.to]; if (!o) return; const b = SCN.actors[o];
+      const mx = (a.x + b.x) / 2 / T, mz = (a.y + b.y) / 2 / T, dx = a.x - b.x, dz = a.y - b.y, L = Math.hypot(dx, dz) || 1, ux = dx / L * 0.45, uz = dz / L * 0.45;
+      const d = A.d || Math.max(0.6, L / T / 2 / 2.2);
+      scnWalk(id, mx + ux, mz + uz, d); scnWalk(o, mx - ux, mz - uz, d);
+      a.face = Math.atan2(-ux, -uz); b.face = Math.atan2(ux, uz); a.sitAfter = null; b.sitAfter = null;
+    }
+    else if (A.a === 'kalk') { if (a.sit != null) { const q = KSEATS[a.sit]; a.x = a.tx = sTile(q.x - Math.sin(q.r) * 0.6); a.y = a.ty = sTile(q.z - Math.cos(q.r) * 0.6); } a.sit = null; }
+    else if (A.a === 'dans') a.danceU = SCN.tt + A.d;
+    else if (A.a === 'zipla') a.jumpU = SCN.tt + A.d;
+    else if (A.a === 'salla') a.waveU = SCN.tt + A.d;
+    else if (A.a === 'bak') { const o = ids[(A.to || '').replace(/^@/, '')], p = o ? { x: SCN.actors[o].x / T, z: SCN.actors[o].y / T } : scnPlace(A.to); if (p) a.face = Math.atan2(p.x - a.x / T, p.z - a.y / T); }
+    else if (A.a === 'kaybol') { a.inside = 'scn'; a.w = null; }
+  }]);
+  // figüranlar: sahne başından dolaşır
+  for (const E of sc.extras) for (const n of E.names) {
+    const rp = () => { const r = Math.sqrt(rnd()) * E.r, an = rnd() * Math.PI * 2; return [E.pl.x + Math.cos(an) * r, E.pl.z + Math.sin(an) * r]; };
+    const [x, z] = rp(), id = get(n, x, z); SCN.actors[id].inside = null; SCN.actors[id].face = rnd() * 6.28;
+    let tt = rnd() * 1.5; while (tt < sc.dur) { const [nx, nz] = rp(); const tt0 = tt; SCN.beats.push([tt0, () => { const a = SCN.actors[id]; if (a.sit == null) scnWalk(id, nx, nz, Math.max(0.8, Math.hypot(a.x / T - nx, a.y / T - nz) / 1.6)); }]); tt += 2.2 + rnd() * 2.5; }
+  }
+  SCN.beats.sort((a, b) => a[0] - b[0]);
+  // kamera
+  const focus0 = () => { const first = sc.acts.find(A => A.pl || A.p); return first ? (first.pl || { x: first.p.x + first.p.w / 2, z: first.p.y + first.p.h / 2 + 1.2 }) : sc.extras[0].pl; };
+  const cams = sc.cam.length ? sc.cam : [{ t: 0, tg: null, z: 0.6 }];
+  SCN.cam = cams.map(c => { const pl = c.tg ? scnPlace(c.tg) : null; return { t: c.t, zm: c.z, pl: pl || (c.tg ? null : focus0()), who: pl ? null : (c.tg || '').replace(/^@/, '') }; });
+  for (const c of SCN.cam) if (!c.pl && !sc.acts.some(A => A.who === c.who) && !sc.extras.some(E => E.names.includes(c.who))) return `KAMERA: "${c.who}" diye bir yer ya da kişi yok`;
+  SCN.ids = ids; SCN.txt = txt;
+  return null;
+}
+function scnCamAt(c) {
+  if (c.pl) return { x: c.pl.x, z: c.pl.z };
+  const id = SCN.ids[c.who], a = id && SCN.actors[id]; return a ? { x: a.x / T, z: a.y / T + 0.4 } : { x: WN / 2, z: WN / 2 };
+}
+function scnConfetti(d) {
+  const g = new THREE.Group(), cols = ['#ff2d95', '#29b6f6', '#ffd23f', '#66ff99', '#ffffff'];
+  for (let i = 0; i < 90; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.09), new THREE.MeshBasicMaterial({ color: cols[i % 5] })); m.userData = { x: (Math.random() - 0.5) * 9, z: (Math.random() - 0.5) * 7, y: 4 + Math.random() * 5, s: 1 + Math.random() * 1.5, r: Math.random() * 6 }; g.add(m); }
+  g.userData = { t0: SCN.tt, d }; scnProp(g); SCN.fx.push(g);
+}
+
+const SCN_EX = {
+  ev: `SAHNE 12
+KAMERA 0 ev:ayse_12 0.55
+KAMERA 2 ev:mehmet.k 0.55
+KAMERA 4 ayse_12 0.5
+KAMERA 9 ayse_12 0.8
+0.4 ayse_12 evden çık
+0.6 ayse_12 de "🏡 Evim hazır!"
+2.0 mehmet.k evden çık
+2.2 mehmet.k de "😮 Komşum sen misin?!"
+3.6 ayse_12 buluş mehmet.k
+5.2 ayse_12 de "👋 Merhaba komşu!"
+5.2 ayse_12 salla 1.5
+6.9 mehmet.k de "❤️ Artık yan yanayız!"
+8.6 ayse_12 dans 3
+8.6 mehmet.k dans 3
+8.6 konfeti 3`,
+  kafe: `SAHNE 12
+KAMERA 0 masa1 0.6
+KAMERA 3 masa1 0.48
+KAMERA 11 masa1 0.62
+0.2 ayse_12 yürü masa1 otur
+0.4 ayse_12 de "☕ Çay içelim mi?"
+1.0 mehmet.k yürü masa1 otur
+3.2 ayse_12 de "🫖 Çaylar benden!"
+4.4 çay masa1
+4.9 mehmet.k de "😍 Sağ ol kardeşim!"
+6.9 ayse_12 de "🍵 Afiyet olsun!"
+8.7 mehmet.k de "❤️ Falez'de çay başka!"
+FİGÜRAN kafe 5: zeynep_34, emre.dmr, nil_su, ali_57`,
 };
 function scnMenu() {
-  modal('🎬 Sahne çek (video için)', Object.entries(SCENES).map(([k, s]) => ({ label: s.n, fn: () => scnAsk(k) })).concat([{ label: '⬅ Kapat', cls: 'gray', fn: closeModal }]),
-    '<p>Sahneyi seç, isimleri yaz, Başlat\'a bas. 3-2-1 sayarken telefonda ekran kaydını aç. Sahne bitince her şey eski haline döner, hiçbir şey kaydedilmez.</p>');
+  let saved = ''; try { saved = localStorage.getItem('kk_scn') || ''; } catch (e) { }
+  modal('🎬 Sahne çek (video için)', [
+    { label: '▶ Başlat', cls: 'blue', keep: true, fn: () => { const v = (document.getElementById('scnTxt') || {}).value || ''; try { localStorage.setItem('kk_scn', v); } catch (e) { } const e = scnStart(v); if (e) { const er = document.getElementById('scnErr'); if (er) er.textContent = '⚠️ ' + e; } } },
+    { label: '📄 Örnek: ev arkadaşları', keep: true, fn: () => { document.getElementById('scnTxt').value = SCN_EX.ev; } },
+    { label: '📄 Örnek: Falez Kafe çay', keep: true, fn: () => { document.getElementById('scnTxt').value = SCN_EX.kafe; } },
+  ], `<p style="font-size:13px">Claude'un yazdığı senaryoyu yapıştır, ▶ Başlat'a bas. 3-2-1 sayarken ekran kaydını aç. Hiçbir şey kaydedilmez.</p>
+  <textarea id="scnTxt" style="width:100%;height:200px;font:13px/1.35 ui-monospace,monospace;border-radius:10px;padding:8px;background:#0e1626;color:#e8eefc;border:1px solid #3a4a6b" spellcheck="false" autocapitalize="off" autocorrect="off">${esc(saved)}</textarea>
+  <div id="scnErr" style="color:#ff8a80;font-size:13px;white-space:pre-line;margin:4px 0"></div>`);
 }
-function scnAsk(k) {
-  const S_ = SCENES[k], N = [];
-  for (const r of S_.roles) { const v = prompt(`🎬 ${S_.n}\n${r} kullanıcı adı:`, ''); if (v == null) return; N.push(v.replace(/^@/, '').trim() || r); }
-  scnStart(k, N);
-}
-function scnStart(k, N) {
-  if (SCN.on || !THREE || !scene) return;
-  SCN.actors = {}; SCN.props = []; SCN.n = 0; SCN.tt = 0;
-  const err = SCENES[k].build(N); if (err) { SCN.actors = {}; return alert('🎬 ' + err); }
+function scnStart(txt) {
+  if (SCN.on || !THREE || !scene) return 'Sahne zaten oynuyor';
+  SCN.actors = {}; SCN.props = []; SCN.n = 0; SCN.tt = 0; SCN.fx = [];
+  const err = scnBuild(txt); if (err) { SCN.actors = {}; return err; }
   closeModal(); SCN.admWas = adminEl.style.display; adminEl.style.display = 'none';
   const hudEl = document.getElementById('hud'); SCN.hudWas = hudEl.style.display; hudEl.style.display = '';
   document.body.classList.add('scn');
@@ -9181,6 +9319,7 @@ function scnStart(k, N) {
     const fl = document.createElement('div'); fl.id = 'scnFl'; document.body.appendChild(fl); setTimeout(() => fl.remove(), 260);
     SCN.t0 = performance.now(); SCN.on = true;
   }, 1000);
+  return null;
 }
 function scnStop() {
   SCN.on = false; SCN.actors = {};
@@ -9706,7 +9845,7 @@ function frame(t) {
   } else { const a = t / 9000; fx = WN / 2 + Math.sin(a) * 8; fz = WN / 2 + Math.cos(a) * 8; }
   for (const id in others) { const o = others[id]; if (!o.hasPos) continue; const ox = o.x, oy = o.y, ddx = o.tx - o.x, ddy = o.ty - o.y, dd = Math.hypot(ddx, ddy); if (dd > 600 || !o._sp) { o.x += ddx * 0.09; o.y += ddy * 0.09; } else if (dd > 0.01) { const st = Math.min(dd, o._sp * dt); o.x += ddx / dd * st; o.y += ddy / dd * st; } o._mv = Math.hypot(o.x - ox, o.y - oy) > 0.3; }
   ecoAnim3D(t); abAnim(t); futAnim(t); kkAnim(t); kk10Anim(t); sokakAnim();
-  if (SCN.on) { const c = scnTick(); fx = c.x; fz = c.z; }
+  if (SCN.on) { const c = scnTick(); fx = c.x; fz = c.z; SCN._f = c; }
   const dist3 = 15 * (SCN.on ? SCN.zoom : zoom);
   if (!SCN.on && ME && ME.trib && ME.trib.x && !ME.inside && !(IS_ADMIN && admView)) {
     const s = ME.trib, cy = SROWS * SRH + 2.6, k = Math.min(1, (TRIBCAM += 0.04));
