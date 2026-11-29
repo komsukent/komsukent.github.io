@@ -173,7 +173,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112240';
+const APP_V = '2026112241';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -4344,7 +4344,25 @@ function futPlay(teams, h, a, s, r) {
   return { h, a, hg: g1, ag: g2, e: ev.map(e => e.join(',')).join(';') };
 }
 const futEv = m => (m.e || '').split(';').filter(Boolean).map(x => { const [mn, sd, pid, ty] = x.split(','); return { mn: +mn, sd: +sd, pid, ty }; });
-function payBig(id, amt) { amt = Math.round(amt); for (let left = amt; left > 0; left -= 1000) { const v = Math.min(1000, left); runTransaction(ref(db, 'players/' + id + '/money'), m => (m || 0) + v).catch(() => { }); } }
+// büyük ödemeler 1000'lik parçalar halinde SIRAYLA gönderilir (aynı anda 30 işlem çakışıp kayboluyordu)
+const PAYQ = {};
+function payBig(id, amt) {
+  amt = Math.round(amt); if (!id || amt <= 0) return Promise.resolve(0);
+  const run = async () => {
+    let paid = 0;
+    for (let left = amt; left > 0; left -= 1000) {
+      const v = Math.min(1000, left); let ok = false;
+      for (let tr = 0; tr < 4 && !ok; tr++) {
+        try { const r = await runTransaction(ref(db, 'players/' + id + '/money'), m => (m || 0) + v); ok = !!(r && r.committed); } catch (e) { await new Promise(z => setTimeout(z, 400 * (tr + 1))); }
+      }
+      if (!ok) break; paid += v;
+    }
+    if (paid < amt) console.log('payBig eksik', id, amt, paid);
+    return paid;
+  };
+  PAYQ[id] = (PAYQ[id] || Promise.resolve()).then(run, run);   // aynı kişiye giden ödemeler de sırayla
+  return PAYQ[id];
+}
 
 async function futTick() {
   if (!ME || !db || ME.sleep) return;
@@ -8160,10 +8178,16 @@ async function havaleMenu() {
   modal('💸 Kime havale?', ids.map(id => ({ label: `👤 ${esc(names[id])}${fr.includes(id) ? ' ⭐' : ''}`, fn: () => havaleAmt(id, names[id]) })).concat([{ label: '⬅ Geri', fn: bankMenu }]), ids.length ? '<p>Arkadaşların ⭐ ve şu an çevrimiçi olanlar.</p>' : '<p>Henüz arkadaşın ya da çevrimiçi kimse yok.</p>');
 }
 function havaleAmt(id, name) {
-  bankAmt(`💸 ${esc(name)}'e havale`, Math.min(50000, Math.floor(ME.money / (1 + HAVALE_UCRET))), v => {
+  bankAmt(`💸 ${esc(name)}'e havale`, Math.min(50000, Math.floor(ME.money / (1 + HAVALE_UCRET))), async v => {
     const fee = Math.max(1, Math.round(v * HAVALE_UCRET)); if (!spend(v + fee)) return;
-    payBig(id, v); bankKasa(fee); saveMe(); notify(id, `💸 ${ME.name} sana ${v.toLocaleString('tr')} 💰 havale gönderdi (Komşukent Bankası)`);
-    toast(`💸 ${v.toLocaleString('tr')} 💰 gönderildi (ücret ${fee} 💰)`, 4000);
+    saveMe(); toast('💸 Havale gönderiliyor…', 2500);
+    const paid = await payBig(id, v);
+    const lost = v - paid, feeUsed = Math.round(fee * paid / v);
+    if (lost > 0) { ME.money += lost + (fee - feeUsed); hud(); saveMe(); }   // gitmeyen kısım ve ücreti geri
+    if (feeUsed > 0) bankKasa(feeUsed);
+    if (paid > 0) notify(id, `💸 ${ME.name} sana ${paid.toLocaleString('tr')} 💰 havale gönderdi (Komşukent Bankası)`);
+    if (lost > 0) toast(`⚠️ ${paid.toLocaleString('tr')} 💰 gönderildi, ${lost.toLocaleString('tr')} 💰 gönderilemedi ve hesabına iade edildi`, 6000);
+    else toast(`💸 ${v.toLocaleString('tr')} 💰 gönderildi (ücret ${fee} 💰)`, 4000);
   });
 }
 // gecikmiş kredi: otomatik tahsil
