@@ -104,6 +104,10 @@ table.pl{width:100%;font-size:12px;border-collapse:collapse}table.pl td{padding:
 .cf{position:absolute;top:-20px;width:9px;height:15px;border-radius:2px;animation:cf 3.2s linear forwards;pointer-events:none}@keyframes cf{to{transform:translateY(110vh) rotate(800deg)}}
 #sleepEl{position:fixed;inset:0;z-index:45;background:rgba(5,10,25,.88);display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px}.slb button{padding:14px 30px;font-size:18px;background:#2aa05a;margin-top:10px}
 .xcl{position:sticky;top:0;float:right;z-index:6;width:38px;height:38px;border-radius:50%;background:#c0392b;padding:0;margin:-4px -4px 4px 8px;font-size:18px;line-height:38px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+body.scn .ui:not(#hud), body.scn #joy, body.scn #modal { display: none !important; }
+#scnCd { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font: 900 160px system-ui, sans-serif; color: #fff; text-shadow: 0 6px 24px rgba(0,0,0,.6); z-index: 9999; pointer-events: none; }
+#scnFl { position: fixed; inset: 0; background: #fff; z-index: 9999; pointer-events: none; animation: scnfl .25s ease-out forwards; }
+@keyframes scnfl { from { opacity: 1 } to { opacity: 0 } }
 </style>
 </head>
 <body>
@@ -173,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112241';
+const APP_V = '2026112242';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -2971,7 +2975,11 @@ function adminCountryHTML() {
   <button id="aBack" style="background:#8e44ad;margin:4px 0">↩️ Taşınanları geri getir</button>
   <p style="font-size:13px;margin:4px 0">🧳 Bekleyen göç başvurusu: <b>${q}</b>${q ? ' (onaylayınca işlenir)' : ''}</p>
   ${Object.entries(GOCQ).slice(0, 20).map(([k, j]) => `<div class="row" style="align-items:center;gap:6px;margin:3px 0"><span style="flex:1;font-size:13px">${esc(j.req.n || 'Komşu')} • ${esc(ctryName(j.src))} → ${esc(ctryName(j.req.to))}${j.ok ? ' ⏳' : ''}</span><button data-gok="${esc(k)}" style="background:#27ae60;padding:4px 10px">✅</button><button data-gno="${esc(k)}" style="background:#c0392b;padding:4px 10px">❌</button></div>`).join('')}
-  <button id="aLost" style="background:#16a085;margin:4px 0">🔎 Kayıp göç paketlerini bul / geri getir</button>`;
+  <button id="aLost" style="background:#16a085;margin:4px 0">🔎 Kayıp göç paketlerini bul / geri getir</button>
+  <h3>🎬 Video araçları</h3>
+  <button id="aRzGive" style="background:#d35400;margin:4px 0">🔑 Takipçiye rezerve ev ver (kodla)</button>
+  <button id="aRzList" style="background:#a04000;margin:4px 0">📋 Rezerve evler / DM kodları</button>
+  <button id="aScn" style="background:#6c3483;margin:4px 0">🎬 Sahne çek (oyun kaydı için)</button>`;
 }
 function adminCountryWire(el) {
   el.querySelectorAll('[data-cc]').forEach(b => b.onclick = () => { const c = +b.dataset.cc; if (c !== C) goCountry(c); });
@@ -2980,6 +2988,9 @@ function adminCountryWire(el) {
   const wk = el.querySelector('#aWKey'); if (wk) wk.onclick = worldKeysAll;
   const bk = el.querySelector('#aBack'); if (bk) bk.onclick = backMenu;
   const ls = el.querySelector('#aLost'); if (ls) ls.onclick = lostPkgMenu;
+  const rg = el.querySelector('#aRzGive'); if (rg) rg.onclick = rzGive;
+  const rl = el.querySelector('#aRzList'); if (rl) rl.onclick = rzList;
+  const sc = el.querySelector('#aScn'); if (sc) sc.onclick = scnMenu;
   el.querySelectorAll('[data-gok]').forEach(b => b.onclick = () => { const j = GOCQ[b.dataset.gok]; if (!j) return; if (!DBS[j.src] || !DBS[j.req.to]) return alert(`Önce ${ctryName(j.req.to)} ülkesine 🔌 bağlan`); if (!confirm(`${j.req.n} → ${ctryName(j.req.to)} göçü onaylansın mı?`)) return; j.ok = 1; gocRun().then(() => adminUI()); });
   el.querySelectorAll('[data-gno]').forEach(b => b.onclick = async () => { const k = b.dataset.gno, j = GOCQ[k]; if (!j) return; delete GOCQ[k]; const S = (DBS[j.src] || {}).db || (j.src === C ? db : null); if (S) { await remove(ref(S, 'goc/' + j.uid)).catch(() => { }); if (S === db) notify(j.uid, '🌍 Göç başvurun onaylanmadı, burada devam 🙂'); } adminUI(); });
   const rm = el.querySelector('#aCbRm'); if (rm) rm.onclick = () => { if (!confirm('Cumhurbaşkanı görevden alınsın mı?')) return; const id = CB.id; remove(ref(db, 'cb')); remove(ref(db, 'mods/' + id)); say(`🏛 Cumhurbaşkanı <b>${esc(CB.name)}</b> görevden alındı`, true, 'ann'); };
@@ -5541,6 +5552,7 @@ function kk10Acts(L, b, t) {
   if (lr >= 0 && nearStad() && !ME.drive) L.push({ label: '🎟 Bilet al, tribüne otur (20 💰)', cls: 'blue', disabled: ME.money < 20, fn: tribGo });
   // mülk: kira, ilan, akvaryum
   const p = PLOTS.find(p => nearPlot(p)), own = p && plots[p.k];
+  if (isRz(own)) L.push({ label: `🔑 ${own.name} için ayrıldı • Bu ev benim (kodu gir)`, cls: 'blue', fn: () => rzClaim() });
   if (own && own.id === myId) {
     if (own.type === 'ev') kiraOwnerItems(L, p.k, null, 'Evini');
     emlakOwnerItems(L, p.k, null, own.type === 'ev' ? 'Evini' : own.type === 'apt' ? 'Apartmanı' : 'Dükkanını');
@@ -8966,6 +8978,219 @@ function hvApt(own, p, g, cxP, czP, H) {
   return H + rise;
 }
 
+// ================= REZERVE EV (takipçiye kodla ev) =================
+const RZ_DAYS = 14;
+const rzRand = (n, abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789') => { const a = new Uint32Array(n); crypto.getRandomValues(a); return Array.from(a, v => abc[v % abc.length]).join(''); };
+const isRz = o => !!(o && o.rz && String(o.id || '').charAt(0) === 'R');
+const rzLink = code => `https://komsukent.github.io/#kod=${code}`;
+const rzDM = (n, code) => `🏡 Komşukent'te evin hazır @${n}! Oyuna bu linkten gir, evin otomatik senin olsun 🔑 ${rzLink(code)}\nLink açılmazsa oyunda evinin önüne git, "🔑 Bu ev benim" de ve şu kodu yaz: ${code}\nÜlke: ${ctryName(C)} • ${RZ_DAYS} gün içinde gelmezsen ev başkasına geçer ⏳`;
+function rzCopy(txt) { (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('📋 Kopyalandı, DM\'e yapıştır')).catch(() => prompt('Kopyala:', txt)); }
+function rzPickPlots(n, pl) {
+  const free = PLOTS.filter(p => !pl[p.k]), byB = {};
+  for (const p of free) (byB[plotBlk(p.k)] = byB[plotBlk(p.k)] || []).push(p);
+  const bel = BMAP.belediye, cx = bel.x + bel.w / 2, cy = bel.y + bel.h / 2;
+  const opts = [];
+  for (const a of Object.values(byB)) {
+    if (a.length < n) continue;
+    a.sort((p, q) => p.y - q.y || p.x - q.x);
+    let pick = a.slice(0, n);
+    if (n === 2) { const row = a.find((p, i) => a.some((q, j) => j !== i && q.y === p.y)); if (row) pick = [row, a.find(q => q !== row && q.y === row.y)].sort((p, q) => p.x - q.x); }
+    opts.push({ pick, d: Math.hypot(pick[0].x - cx, pick[0].y - cy), row: n === 2 && pick[0].y === pick[1].y ? 0 : 1 });
+  }
+  opts.sort((a, b) => a.row - b.row || a.d - b.d);
+  return opts.length ? opts[0].pick : null;
+}
+async function rzGive() {
+  const raw = prompt('🔑 Ev verilecek Instagram kullanıcı adları (virgülle, en fazla 4).\nAynı sokakta yan yana verilir:', '');
+  if (!raw) return;
+  const names = [...new Set(raw.split(/[,\s]+/).map(s => s.replace(/^@/, '').trim()).filter(Boolean))].slice(0, 4);
+  if (!names.length) return;
+  const pl = (await get(ref(db, 'plots2')).catch(() => null))?.val() || {}; plots = pl;
+  const pick = rzPickPlots(names.length, pl);
+  if (!pick) return alert('Yan yana bu kadar boş arsa kalmadı 😕');
+  const until = now() + RZ_DAYS * 864e5, upd = {}, out = [];
+  names.forEach((n, i) => {
+    const p = pick[i], pid = rzRand(10), code = 'EV-' + rzRand(5);
+    upd['plots2/' + p.k] = { id: 'R' + pid, name: n, color: '#8d5524', type: 'ev', rz: pid, rzu: until };
+    upd['rzv/' + pid] = { k: p.k, n, code, until, t: now() };
+    upd['rzc/' + code] = pid; out.push({ n, code, k: p.k });
+  });
+  try { await update(ref(db), upd); } catch (e) { return alert('❌ Olmadı: ' + (e.message || e) + '\n(firebase-rules.json güncellendi mi?)'); }
+  for (const k in upd) if (k.startsWith('plots2/')) plots[k.slice(7)] = upd[k];
+  refreshPlots(); rzShow(out, '✅ Evler ayrıldı');
+}
+function rzShow(list, title) {
+  modal(title || '🔑 Rezerve evler', list.map(o => ({ label: `📋 ${esc(o.n)} • ${o.code} • DM'i kopyala`, fn: () => rzCopy(rzDM(o.n, o.code)) })).concat([{ label: '⬅ Kapat', cls: 'gray', fn: closeModal }]),
+    `<p>Her kişiye kendi DM'ini gönder. Link ya da kodla evini alır. ${RZ_DAYS} gün içinde gelmezse ev kendiliğinden satılığa döner.</p>`);
+}
+async function rzList() {
+  const all = (await get(ref(db, 'rzv')).catch(() => null))?.val() || {};
+  const L = Object.entries(all).sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
+  if (!L.length) return modal('🔑 Rezerve evler', [{ label: '⬅ Kapat', cls: 'gray', fn: closeModal }], '<p>Şu an rezerve ev yok.</p>');
+  modal('🔑 Rezerve evler', L.slice(0, 30).flatMap(([pid, v]) => v.by ? [{ label: `✅ ${esc(v.n)} evini aldı`, cls: 'gray', fn: () => { } }] : [
+    { label: `📋 ${esc(v.n)} • ${v.code} • ${Math.max(0, Math.ceil((v.until - now()) / 864e5))} gün kaldı`, fn: () => rzCopy(rzDM(v.n, v.code)) },
+    { label: `❌ ${esc(v.n)} rezervasyonunu iptal et`, cls: 'red', fn: () => { if (confirm(v.n + ' için ayrılan ev iptal edilsin mi? (arsa satılığa döner)')) rzDrop(pid, v).then(rzList); } }
+  ]).concat([{ label: '⬅ Kapat', cls: 'gray', fn: closeModal }]), '<p>📋 = DM metnini kopyala</p>');
+}
+async function rzDrop(pid, v, keepPlot) {
+  const u = { ['rzv/' + pid]: null, ['rzc/' + v.code]: null };
+  const cur = (await get(ref(db, 'plots2/' + v.k)).catch(() => null))?.val();
+  if (!keepPlot && cur && cur.rz === pid && isRz(cur)) u['plots2/' + v.k] = null;
+  await update(ref(db), u).catch(() => { });
+  if (u['plots2/' + v.k] === null) { delete plots[v.k]; refreshPlots(); }
+}
+async function rzSweep() {
+  if (!adminOk || !db) return;
+  const all = (await get(ref(db, 'rzv')).catch(() => null))?.val() || {}; let n = 0;
+  for (const [pid, v] of Object.entries(all)) {
+    if (v.by && now() - (v.t || 0) > 864e5) { await rzDrop(pid, v, true); continue; }   // alınmış: kodu temizle, ev kalır
+    if (!v.by && v.until < now()) { await rzDrop(pid, v); n++; }
+  }
+  if (n) toast(`🔑 Süresi dolan ${n} rezerve ev satılığa döndü`, 4000);
+}
+setInterval(rzSweep, 30 * 60000); setTimeout(rzSweep, 25000);
+async function rzClaim(codeArg) {
+  if (!ME || !db) return;
+  let code = codeArg;
+  if (!code) code = prompt('🔑 Sana DM ile gelen ev kodunu yaz (ör. EV-AB12C):', '');
+  code = (code || '').trim().toUpperCase().replace(/\s/g, ''); if (!code) return;
+  if (!/^EV-[A-Z0-9]{5}$/.test(code)) return toast('❌ Kod EV-XXXXX şeklinde olmalı');
+  const pid = (await get(ref(db, 'rzc/' + code)).catch(() => null))?.val();
+  if (!pid) return toast(`❌ Kod bulunamadı. Süresi dolmuş olabilir ya da başka ülkedesin (şu an: ${ctryName(C)})`, 5000);
+  const pl = (await get(ref(db, 'plots2')).catch(() => null))?.val() || plots; plots = pl;
+  const k = Object.keys(pl).find(x => pl[x] && pl[x].rz === pid && isRz(pl[x]));
+  if (!k) return toast('❌ Bu kodun evi bulunamadı ya da çoktan alındı');
+  const rzo = pl[k];
+  if (codeArg && !confirm(`🔑 "${rzo.name}" için ayrılan ev seni bekliyor!\nEvi almak ister misin?`)) return;
+  const old = ME.home && plots[ME.home], moving = old && old.id === myId && old.type === 'ev';
+  if (moving && (KIRA[ME.home] || EMLAK[ME.home])) return toast('Evin kirada ya da satışta, önce ilanı kaldır');
+  if (moving && !confirm('Zaten bir evin var. Eski evini bırakıp bu yeni eve taşınmak ister misin?\n(Eski evin boşa çıkar)')) return;
+  const ok = await update(ref(db, 'rzv/' + pid), { by: myId, try: code }).then(() => true).catch(() => false);
+  if (!ok) return toast('❌ Kod geçersiz, kullanılmış ya da süresi dolmuş');
+  const val = { id: myId, name: ME.name, color: ME.color, type: 'ev' };
+  try { await set(ref(db, 'plots2/' + k), val); } catch (e) { return toast('❌ Ev alınamadı: ' + (e.message || e)); }
+  if (moving) { await set(ref(db, 'plots2/' + ME.home), null).catch(() => { }); delete plots[ME.home]; }
+  plots[k] = val; ME.home = k; saveMe(); refreshPlots();
+  const p = PMAP[k]; if (p && !ME.inside) { ME.x = (p.x + p.w / 2) * T; ME.y = (p.y + p.h / 2 + 1.9) * T; sendPos(true); }
+  say(`🔑🏡 <b>${esc(ME.name)}</b> kendisi için ayrılan evine yerleşti! Hoş geldin komşu 🎉`, true);
+  toast('🏡 Evin artık senin! Hayırlı olsun 🎉', 5000); stat('komsu');
+  if (location.hash.includes('kod=')) history.replaceState(null, '', location.pathname + location.search);
+}
+const RZ_HASH = ((location.hash || '').match(/kod=(EV-[A-Z0-9]{5})/i) || [])[1];
+if (RZ_HASH && !ADMIN) { const iv = setInterval(() => { if (ME && db && myId && plots && Object.keys(plots).length) { clearInterval(iv); setTimeout(() => rzClaim(RZ_HASH.toUpperCase()), 2500); } }, 1500); }
+
+// ================= SAHNE MODU (video için oyun kaydı) =================
+const SCN = { on: false, actors: {}, beats: [], cam: [], zoom: 0.6, props: [], n: 0 };
+const SCN_COL = ['#e67e22', '#2e86de', '#e84393', '#27ae60', '#8e44ad', '#f1c40f'];
+const sTile = v => v * T;   // karo → oyuncu koordinatı
+function scnActor(name, col, tx, tz) { const id = '~scn' + (SCN.n++); SCN.actors[id] = { name, color: col, x: sTile(tx), y: sTile(tz), tx: sTile(tx), ty: sTile(tz), hasPos: true, job: '', inside: 'scn', sit: null, _mv: false, face: 0 }; return id; }
+function scnWalk(id, tx, tz, d) { const a = SCN.actors[id]; a.inside = null; a.sit = null; a.w = { x0: a.x, y0: a.y, x1: sTile(tx), y1: sTile(tz), t0: SCN.tt, d }; }
+function scnSay(id, m) { const a = SCN.actors[id]; a.msg = m; a.msgAt = performance.now(); a.msgT = now(); }
+function scnTick() {
+  const tt = SCN.tt = (performance.now() - SCN.t0) / 1000;
+  for (const b of SCN.beats) if (!b.done && tt >= b[0]) { b.done = 1; try { b[1](); } catch (e) { console.log('scn', e); } }
+  for (const id in SCN.actors) {
+    const a = SCN.actors[id], w = a.w; if (!w) { a._mv = false; continue; }
+    const k = Math.min(1, (tt - w.t0) / w.d), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    a.x = w.x0 + (w.x1 - w.x0) * e; a.y = w.y0 + (w.y1 - w.y0) * e; a.tx = a.x; a.ty = a.y; a._mv = k < 1;
+    if (k >= 1) { a.w = null; if (a.sitAfter != null) { a.sit = a.sitAfter; a.sitAfter = null; } }
+  }
+  const C_ = SCN.cam; let c = C_[0];
+  for (let i = 0; i < C_.length - 1; i++) if (tt >= C_[i][0]) { const a = C_[i], b = C_[i + 1], k = Math.min(1, (tt - a[0]) / Math.max(0.01, b[0] - a[0])), e = k * k * (3 - 2 * k); c = [0, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e]; }
+  if (tt >= C_[C_.length - 1][0]) c = C_[C_.length - 1];
+  SCN.zoom = c[3];
+  if (tt > SCN.dur) scnStop();
+  return { x: c[1], z: c[2] };
+}
+function scnPost() {
+  for (const id in SCN.actors) { const a = SCN.actors[id], m = peopleMesh[id]; if (!m || a._mv || a.sit != null || a.face == null) continue; m.ry = a.face; m.g.rotation.y = a.face; }
+}
+function scnProp(mesh) { scene.add(mesh); SCN.props.push(mesh); }
+function scnTea(x, z) {
+  const g = new THREE.Group();
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.17, 10), new THREE.MeshLambertMaterial({ color: '#c0392b', transparent: true, opacity: 0.85 }));
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 12), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
+  cup.position.y = 0.1; g.add(cup); g.add(plate); g.position.set(x, 0.86, z); return g;
+}
+// ---- sahneler (karo koordinatı: 3B dünya birimi) ----
+function scnFindHome(n) {
+  const L = n.toLowerCase().replace(/^@/, '');
+  const k = Object.keys(plots).find(k => plots[k] && plots[k].type === 'ev' && String(plots[k].name || '').toLowerCase() === L);
+  return k ? PMAP[k] : null;
+}
+const SCENES = {
+  ev: {
+    n: '🏡 Ev arkadaşları (yan yana evler)', roles: ['1. kişi (soldaki ev)', '2. kişi (sağdaki ev)'],
+    build(N) {
+      let a = scnFindHome(N[0]), b = scnFindHome(N[1]);
+      if (!a || !b) return `Önce iki kişiye yan yana ev ver (🔑 Rezerve ev ver). Bulunamayan: ${!a ? N[0] : ''} ${!b ? N[1] : ''}`;
+      if (plotBlk(a.k) !== plotBlk(b.k)) return 'Bu iki ev aynı sokakta değil, yan yana ev ver';
+      if (a.x > b.x) [a, b] = [b, a], N = [N[1], N[0]];
+      const dz = p => p.y + p.h / 2 + 0.85, ax = a.x + a.w / 2, bx = b.x + b.w / 2, az = dz(a), bz = dz(b), sz = Math.max(az, bz) + 1.5, mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      const A = scnActor(N[0], SCN_COL[0], ax, az), B = scnActor(N[1], SCN_COL[1], bx, bz);
+      SCN.dur = 12; SCN.cam = [[0, mx, mz + 0.6, 0.55], [8.2, mx, mz + 0.8, 0.5], [11.2, mx, mz + 0.4, 0.8], [12, mx, mz + 0.4, 0.8]];
+      SCN.beats = [
+        [0.4, () => { scnWalk(A, ax, sz, 1.2); scnSay(A, '🏡 Evim hazır!'); }],
+        [2.0, () => { scnWalk(B, bx, sz, 1.2); scnSay(B, '😮 Komşum sen misin?!'); }],
+        [3.6, () => { scnWalk(A, mx - 0.45, sz, 1.5); scnWalk(B, mx + 0.45, sz, 1.5); }],
+        [5.2, () => { SCN.actors[A].face = Math.PI / 2; SCN.actors[B].face = -Math.PI / 2; scnSay(A, '👋 Merhaba komşu!'); }],
+        [6.9, () => scnSay(B, '❤️ Artık yan yanayız!')],
+        [8.6, () => { scnSay(A, '🎉🎉'); scnSay(B, '🥳'); SCN.actors[A].face = 0; SCN.actors[B].face = 0; }],
+      ];
+    }
+  },
+  kafe: {
+    n: "☕ Falez Kafe'de çay ısmarlama", roles: ['Çay ısmarlayan', 'Misafir'],
+    build(N) {
+      const s0 = KSEATS[0], s1 = KSEATS[1], tb = KTABLES[0];
+      const A = scnActor(N[0], SCN_COL[0], 104.4, 158.6), B = scnActor(N[1], SCN_COL[2], 110.6, 158.8);
+      SCN.dur = 12; SCN.cam = [[0, tb.x, tb.z + 1.6, 0.6], [3.0, tb.x, tb.z + 0.6, 0.48], [9.5, tb.x, tb.z + 0.5, 0.45], [12, tb.x, tb.z + 0.8, 0.62]];
+      SCN.beats = [
+        [0.2, () => { scnWalk(A, s0.x - 0.45, s0.z + 0.2, 1.8); SCN.actors[A].sitAfter = 0; scnSay(A, '☕ Çay içelim mi?'); }],
+        [1.0, () => { scnWalk(B, s1.x + 0.45, s1.z + 0.2, 1.8); SCN.actors[B].sitAfter = 1; }],
+        [3.2, () => scnSay(A, '🫖 Çaylar benden!')],
+        [4.4, () => { scnProp(scnTea(tb.x - 0.3, tb.z)); scnProp(scnTea(tb.x + 0.3, tb.z)); }],
+        [4.9, () => scnSay(B, '😍 Sağ ol kardeşim!')],
+        [6.9, () => scnSay(A, '🍵 Afiyet olsun!')],
+        [8.7, () => scnSay(B, "❤️ Falez'de çay başka!")],
+      ];
+    }
+  },
+};
+function scnMenu() {
+  modal('🎬 Sahne çek (video için)', Object.entries(SCENES).map(([k, s]) => ({ label: s.n, fn: () => scnAsk(k) })).concat([{ label: '⬅ Kapat', cls: 'gray', fn: closeModal }]),
+    '<p>Sahneyi seç, isimleri yaz, Başlat\'a bas. 3-2-1 sayarken telefonda ekran kaydını aç. Sahne bitince her şey eski haline döner, hiçbir şey kaydedilmez.</p>');
+}
+function scnAsk(k) {
+  const S_ = SCENES[k], N = [];
+  for (const r of S_.roles) { const v = prompt(`🎬 ${S_.n}\n${r} kullanıcı adı:`, ''); if (v == null) return; N.push(v.replace(/^@/, '').trim() || r); }
+  scnStart(k, N);
+}
+function scnStart(k, N) {
+  if (SCN.on || !THREE || !scene) return;
+  SCN.actors = {}; SCN.props = []; SCN.n = 0; SCN.tt = 0;
+  const err = SCENES[k].build(N); if (err) { SCN.actors = {}; return alert('🎬 ' + err); }
+  closeModal(); SCN.admWas = adminEl.style.display; adminEl.style.display = 'none';
+  const hudEl = document.getElementById('hud'); SCN.hudWas = hudEl.style.display; hudEl.style.display = '';
+  document.body.classList.add('scn');
+  const cd = document.createElement('div'); cd.id = 'scnCd'; document.body.appendChild(cd);
+  let n = 3; cd.textContent = n;
+  const iv = setInterval(() => {
+    n--; if (n > 0) { cd.textContent = n; return; }
+    clearInterval(iv); cd.remove();
+    const fl = document.createElement('div'); fl.id = 'scnFl'; document.body.appendChild(fl); setTimeout(() => fl.remove(), 260);
+    SCN.t0 = performance.now(); SCN.on = true;
+  }, 1000);
+}
+function scnStop() {
+  SCN.on = false; SCN.actors = {};
+  for (const m of SCN.props) scene.remove(m); SCN.props = [];
+  document.body.classList.remove('scn');
+  document.getElementById('hud').style.display = SCN.hudWas || ''; if (ADMIN) adminEl.style.display = SCN.admWas || 'block';
+  toast('🎬 Sahne bitti! Kaydı durdurup videoyu gönderebilirsin', 4000);
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && SCN.on) scnStop(); });
+
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
@@ -9301,7 +9526,7 @@ function refreshPlots() {
       m.rotation.x = -Math.PI / 2; m.position.set(cxP, 0.03, czP); m.receiveShadow = true; g.add(m);
     } else if (own.type === 'ev') {
       hvHouse(own, p, g, cxP, czP);
-      label = makeLabel(); label.innerHTML = `<span class="nm${own.id === myId ? ' me' : ''}">🏡 ${esc(own.name)}</span>`; label._p = [cxP, 3.3, czP];
+      label = makeLabel(); label.innerHTML = isRz(own) ? `<span class="nm role">🔑 ${esc(own.name)} için ayrıldı</span>` : `<span class="nm${own.id === myId ? ' me' : ''}">🏡 ${esc(own.name)}</span>`; label._p = [cxP, 3.3, czP];
     } else if (own.type === 'apt') { label = kkApt(own, p, g, cxP, czP);
     } else {
       const top = hvShop(own, p, g, cxP, czP);
@@ -9481,8 +9706,9 @@ function frame(t) {
   } else { const a = t / 9000; fx = WN / 2 + Math.sin(a) * 8; fz = WN / 2 + Math.cos(a) * 8; }
   for (const id in others) { const o = others[id]; if (!o.hasPos) continue; const ox = o.x, oy = o.y, ddx = o.tx - o.x, ddy = o.ty - o.y, dd = Math.hypot(ddx, ddy); if (dd > 600 || !o._sp) { o.x += ddx * 0.09; o.y += ddy * 0.09; } else if (dd > 0.01) { const st = Math.min(dd, o._sp * dt); o.x += ddx / dd * st; o.y += ddy / dd * st; } o._mv = Math.hypot(o.x - ox, o.y - oy) > 0.3; }
   ecoAnim3D(t); abAnim(t); futAnim(t); kkAnim(t); kk10Anim(t); sokakAnim();
-  const dist3 = 15 * zoom;
-  if (ME && ME.trib && ME.trib.x && !ME.inside && !(IS_ADMIN && admView)) {
+  if (SCN.on) { const c = scnTick(); fx = c.x; fz = c.z; }
+  const dist3 = 15 * (SCN.on ? SCN.zoom : zoom);
+  if (!SCN.on && ME && ME.trib && ME.trib.x && !ME.inside && !(IS_ADMIN && admView)) {
     const s = ME.trib, cy = SROWS * SRH + 2.6, k = Math.min(1, (TRIBCAM += 0.04));
     const tx = s.x, ty = cy, tz = s.z - 2.5, nx = fx, ny = dist3 * 1.05, nz = fz + dist3 * 0.95;
     camera3.position.set(nx + (tx - nx) * k, ny + (ty - ny) * k, nz + (tz - nz) * k);
@@ -9490,13 +9716,13 @@ function frame(t) {
   } else { TRIBCAM = 0; camera3.position.set(fx, dist3 * 1.05, fz + dist3 * 0.95); camera3.lookAt(fx, 0.8, fz); }
   sun.position.set(fx + 12, 25, fz + 8); sun.target.position.set(fx, 0, fz);
   // day / night
-  const nk = nightK() * (cityOn('lamp') ? 0.6 : 1);
+  const nk = SCN.on ? 0 : nightK() * (cityOn('lamp') ? 0.6 : 1);
   hemi.intensity = 1.1 - nk * 0.75; sun.intensity = 1.6 - nk * 1.45;
   scene.background.set('#9fd3ff').lerp(NIGHTC || (NIGHTC = new THREE.Color('#0b1530')), nk); scene.fog.color.copy(scene.background);
   kkSky(nk);
   for (const m of winMats) m.emissiveIntensity = nk * 0.9; lampMat.emissiveIntensity = nk * 1.5;
   // buildings between the camera and the player become see-through
-  const pp = ME && !(IS_ADMIN && admView) ? [ME.x * S3, ME.y * S3] : null, cp = camera3.position;
+  const pp = SCN.on ? [fx, fz] : ME && !(IS_ADMIN && admView) ? [ME.x * S3, ME.y * S3] : null, cp = camera3.position;
   for (const e of occ) {
     const hide = pp && (segBox(cp.x, cp.y, cp.z, pp[0], 1.0, pp[1], e) || segBox(cp.x, cp.y, cp.z, pp[0], 0.2, pp[1], e));
     const a = hide ? 0.28 : 1; if (Math.abs(e.a - a) < 0.01) continue;
@@ -9505,9 +9731,11 @@ function frame(t) {
   }
   // people
   for (const id in peopleMesh) peopleMesh[id].seen = false;
-  if (ME) syncPerson(myId, ME, true, t);
-  for (const id in others) if (others[id].hasPos && others[id].name && live(others[id])) syncPerson(id, others[id], false, t);
+  if (ME && !SCN.on) syncPerson(myId, ME, true, t);
+  if (SCN.on) { for (const id in SCN.actors) syncPerson(id, SCN.actors[id], false, t); }
+  else for (const id in others) if (others[id].hasPos && others[id].name && live(others[id])) syncPerson(id, others[id], false, t);
   for (const id in peopleMesh) if (!peopleMesh[id].seen) { scene.remove(peopleMesh[id].g); if (peopleMesh[id].car) scene.remove(peopleMesh[id].car); if (peopleMesh[id].petG) scene.remove(peopleMesh[id].petG); peopleMesh[id].label.remove(); delete peopleMesh[id]; }
+  if (SCN.on) scnPost();
   for (const k in plotObjs) { const L = plotObjs[k].label; if (!L) continue; if (Math.hypot(L._p[0] - fx, L._p[2] - fz) < 6 + 3 * zoom) placeLabel(L, ...L._p); else L.style.display = 'none'; }
   renderEvent(t); waveFlag(t); waveRally(t);
   if (ROOM.on) roomRender(t); else renderer.render(scene, camera3);
