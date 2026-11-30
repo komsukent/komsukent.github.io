@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112248';
+const APP_V = '2026112249';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -9392,7 +9392,8 @@ adSlots = function () {
   L('Sahil', 117.6, 47, 4.8, 2.3, 3.9);
   L('Falez Kafe', 112, 158.6, 4.6, 2.2, 3.8);
   const nz = STZ - SPZ - SOUT - 0.6, sz = STZ + SPZ + SOUT + 0.6, hy = SROWS * SRH + 3;
-  S.push({ n: 'Stadyum kuzey (dev)', k: 'big', lit: 1, x: STX - 9, z: nz, y: hy, w: 8, h: 3.2, ry: 0 }, { n: 'Stadyum güney (dev)', k: 'big', lit: 1, x: STX - 13, z: sz, y: hy, w: 8, h: 3.2, ry: 0 });
+  const rz = SOUT - 1.2, ry2 = SROWS * SRH + 4.55 + 0.5 + 1.6;   // çatının dış kenarına oturan dev panolar
+  S.push({ n: 'Stadyum kuzey (dev)', k: 'big', lit: 1, x: STX - 9, z: STZ - SPZ - rz, y: ry2, w: 8, h: 3.2, ry: 0 }, { n: 'Stadyum güney (dev)', k: 'big', lit: 1, x: STX - 13, z: STZ + SPZ + rz, y: ry2, w: 8, h: 3.2, ry: 0 });
   S.push({ n: 'Stadyum LED bant (kuzey)', k: 'band', x: STX, z: STZ - SPZ - 0.9, y: 0.45, w: 2 * SPX - 2, h: 0.8, ry: 0 }, { n: 'Stadyum LED bant (güney)', k: 'band', x: STX, z: STZ + SPZ + 0.9, y: 0.45, w: 2 * SPX - 2, h: 0.8, ry: 0 });
   P('Banka meydanı', BK.x - 2.2, BK.y + BK.h + 1.6);
   P('Cumhurbaşkanlığı', 106, 100.4);
