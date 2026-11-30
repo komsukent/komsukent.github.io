@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112249';
+const APP_V = '2026112250';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -3390,6 +3390,7 @@ async function worldMenu() {
     else items.push({ label: `🗳 Referandumda oy verdin (${mine ? 'Evet' : 'Hayır'})`, disabled: true });
   }
   if (isEnvoy()) items.unshift({ label: '🏛 Zirveye git', cls: 'blue', fn: zirveMenu });
+  if (ME) items.push({ label: '💝 Devlet kasasına bağış yap', fn: stateDonateMenu });
   const war = WAR && WAR.end > t ? WAR : null, en = war ? (war.a === C ? war.b : war.a) : 0;
   const rel = Object.entries(REL).filter(([k, v]) => v && k.split('_').map(Number).includes(C)).map(([k, v]) => { const o = k.split('_').map(Number).find(x => x !== C); return `${v.t === 'ittifak' ? '🤝 İttifak' : v.t === 'ambargo' ? '🚫 Ambargo' : '📨 İttifak teklifi'}: ${esc(ctryName(o))}`; });
   modal('🌍 Dünya', items, `<p><b>🏆 Ülke sıralaması</b></p>${rows.map((r, i) => `<div style="margin:3px 0">${['🥇', '🥈', '🥉'][i] || ''} ${COUNTRIES[r.c].f} <b>${esc(ctryName(r.c))}</b>${r.c === C ? ' (sen)' : ''} • 🏆 ${r.s.wins || 0} zafer • 🏛 ${(r.s.kasa || 0).toLocaleString('tr')} 💰 • 👥 ${r.s.pop || '?'} • 📈 ${(r.s.gdp || 0).toLocaleString('tr')}<br><small style="opacity:.75">Cumhurbaşkanı: ${esc(r.s.cb || 'yok')}</small></div>`).join('')}
@@ -3656,6 +3657,7 @@ async function cbPayday() {
       ME.cbPd = d; await update(ref(db, 'players/' + myId), { cbPd: d }).catch(() => { });
       ME.money += 300; syncMoney();
       hud(); toast('🏛 Cumhurbaşkanı maaşı: 300 💰 yattı', 5000);
+      setTimeout(() => cbAid().catch(() => { }), 6000);
     }
   } finally { cbPayday.busy = 0; }
 }
@@ -6655,12 +6657,12 @@ function szListen() {
   onValue(ref(db, 'ssite'), s => { SSITE = s.val() || {}; sz3DSync(); });
   onValue(ref(db, 'galeri'), s => { GALERI = s.val() || {}; sz3DSync(); });
   onValue(ref(db, 'config/kampanya'), s => { KAMP = s.val(); kampApply(); });
-  onValue(ref(db, 'config/ads'), s => { const raw = s.val() || {}; ADS = adsNorm(raw); ads3D(); if (ADMIN && raw.v !== 2 && Object.keys(raw).length) adsMigrate(raw); });
+  adsListen();
   if (myId) onChildAdded(ref(db, 'gifts/' + myId), s => giftGot(s.key, s.val()));
   pub({ ehl: ME && ME.ehl ? 1 : 0 });
   if (ME && !ME.ehlc && Object.keys(ME.veh || {}).length) { ME.ehl = 1; ME.ehlc = now(); saveMe(); pub({ ehl: 1 }); setTimeout(() => toast('🪪 Eski sürücü olduğun için ehliyetin hediye! Yeni sürücüler Sürücü Kursu\'ndan alır.', 6000), 4000); }
 }
-setInterval(() => { if (ME && db && myId) szListen(); }, 3000);
+setInterval(() => { if (ME && db && myId) szListen(); if (db && (ME || IS_ADMIN)) adsListen(); }, 3000);
 const ssName = (i, L) => (L && L.ad) || `SANAYİ NO:${i + 1} • ${(SSTYPE[L && L.t] || {}).n || ''}`.toLocaleUpperCase('tr');
 const glName = (i, L) => (L && L.ad) || `GALERİ NO:${i + 1}`;
 // ---- kampanya günü
@@ -9455,6 +9457,33 @@ setInterval(() => {
   if (ADFX.on % 4 === 0) { const t = ADFX.mA.color.getHex(); ADFX.mA.color.setHex(ADFX.mB.color.getHex()); ADFX.mB.color.setHex(t); }
   const sh = (performance.now() / 1000 * 0.09) % 1; for (const k in ADFX.marq) ADFX.marq[k].offset.x = sh;
 }, 100);
+
+
+// ================= v50: YÖNETİCİ KUŞ BAKIŞINDA REKLAMLAR • DEVLETE BAĞIŞ • KÜÇÜK ÜLKELERE KALKINMA YARDIMI =================
+let ADS_DB = null, ADS_UN = null;
+function adsListen() {
+  if (!db || ADS_DB === db) return; if (ADS_UN) { try { ADS_UN(); } catch (e) { } } ADS_DB = db;
+  ADS_UN = onValue(ref(db, 'config/ads'), s => { const raw = s.val() || {}; ADS = adsNorm(raw); try { ads3D(); } catch (e) { } if (ADMIN && raw.v !== 2 && Object.keys(raw).length) adsMigrate(raw); });
+}
+function stateDonateMenu() {
+  if (newbie()) return toast(newbieMsg());
+  const L = [100, 500, 1000, 5000, 10000].map(a => ({ label: `💝 ${a.toLocaleString('tr')} 💰 bağışla`, disabled: ME.money < a, fn: () => {
+    if (!spend(a)) return; cbkAdd(a); stat('donated', a); saveMe(); hud();
+    say(`💝 <b>${esc(ME.name)}</b> devlet kasasına <b>${a.toLocaleString('tr')} 💰</b> bağışladı! Teşekkürler 🇹🇷`, true);
+    toast(`💝 ${a.toLocaleString('tr')} 💰 bağışladın, ülken sana minnettar!`, 4000); closeModal();
+  } }));
+  modal('💝 Devlete bağış', L, `<p>Bağışın Cumhurbaşkanlığı kasasına girer. Kasa büyüdükçe ülken Dünya sıralamasında yükselir.<br>🏛 Kasa: <b>${cbk().toLocaleString('tr')} 💰</b> • Cebin: <b>${Math.floor(ME.money).toLocaleString('tr')} 💰</b></p>`);
+}
+async function cbAid() {   // nüfusu az olan ülkeye günlük kalkınma yardımı (en kalabalık ülkeye göre)
+  if (!ME || !db || !isCB()) return; const d = today(); if (ME.cbAid === d) return;
+  let st = {}; try { st = (await get(ref(db, 'wstats'))).val() || {}; } catch (e) { return; }
+  const pops = Object.keys(st).filter(c => ctryOn(+c)).map(c => +((st[c] || {}).pop || 0)), mine = +((st[C] || {}).pop || 0), mx = Math.max(0, ...pops);
+  if (!mx || !mine) return;
+  ME.cbAid = d; await update(ref(db, 'players/' + myId), { cbAid: d }).catch(() => { });
+  const g = Math.min(15000, Math.round((mx - mine) / mx * 15000)); if (g < 500) return;
+  cbkAdd(g); say(`🌍 Dünya Kalkınma Fonu'ndan ülkemize <b>${g.toLocaleString('tr')} 💰</b> yardım geldi!`, true);
+  toast(`🌍 Kalkınma yardımı: +${g.toLocaleString('tr')} 💰 devlet kasasına`, 5000);
+}
 
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
