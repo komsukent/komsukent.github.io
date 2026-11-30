@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112245';
+const APP_V = '2026112246';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -875,7 +875,7 @@ const BMENU = {
     { n: 'Manikür', items: [{ e: '💅', n: 'Manikür', r: '50 💰 • +10⚡', off: ME.money < 50, fn: () => { if (!spend(50)) return; ME.energy = Math.min(100, ME.energy + 10); payJob(['Manikürcü'], 25, `💅 ${ME.name} manikür yaptırdı`); toast('💅 Tırnakların harika!'); } }] }]) },
   hastane: { btn: '🏥 Hastaneye gir', open: () => shopScreen('🏥 Hastane', '#2e86de', [{ n: 'Muayene', info: ME.sick ? '🤒 Hastasın! Muayene ol, iyileş.' : 'Sağlıklısın 👍 Check-up enerjini doldurur.', items: [
     { e: '🩺', n: ME.sick ? 'Muayene + ilaç' : 'Check-up', r: '60 💰', off: ME.money < 60, fn: () => { if (!spend(60)) return; ME.sick = 0; ME.energy = 100; pub({ sick: 0 }); saveMe(); const d = payJob(['Doktor', 'Hemşire', 'Eczacı'], 40, `🩺 ${ME.name}'i muayene ettin`); toast(`💊 İyileştin! ${d ? 'Doktor: ' + d : ''}`); hud(); } }] }]) },
-  okul: { btn: '📚 Okula gir', open: () => shopScreen('📚 Okul', '#b7950b', [{ n: 'Dersler', info: `Mesleğinde seviye atla, maaşın %10 artsın. Seviye: ${ME.lvl || 0}/5`, items: [
+  okul: { btn: '📚 Okula gir', open: () => shopScreen('📚 Okul', '#b7950b', [{ n: 'Dersler', info: `Mesleğinde seviye atla, maaşın %10 artsın. Seviye: ${ME.lvl || 0}/5${ME.sick ? '<br>🤒 <b>Hastasın:</b> hasta iken maaş yarıya düşer. Hastaneye git, tedavi ol.' : ''}`, items: [
     { e: '📖', n: `Ders al (Sv ${(ME.lvl || 0) + 1})`, r: (ME.lvl || 0) >= 5 ? 'Tamamlandı' : (150 * ((ME.lvl || 0) + 1)) + ' 💰', off: (ME.lvl || 0) >= 5 || ME.money < 150 * ((ME.lvl || 0) + 1), fn: () => { if (!spend(150 * ((ME.lvl || 0) + 1))) return; ME.lvl = (ME.lvl || 0) + 1; saveMe(); payJob(['Öğretmen'], 50, `📚 ${ME.name}'e ders verdin`); toast(`🎓 Seviye ${ME.lvl}! Maaşın %${ME.lvl * 10} arttı`); } }] }]) },
   cami: { btn: '🕌 Camiye gir', open: () => { const fri = new Date().getDay() === 5, imam = ME.job === 'İmam', n = nearOthers(260).length;
     shopScreen('🕌 Cami', '#7f8c8d', [{ n: 'Cami', info: fri ? 'Bugün Cuma 🤲' : 'Cuma günleri imam cemaati toplayınca ödül alır.', items: [
@@ -952,7 +952,7 @@ function avmBuy(i) {
 function bagMenu() {
   const it = Object.entries(ME.inv).filter(([k, n]) => FOOD[k] && n > 0);
   shopScreen('🎒 Çantam', '#16a085', [{ n: 'Çanta', info: (it.length ? 'Yemek için dokun.' : 'Çantan boş. Markete, fırına ya da AVM\'ye uğra.') + (Object.keys(TECH).some(k => ME.inv[k]) ? '<br>Eşyaların: ' + Object.keys(TECH).filter(k => ME.inv[k]).map(k => TECH[k].e + ' ' + TECH[k].n).join(', ') : ''),
-    items: [...it.map(([k, n]) => ({ e: FOOD[k].e, n: `${FOOD[k].n} x${n}`, r: `+${FOOD[k].en}⚡`, off: ME.energy >= 100, fn: () => { ME.inv[k]--; if (!ME.inv[k]) delete ME.inv[k]; ME.energy = Math.min(100, ME.energy + FOOD[k].en); stat('ate'); saveMe(); hud(); toast(`😋 ${FOOD[k].n} yedin +${FOOD[k].en}⚡`); } })), ...(ME.pet ? [{ e: PETS[ME.pet.t].e, n: ME.pet.name || PETS[ME.pet.t].n, r: 'bakım' + (ME.inv.mama ? ` • ${ME.inv.mama} mama` : ''), fn: () => petMenu(), stay: false }] : []), { e: '🏷', n: '2. El Pazarı', r: 'al / sat', fn: () => market2Menu(), stay: false }] }]);
+    items: [...it.map(([k, n]) => ({ e: FOOD[k].e, n: `${FOOD[k].n} x${n}`, r: `+${FOOD[k].en}⚡`, off: ME.energy >= 100, stay: false, fn: () => { if (!(ME.inv[k] > 0)) { toast('🎒 Bu kalmadı'); return bagMenu(); } if (ME.energy >= 100) return bagMenu(); ME.inv[k]--; if (!ME.inv[k]) delete ME.inv[k]; ME.energy = Math.min(100, ME.energy + FOOD[k].en); stat('ate'); saveMe(); hud(); toast(`😋 ${FOOD[k].n} yedin +${FOOD[k].en}⚡`); bagMenu(); } })), ...(ME.pet ? [{ e: PETS[ME.pet.t].e, n: ME.pet.name || PETS[ME.pet.t].n, r: 'bakım' + (ME.inv.mama ? ` • ${ME.inv.mama} mama` : ''), fn: () => petMenu(), stay: false }] : []), { e: '🏷', n: '2. El Pazarı', r: 'al / sat', fn: () => market2Menu(), stay: false }] }]);
 }
 function vehMenu() {
   const vs = Object.entries(ME.veh);
@@ -1130,7 +1130,7 @@ function computeActs() {
     if ((b.jobs.includes(ME.job) || roleHere) && !b.noShift && !isCB()) {
       const pay = Math.round((JOBPAY[ME.job] || SHIFT_PAY) * kidemBonus() * headBonus() * (roleHere ? 1.5 : 1) * (1 + 0.1 * (ME.lvl || 0)) * (ME.sick ? 0.5 : 1) * ustBonus() * (isNight() && ['Polis', 'Jandarma', 'İtfaiyeci', 'Doktor', 'Hemşire'].includes(ME.job) ? 1.2 : 1));
       if (ME.inside === b.id) {
-        L.push({ label: `🔨 Mesaiye başla (+${pay} 💰, -${SHIFT_E}⚡)`, disabled: ME.energy < SHIFT_E, fn: () => startTask('work', SHIFT_MS * (ME.inv.laptop ? 0.75 : 1), () => ME.inside === b.id, () => { ME.energy -= SHIFT_E; stat('worked'); earn(pay, '💼 Mesai bitti!'); ecoShift(b.id); }, '💼 İçeride mesai') });
+        L.push({ label: `🔨 Mesaiye başla (+${pay} 💰, -${SHIFT_E}⚡)${ME.sick ? ' • 🤒 hastasın, maaş yarım' : ''}`, disabled: ME.energy < SHIFT_E, fn: () => startTask('work', SHIFT_MS * (ME.inv.laptop ? 0.75 : 1), () => ME.inside === b.id, () => { ME.energy -= SHIFT_E; stat('worked'); earn(pay, '💼 Mesai bitti!'); ecoShift(b.id); }, '💼 İçeride mesai') });
         L.push({ label: '🚪 Dışarı çık', cls: 'gray', fn: () => goInside(null) });
       } else L.push({ label: `🚪 ${b.n}'a gir (iş yerin)`, cls: 'blue', fn: () => goInside(b.id) });
     }
@@ -2568,6 +2568,7 @@ function headSubs() {
 // ---------- konser alanı ----------
 function concertOn() { return concert && concert.until > now(); }
 BMENU.konser = { btn: '🎤 Konser alanı', open: () => {
+  if (!(ME.dq && ME.dq.d === dayKey() && (ME.dq.c || {}).konserv)) { dqStat('konserv', 1); saveMe(); }
   const t = now(), on = concertOn(), perf = ['Şarkıcı', 'Youtuber', 'Influencer'].includes(ME.job), heard = on && (concert.heard || {})[myId];
   shopScreen('🎤 Konser Alanı', '#8e44ad', [{ n: 'Sahne', info: on ? `🎶 Şu an <b>${esc(concert.name)}</b> sahnede! ${Math.ceil((concert.until - t) / 60000)} dk kaldı.` : 'Sahne boş. Şarkıcı, Youtuber ve Influencerlar burada konser verir, dinleyenler de kazanır!',
     items: [
@@ -4073,7 +4074,7 @@ const DPOOL = [
   { id: 'f1', n: 'Eğlen: kitap, sinema, güneşlen…', e: '🎉', k: 'fun', c: 1, r: 40 },
   { id: 'e3', n: '300 💰 kazan', e: '💰', k: 'earned', c: 300, r: 60 },
   { id: 'p30', n: 'Bugün 30 dakika oyna', e: '⏱', k: '_play', c: 30, r: 50 },
-  { id: 'c1', n: 'Konsere git', e: '🎤', k: 'concert', c: 1, r: 50 },
+  { id: 'c1', n: 'Konser Alanı\'na git', e: '🎤', k: 'konserv', c: 1, r: 50 },
 ];
 const dayKey = () => new Date().toISOString().slice(0, 10);
 function dqList() {
@@ -6425,6 +6426,7 @@ function roomActs(L, t) {
     if (roomNear(F => F.piano)) L.push({ label: '🎹 Piyano çal', fn: () => startTask('tv', 12000, () => ROOM.on, () => { ME.energy = Math.min(100, ME.energy + 4); hud(); toast('🎶 Harika çaldın! +4⚡'); }, '🎹 Çalıyor') });
     if (roomNear(F => F.fridge)) L.push({ label: '🧊 Buzdolabını aç (çantan)', fn: bagMenu });
     if (mine && roomNear(F => F.cook)) L.push({ label: '🍳 Menemen yap (🥚+🍅+🍞 → +45⚡)', disabled: !(ME.inv.yumurta > 0 && ME.inv.domates > 0 && ME.inv.ekmek > 0), fn: () => startTask('cook', 15000, () => ROOM.on, () => {
+      if (!(ME.inv.yumurta > 0 && ME.inv.domates > 0 && ME.inv.ekmek > 0)) return toast('🎒 Malzeme eksik');
       for (const k of ['yumurta', 'domates', 'ekmek']) { ME.inv[k]--; if (!ME.inv[k]) delete ME.inv[k]; } ME.energy = Math.min(100, ME.energy + 45); stat('ate'); hud(); saveMe(); toast('🍳 Mis gibi menemen! +45⚡');
     }, '🍳 Pişiyor') });
     if (mine) {
@@ -7030,7 +7032,7 @@ roomRP = function () { const r = _roomRP18(), me = ROOM.me; if (me && me.m && no
 function ikramMenu() {
   const R = ROOM, seated = roomSeated(), foods = Object.keys(ME.inv).filter(k => FOOD[k] && ME.inv[k] > 0);
   if (!seated.length) return toast('Oturan misafir yok 🪑'); if (!foods.length) return toast('Çantanda ikram edecek yiyecek yok 🎒');
-  shopScreen('🍽 İkram et', '#8e5a2b', seated.slice(0, 4).map(s => ({ n: s[1], info: `${s[1]}'e çantandan ikram et, masasına gelir.`, items: foods.map(k => ({ e: FOOD[k].e, n: FOOD[k].n, r: `x${ME.inv[k]}`, stay: false, fn: () => { ME.inv[k]--; if (!ME.inv[k]) delete ME.inv[k]; saveMe(); placeOrders(k, [s], true); toast(`🍽 ${s[1]}'e ${FOOD[k].n} ikram ettin`); } })) })));
+  shopScreen('🍽 İkram et', '#8e5a2b', seated.slice(0, 4).map(s => ({ n: s[1], info: `${s[1]}'e çantandan ikram et, masasına gelir.`, items: foods.map(k => ({ e: FOOD[k].e, n: FOOD[k].n, r: `x${ME.inv[k]}`, stay: false, fn: () => { if (!(ME.inv[k] > 0)) return toast('🎒 Bu kalmadı'); ME.inv[k]--; if (!ME.inv[k]) delete ME.inv[k]; saveMe(); placeOrders(k, [s], true); toast(`🍽 ${s[1]}'e ${FOOD[k].n} ikram ettin`); } })) })));
 }
 async function partyStart() {
   const R = ROOM; if (!spend(500)) return; saveMe();
