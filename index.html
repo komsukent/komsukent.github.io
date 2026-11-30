@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112247';
+const APP_V = '2026112248';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -6655,7 +6655,7 @@ function szListen() {
   onValue(ref(db, 'ssite'), s => { SSITE = s.val() || {}; sz3DSync(); });
   onValue(ref(db, 'galeri'), s => { GALERI = s.val() || {}; sz3DSync(); });
   onValue(ref(db, 'config/kampanya'), s => { KAMP = s.val(); kampApply(); });
-  onValue(ref(db, 'config/ads'), s => { ADS = s.val() || {}; ads3D(); });
+  onValue(ref(db, 'config/ads'), s => { const raw = s.val() || {}; ADS = adsNorm(raw); ads3D(); if (ADMIN && raw.v !== 2 && Object.keys(raw).length) adsMigrate(raw); });
   if (myId) onChildAdded(ref(db, 'gifts/' + myId), s => giftGot(s.key, s.val()));
   pub({ ehl: ME && ME.ehl ? 1 : 0 });
   if (ME && !ME.ehlc && Object.keys(ME.veh || {}).length) { ME.ehl = 1; ME.ehlc = now(); saveMe(); pub({ ehl: 1 }); setTimeout(() => toast('🪪 Eski sürücü olduğun için ehliyetin hediye! Yeni sürücüler Sürücü Kursu\'ndan alır.', 6000), 4000); }
@@ -7958,7 +7958,7 @@ setTimeout(function adFirst() { if (STOPS3D && scene && boxG) ads3D(); else setT
 const adDay = () => new Date(now() + TRH).toISOString().slice(0, 10).replace(/-/g, '');
 function adCount(i, f) {
   const d = adDay(), k = `kk_ad_${f}_${d}_${i}`; try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (e) { return; }
-  runTransaction(ref(db, `adst/${i}/${d}/${f}`), v => (v || 0) + 1).catch(() => { });
+  runTransaction(ref(db, `adst/n${i}/${d}/${f}`), v => (v || 0) + 1).catch(() => { });
 }
 setInterval(() => {
   if (!ME || !db || ME.inside || !ADSLOTS) return; const x = ME.x / T, z = ME.y / T;
@@ -7971,7 +7971,8 @@ function adActs(L) {
 }
 // ---------- yönetici: reklam panoları
 adminAds = async function () {
-  const slots = adSlots(), cur = (await get(ref(db, 'config/ads')).catch(() => null))?.val() || {};
+  const slots = adSlots(); let cur = (await get(ref(db, 'config/ads')).catch(() => null))?.val() || {};
+  if (cur.v !== 2 && Object.keys(cur).length) cur = await adsMigrate(cur);
   let el = document.getElementById('adAdm'); if (!el) { el = document.createElement('div'); el.id = 'adAdm'; el.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(10,18,35,.96);color:#fff;overflow:auto;padding:14px;font-family:system-ui'; document.body.appendChild(el); }
   const st = a => adOn(a) ? `🟢 ${esc(a.t || a.img || '')}${a.until ? ' • ' + Math.max(0, Math.ceil((a.until - now()) / 864e5)) + ' gün kaldı' : ''}` : a && a.until && a.until <= now() ? '⏰ süresi doldu' : '⚪ boş';
   el.innerHTML = `<h2 style="margin:0 0 6px">📢 Reklam panoları (${slots.length})</h2><p style="font-size:12px;opacity:.8;margin:0 0 8px">Panoya dokun → düzenle. Resimleri GitHub'da <b>ads/</b> klasörüne yükle (ör. ads/firma.jpg). Yatay resim önerilir (1024×512, LED bant için 2048×128).</p>
@@ -7982,7 +7983,7 @@ adminAds = async function () {
 };
 async function adEdit(i, cur, slots) {
   const el = document.getElementById('adAdm'), a = cur[i] || {}, days = a.until ? Math.max(1, Math.ceil((a.until - now()) / 864e5)) : '';
-  const stats = (await get(ref(db, 'adst/' + i)).catch(() => null))?.val() || {}, ks = Object.keys(stats).sort().slice(-7);
+  const stats = (await get(ref(db, 'adst/n' + i)).catch(() => null))?.val() || {}, ks = Object.keys(stats).sort().slice(-7);
   const tv = ks.reduce((s, k) => s + (stats[k].v || 0), 0), tc = ks.reduce((s, k) => s + (stats[k].c || 0), 0);
   const inp = 'width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:0;margin:3px 0 8px;font-size:15px';
   el.innerHTML = `<h2 style="margin:0 0 4px">📢 ${i + 1}. ${esc(slots[i].n)}</h2>
@@ -8002,7 +8003,7 @@ async function adEdit(i, cur, slots) {
     if (url && !/^https:\/\//i.test(url)) return alert('Link https:// ile başlamalı');
     if (img && !/^(https:\/\/|ads\/)[\w\-./%?=&]+$/i.test(img)) return alert('Resim ads/ klasöründe ya da https:// ile olmalı');
     const v = { t: t || null, img: img || null, url: url || null, bg: q('adB').value, fg: q('adF').value, from: now(), until: d ? now() + d * 864e5 : null };
-    const up = {}; sel().forEach(j => up['config/ads/' + j] = v); if (!Object.keys(up).length) return alert('En az bir pano seç');
+    const up = { 'config/ads/v': 2 }; sel().forEach(j => up['config/ads/' + j] = v); if (Object.keys(up).length < 2) return alert('En az bir pano seç');
     await update(ref(db), up).then(() => alert(`✅ ${Object.keys(up).length} panoya kondu`)).catch(e => alert(e.message)); adminAds();
   };
 }
@@ -9374,6 +9375,85 @@ function scnStop() {
   toast('🎬 Sahne bitti! Kaydı durdurup videoyu gönderebilirsin', 4000);
 }
 addEventListener('keydown', e => { if (e.key === 'Escape' && SCN.on) scnStop(); });
+
+
+// ================= v48: PANOLAR SADELEŞTİ • HER YERDE 1 PANO • ÖNEMLİ YERLERDE IŞIKLI DEV PANO • KAYAN YAZI =================
+const adSlotsV23 = adSlots;
+function adSlotsOld() { const keep = ADSLOTS; ADSLOTS = null; let o = []; try { o = adSlotsV23(); } catch (e) { } ADSLOTS = keep; return o; }
+adSlots = function () {
+  if (ADSLOTS) return ADSLOTS;
+  const S = [], bb = b => CO + (Math.floor((b.y + b.h - CO) / BLK) + 1) * BLK;
+  const P = (n, x, z) => S.push({ n, k: 'pole', x, z, ry: 0 });
+  const L = (n, x, z, w, h, y) => S.push({ n, k: 'big', lit: 1, x, z, w, h, y, ry: 0 });
+  const B = BMAP.belediye, H = BMAP.hastane, A = BMAP.avm, BK = BMAP.banka;
+  L('Belediye meydanı', B.x - 1.75, bb(B) - 1.3, 4.2, 2.0, 3.6);
+  S.push({ n: 'AVM dev ekran', k: 'wall', lit: 1, x: A.x + A.w / 2, z: A.y + A.h + 0.08, y: 4.9, w: 6, h: 2.5, ry: 0 });
+  L('Şehre giriş • Hastane', H.x - 1.75, bb(H) - 1.3, 4.2, 2.0, 3.6);
+  L('Sahil', 117.6, 47, 4.8, 2.3, 3.9);
+  L('Falez Kafe', 112, 158.6, 4.6, 2.2, 3.8);
+  const nz = STZ - SPZ - SOUT - 0.6, sz = STZ + SPZ + SOUT + 0.6, hy = SROWS * SRH + 3;
+  S.push({ n: 'Stadyum kuzey (dev)', k: 'big', lit: 1, x: STX - 9, z: nz, y: hy, w: 8, h: 3.2, ry: 0 }, { n: 'Stadyum güney (dev)', k: 'big', lit: 1, x: STX - 13, z: sz, y: hy, w: 8, h: 3.2, ry: 0 });
+  S.push({ n: 'Stadyum LED bant (kuzey)', k: 'band', x: STX, z: STZ - SPZ - 0.9, y: 0.45, w: 2 * SPX - 2, h: 0.8, ry: 0 }, { n: 'Stadyum LED bant (güney)', k: 'band', x: STX, z: STZ + SPZ + 0.9, y: 0.45, w: 2 * SPX - 2, h: 0.8, ry: 0 });
+  P('Banka meydanı', BK.x - 2.2, BK.y + BK.h + 1.6);
+  P('Cumhurbaşkanlığı', 106, 100.4);
+  P('Halı saha', 70, 115.4);
+  P('Stadyum güney yolu', 24, 171.6);
+  P('Galericiler Sitesi girişi', 80, 176.6); P('Sanayi Sitesi girişi', 30, 176.6);
+  HSAHA.forEach((h, i) => S.push({ n: `Halı saha ${i + 1} çiti`, k: 'band', x: h.x + 2.4, z: h.y - 0.14, y: 0.65, w: 3.6, h: 0.8, ry: 0 }));
+  return ADSLOTS = S;
+};
+ADSLOTS = null;
+const AD_NM = { 'Halı saha yolu 1': 'Halı saha', 'Halı saha yolu 2': 'Halı saha', 'Halı saha arkası': 'Halı saha', 'Stadyum güney yolu sol': 'Stadyum güney yolu', 'Stadyum güney yolu sağ': 'Stadyum güney yolu',
+  'Sanayi yolu 1': 'Sanayi Sitesi girişi', 'Sanayi yolu 2': 'Sanayi Sitesi girişi', 'Şehre giriş (yeni gelenler)': 'Şehre giriş • Hastane',
+  'Stadyum kuzey sol (dev)': 'Stadyum kuzey (dev)', 'Stadyum kuzey sağ (dev)': 'Stadyum kuzey (dev)', 'Stadyum güney sol (dev)': 'Stadyum güney (dev)', 'Stadyum güney sağ (dev)': 'Stadyum güney (dev)' };
+function adsNorm(raw) {   // eski pano numaraları → yeni panolar
+  if (!raw || raw.v === 2 || !Object.keys(raw).length) return raw || {};
+  let old, nw; try { old = adSlotsOld(); nw = adSlots(); } catch (e) { return {}; }
+  const out = {};
+  for (const k in raw) {
+    const a = raw[k], o = old[+k]; if (!a || typeof a !== 'object' || !o) continue;
+    const nm = AD_NM[o.n] || o.n; let j = nw.findIndex(q => q.n === nm);
+    if (j < 0) { let best = 1e9; nw.forEach((q, qi) => { if (q.k === 'band') return; const d = Math.hypot(q.x - o.x, q.z - o.z); if (d < best) { best = d; j = qi; } }); }
+    if (j < 0) continue;
+    if (!out[j] || (!adOn(out[j]) && adOn(a))) out[j] = a;
+  }
+  return out;
+}
+async function adsMigrate(raw) {
+  if (adsMigrate.busy) return adsNorm(raw); adsMigrate.busy = 1;
+  const n = adsNorm(raw); try { await set(ref(db, 'config/ads'), { ...n, v: 2 }); } catch (e) { console.log('ads mig', e); }
+  adsMigrate.busy = 0; return n;
+}
+// ışıklı çerçeve + kayan yazı
+const ADFX = { bulbs: [], marq: {}, on: 0 };
+function adFxMats() {
+  if (!ADFX.mA) { ADFX.mA = new THREE.MeshBasicMaterial({ color: '#fff6b0' }); ADFX.mB = new THREE.MeshBasicMaterial({ color: '#7a5c12' }); ADFX.geo = new THREE.BoxGeometry(0.13, 0.13, 0.07); }
+}
+const _adBuild48 = adBuild;
+adBuild = function (i, s) {
+  const before = AD3[i]; _adBuild48(i, s); const r = AD3[i]; if (!r || r === before) return;
+  delete ADFX.marq[i];
+  const a = ADS[i];
+  if (s.lit) {
+    adFxMats(); const w = s.k === 'wall' ? s.w : s.w, h = s.h, y = s.y, faces = s.k === 'wall' ? [0.07] : [0.12, -0.12];
+    const step = 0.34, nx = Math.max(2, Math.round((w + 0.3) / step)), ny = Math.max(1, Math.round((h + 0.3) / step));
+    let c = 0; const put = (x, yy) => { for (const fz of faces) { const m = new THREE.Mesh(ADFX.geo, c % 2 ? ADFX.mA : ADFX.mB); m.position.set(x, yy, fz); r.g.add(m); } c++; };
+    for (let k = 0; k <= nx; k++) { const x = -(w + 0.3) / 2 + k * (w + 0.3) / nx; put(x, y + h / 2 + 0.2); put(x, y - h / 2 - 0.2); }
+    for (let k = 1; k < ny; k++) { const yy = y - (h + 0.3) / 2 + k * (h + 0.3) / ny; put(-(w + 0.3) / 2 - 0.05, yy); put((w + 0.3) / 2 + 0.05, yy); }
+  }
+  if ((s.lit || s.k === 'band') && adOn(a) && !a.img && r.tex) { r.tex.wrapS = THREE.RepeatWrapping; r.tex.needsUpdate = true; ADFX.marq[i] = r.tex; }
+};
+const _ads3D48 = ads3D;
+ads3D = function () {
+  const n = adSlots().length;
+  for (const k in AD3) if (+k >= n && AD3[k]) { try { scene.remove(AD3[k].g); } catch (e) { } delete AD3[k]; delete ADFX.marq[k]; }
+  _ads3D48();
+};
+setInterval(() => {
+  if (!ADFX.mA) return; ADFX.on = (ADFX.on + 1) % 8;
+  if (ADFX.on % 4 === 0) { const t = ADFX.mA.color.getHex(); ADFX.mA.color.setHex(ADFX.mB.color.getHex()); ADFX.mB.color.setHex(t); }
+  const sh = (performance.now() / 1000 * 0.09) % 1; for (const k in ADFX.marq) ADFX.marq[k].offset.x = sh;
+}, 100);
 
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
