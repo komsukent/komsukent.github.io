@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112246';
+const APP_V = '2026112247';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -9132,6 +9132,7 @@ function scnTick() {
 }
 function scnAds() {
   const f = SCN._f; if (!f || typeof AD3 === 'undefined') return;
+  if (SCN.showAds) { for (const k in AD3) { const g = AD3[k] && AD3[k].g; if (g) g.visible = true; } return; }   // pano turu: panolar açık
   for (const D of [AD3, typeof ADS3D !== 'undefined' ? ADS3D : {}]) for (const k in D) { const g = D[k] && D[k].g; if (g) g.visible = false; }   // sahnede panolar gizli
 }
 function scnPost() {
@@ -9168,6 +9169,7 @@ function scnPlace(w) {   // yer adı → karo koordinatı {x,z}
   let m = lw.match(/^(-?[\d.]+),(-?[\d.]+)$/); if (m) return { x: +m[1], z: +m[2] };
   m = lw.match(/^masa(\d)$/); if (m && KTABLES[m[1] - 1]) { const t = KTABLES[m[1] - 1]; return { x: t.x, z: t.z + 1.4 }; }
   m = lw.match(/^bank(\d)$/); if (m && KSEATS[24 + (m[1] - 1) * 2]) { const s = KSEATS[24 + (m[1] - 1) * 2]; return { x: s.x - 0.8, z: s.z + 0.45 }; }
+  m = lw.match(/^pano(\d+)$/); if (m) { const S = adSlots(), q = S[m[1] - 1]; return q ? { x: q.x, z: q.z + (q.k === 'big' ? 2 : 1.2) } : null; }
   m = w.match(/^ev:@?(.+)$/i); if (m) { const p = scnFindHome(m[1]); return p ? { x: p.x + p.w / 2, z: p.y + p.h / 2 + 0.85, home: p } : null; }
   if (lw === 'kafe' || lw === 'teras') { const t = KTABLES[1]; return { x: t.x, z: t.z + 1.4 }; }
   const id = SCN_PLACES[lw] || lw, b = BMAP[id];
@@ -9183,8 +9185,20 @@ function scnParse(txt) {
     const ln = i + 1, L = raw.replace(/\s+#.*$/, '').trim(); if (!L) return;
     const say = L.match(/"([^"]*)"|“([^”]*)”/); const sayTxt = say ? (say[1] ?? say[2]) : null;
     const P = L.replace(/"[^"]*"|“[^”]*”/, ' ').trim().split(/\s+/), K = P[0].toLocaleUpperCase('tr');
-    if (K === 'SAHNE') { out.dur = Math.min(60, Math.max(3, +P[1] || 12)); return; }
+    if (K === 'SAHNE') { if (out.tour) return; out.dur = Math.min(60, Math.max(3, +P[1] || 12)); return; }
     if (K === 'KAMERA') { const t = +P[1], tg = P[2], z = +(P[3] || 0.6); if (isNaN(t) || !tg) return err.push(`${ln}. satır: KAMERA <saniye> <yer/isim> <yakınlık>`); out.cam.push({ t, tg, z: Math.min(2.5, Math.max(0.75, z)), ln }); return; }
+    if (K === 'PANO' || K === 'PANOLAR') {   // PANO TURU <her panoda sn> [yakınlık] [hepsi]
+      const hold = Math.min(10, Math.max(1, +P[2] || 3)), zc = Math.min(2.5, Math.max(0.75, +P[3] || 0.8)), all = /hepsi/i.test(L);
+      const S = adSlots(), idx = S.map((q, j) => j).filter(j => all || adOn(ADS[j]));
+      if (!idx.length) return err.push(`${ln}. satır: reklamı olan pano yok (yönetimden reklam koy ya da sonuna "hepsi" yaz)`);
+      const fly = 2.2; let t = 0;
+      idx.slice(0, 14).forEach((j, n) => {
+        if (n) { const a = S[idx[n - 1]], b = S[j]; out.cam.push({ t: t - fly / 2, tg: `${((a.x + b.x) / 2).toFixed(1)},${((a.z + b.z) / 2 + 1.5).toFixed(1)}`, z: Math.min(2.5, zc + 0.9 + Math.min(0.6, Math.hypot(a.x - b.x, a.z - b.z) / 80)), ln }); }
+        out.cam.push({ t, tg: 'pano' + (j + 1), z: zc, ln }, { t: t + hold, tg: 'pano' + (j + 1), z: Math.max(0.75, zc - 0.05), ln });
+        t += hold + fly;
+      });
+      out.dur = Math.min(60, Math.max(3, t - fly + 0.6)); out.showAds = true; out.tour = 1; return;
+    }
     if (K === 'RENK') { if (P[1] && /^#[0-9a-f]{6}$/i.test(P[2] || '')) out.colors[P[1].replace(/^@/, '')] = P[2]; else err.push(`${ln}. satır: RENK <isim> #rrggbb`); return; }
     if (K === 'FİGÜRAN' || K === 'FIGURAN') {
       const m = L.match(/^\S+\s+(\S+)(?:\s+([\d.]+))?\s*:\s*(.+)$/); if (!m) return err.push(`${ln}. satır: FİGÜRAN <yer> [yarıçap]: isim1, isim2`);
@@ -9217,7 +9231,8 @@ function scnParse(txt) {
     else return err.push(`${ln}. satır: "${P[2]}" hareketi bilinmiyor`);
     out.acts.push(A);
   });
-  if (!out.acts.length && !out.extras.length) err.push('Senaryoda hiç hareket yok');
+  if (out.cam.some(c => /^pano\d+$/i.test(c.tg))) out.showAds = true;
+  if (!out.acts.length && !out.extras.length && !out.cam.length) err.push('Senaryoda hiç hareket yok');
   out.acts.sort((a, b) => a.t - b.t); out.cam.sort((a, b) => a.t - b.t);
   return { sc: out, err };
 }
@@ -9233,7 +9248,7 @@ function scnBuild(txt) {
   const rnd = scnRng(scnHash(txt)), ids = {};
   const col = n => sc.colors[n] || SCN_COL[scnHash(n) % SCN_COL.length];
   const get = (n, x, z) => ids[n] || (ids[n] = scnActor(n, col(n), x, z));
-  SCN.dur = sc.dur; SCN.beats = []; SCN.fx = [];
+  SCN.dur = sc.dur; SCN.beats = []; SCN.fx = []; SCN.showAds = !!sc.showAds;
   const tdist = (a, x, z) => Math.hypot(a.x / T - x, a.y / T - z);
   const scnLen = (a, x, z) => { let L = 0, px = a.x / T, pz = a.y / T; for (const [qx, qz] of scnRoute(px, pz, x, z)) { L += Math.hypot(qx - px, qz - pz); px = qx; pz = qz; } return L; };
   for (const A of sc.acts) SCN.beats.push([A.t, () => {
