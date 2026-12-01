@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112257';
+const APP_V = '2026112258';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -3889,7 +3889,7 @@ function ecoWorld3D(o) {
   // palmiyeler, şemsiyeler, şezlonglar
   const tr = mat('#8d6e3f'), lf = mat('#2e9e4f'), cols = ['#e74c3c', '#f1c40f', '#3498db', '#ff6fb5', '#2ecc71'];
   for (let i = 0; i < 26; i++) {
-    const z = 4 + i * 3.6 + (i % 3) * 0.7; if (z > 72 && z < 82) continue; if (z > 86.5 && z < 92.5) continue;
+    const z = 4 + i * 3.6 + (i % 3) * 0.7; if (z > 72 && z < 82) continue; if (z > 86.5 && z < 92.5) continue; if (z > 43.5 && z < 50.5) continue;
     if (i % 2 === 0) {
       const x = 115.3 + (i % 4 === 0 ? 0 : 0.6), t = cyl(0.12, 0.17, 3.2, '', x, 1.6, z, null, 6, tr); t.rotation.z = 0.12;
       for (let k = 0; k < 5; k++) { const l = box(1.6, 0.06, 0.45, '', x + 0.2 + Math.cos(k * 1.26) * 0.7, 3.15, z + Math.sin(k * 1.26) * 0.7, null, true, lf); l.rotation.y = -k * 1.26; l.rotation.z = -0.35; }
@@ -8027,7 +8027,7 @@ STOPS.length = 0;
 (function () {
   const front = id => { const b = BMAP[id], by = Math.floor((b.y + b.h - CO) / BLK), rz = CO + (by + 1) * BLK; return { x: b.x + b.w - 1.3, y: rz - 0.8, r: 0 }; };
   STOPS.push({ n: 'Belediye', ...front('belediye') }, { n: 'AVM', ...front('avm') }, { n: 'Hastane', ...front('hastane') },
-    { n: 'Stadyum', x: 36, y: 167.4, r: 0 }, { n: 'Sahil', x: 115.9, y: 40, r: -Math.PI / 2 }, { n: 'Falez', x: 103.2, y: 139, r: -Math.PI / 2 },
+    { n: 'Stadyum', x: 36, y: 167.4, r: 0 }, { n: 'Sahil', x: 111.8, y: 40, r: Math.PI / 2 }, { n: 'Falez', x: 103.2, y: 139, r: -Math.PI / 2 },
     { n: 'Sanayi', x: 103.2, y: 186.5, r: -Math.PI / 2 }, { n: 'Banka', x: BMAP.banka.x + BMAP.banka.w - 1.3, y: -9.8, r: 0 });
 })();
 stopsInit = function () { STOPS_READY = 1; };
@@ -9696,9 +9696,9 @@ function mapBaseX(x, rr) {
 // ---- v57: önemli yerlere otobüs durakları
 { const fr = id => { const b = BMAP[id]; if (!b) return null; const by = Math.floor((b.y + b.h - CO) / BLK), rz = CO + (by + 1) * BLK; return { x: b.x + b.w - 1.3, y: rz - 0.8, r: 0 }; };
   const add = (n, o) => { if (o && !STOPS.some(s => Math.hypot(s.x - o.x, s.y - o.y) < 6)) STOPS.push(Object.assign({ n }, o)); };
-  add('Tarlalar', { x: 115.9, y: 14, r: -Math.PI / 2 }); add('Maden', { x: 115.9, y: 29, r: -Math.PI / 2 });
-  add('Fabrika', { x: 111.8, y: 55, r: Math.PI / 2 }); add('Liman', { x: 111.8, y: 71.5, r: Math.PI / 2 });
-  add('Cumhurbaşkanlığı', { x: 115.9, y: 94.5, r: -Math.PI / 2 }); add('Balıkçı', { x: 115.9, y: 105.5, r: -Math.PI / 2 });
+  add('Tarlalar • Maden', { x: 111.8, y: 25.6, r: Math.PI / 2 });
+  add('Fabrika', { x: 111.8, y: 55, r: Math.PI / 2 }); add('Liman', { x: 111.8, y: 79, r: Math.PI / 2 });
+  add('Cumhurbaşkanlığı', { x: 111.8, y: 99.4, r: Math.PI / 2 }); add('Balıkçı', { x: 111.8, y: 108.4, r: Math.PI / 2 });
   add('Falez Kafe', { x: 103.2, y: 152, r: -Math.PI / 2 }); add('Kulüp', { x: 75, y: 167.2, r: 0 });
   for (const [id, n] of [['okul', 'Okul'], ['polis', 'Karakol'], ['adalet', 'Adliye'], ['cami', 'Cami'], ['market', 'Market']]) add(n, fr(id)); }
 const RWZ = 259;
