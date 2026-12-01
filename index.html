@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112259';
+const APP_V = '2026112260';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -7268,7 +7268,7 @@ function navPath(sx, sy, gx, gy, bus) {
 function navTo(x, y, label) {
   if (!ME) return; if (ME.inside) { toast('Önce dışarı çık 🚪'); return; } if (ME.jail > now()) return;
   if (ME.sit != null || ME.trib) kkStand();
-  const f = freeNear(x, y), pts = navPath(ME.x / T, ME.y / T, f.x, f.y);
+  const f = freeNear(x, y), pts = navPath(ME.x / T, ME.y / T, f.x, f.y, typeof carOn === 'function' && carOn());
   if (!pts) { toast('Oraya yol bulunamadı 😕'); return; }
   pts.push({ x: f.x * T, y: f.y * T });
   NAV = { pts, i: 0, label, gx: f.x, gy: f.y, last: { x: ME.x, y: ME.y, t: now() } }; mapClose(); navUI(); toast(`📍 ${label} yoluna çıktın`, 2500);
@@ -10047,6 +10047,22 @@ function depoMenu() {
 }
 { const _ma59 = mapActs; mapActs = function (L, t) { _ma59(L, t); try { if (!BUS && ME && !ME.inside && ['maden', 'fabrika', 'liman', 'tarla'].some(id => BMAP[id] && nearB(BMAP[id], 2.5 * T))) L.push({ label: '📦 Ülke deposu • ne var, ne üretiliyor?', fn: depoMenu }); } catch (e) { } }; }
 
+
+// ================= v60: ARAÇLAR YOLDAN ÇIKMAZ (araba, spor, taksi, motosiklet) • sanayi/galeri/fabrika arsaları ve apron serbest =================
+const carOn = () => ME && !(ME.boat > now()) && (ME.job === 'Taksici' || (ME.drive && ['araba', 'spor', 'motor', 'taksi'].includes((ME.veh[ME.drive] || {}).t)));
+function carFreeZone(tx, ty) {
+  if (ty > 176 && ty < 213 && tx > -24 && tx < 102) return true;   // sanayi + galericiler sitesi
+  if (ty > 218 && ty < 263 && tx > -1 && tx < 99) return true;     // organize sanayi + havalimanı
+  if (tx > -24 && tx < 7 && ty > 112 && ty < 170) return true;     // batı sanayi/galeri uzantısı
+  return false;
+}
+function carOff(x, y) {
+  if (!carOn()) return false; const tx = x / T, ty = y / T;
+  if (roadAt(Math.floor(tx), Math.floor(ty)) || carFreeZone(tx, ty)) return false;
+  return true;
+}
+function carOffMsg() { if (carOn() && !(carOffMsg.t > now() - 15000)) { carOffMsg.t = now(); toast('🚗 Araçla sadece yolda gidebilirsin. Çimene girmek için araçtan in', 3500); } }
+
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
@@ -10558,9 +10574,11 @@ function frame(t) {
         if (ME.sit != null || ME.trib) kkStand();
         const sp = (ME.job === 'Taksici' ? 0.32 : ME.drive && ME.veh[ME.drive] ? vehSp(ME.veh[ME.drive]) : ME.sick ? 0.12 : 0.18) * dt * jm * (cityOn('road') ? 1.15 : 1) * (ME.sw ? (ME.job === 'Cankurtaran' ? 0.8 : 0.55) : 1) * (ME.boat > now() ? 0.9 : 1);
         const nx = Math.max(CO * T + 10, Math.min(XMAX, ME.x + jx * sp)), ny = Math.max(CO * T + 10, Math.min(YMAX, ME.y + jy * sp));
-        if (blocked(ME.x, ME.y) || !blocked(nx, ny)) { ME.x = nx; ME.y = ny; ME._mv = true; }
-        else if (!blocked(nx, ME.y)) { ME.x = nx; ME._mv = true; }
-        else if (!blocked(ME.x, ny)) { ME.y = ny; ME._mv = true; }
+        const bl = (x, y) => blocked(x, y) || carOff(x, y);
+        if (bl(ME.x, ME.y) || !bl(nx, ny)) { ME.x = nx; ME.y = ny; ME._mv = true; }
+        else if (!bl(nx, ME.y)) { ME.x = nx; ME._mv = true; }
+        else if (!bl(ME.x, ny)) { ME.y = ny; ME._mv = true; }
+        else carOffMsg();
         ME._face = Math.atan2(jx, jy);
         sendPos(); ME._wasMv = true;
       } else if (ME._wasMv) { ME._wasMv = false; sendPos(true); }
