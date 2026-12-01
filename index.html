@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112254';
+const APP_V = '2026112255';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -5637,7 +5637,7 @@ function kkPerson(m, p, t, x, z) {
     if (m.boatM && m.boatK !== (p.yat || 'k')) { scene.remove(m.boatM); m.boatM = null; }
     if (!m.boatM) { m.boatK = p.yat || 'k'; m.boatM = p.yat && typeof yatMesh === 'function' ? yatMesh(p.yat, p.color) : kkBoatMesh(p.color || '#8e5a2b'); scene.add(m.boatM); }
     const bob = Math.sin(t / 480) * 0.06; m.boatM.visible = true; m.boatM.position.set(x, -0.05 + bob, z); if (m.ry !== undefined) m.boatM.rotation.y = m.ry;
-    m.g.position.y = (p.yat ? 0.42 : 0.12) + bob; m.legL.rotation.x = m.legR.rotation.x = p.yat ? 0 : -1.4;
+    m.g.position.y = (p.yat ? (p.yat === 'kucuk' ? 0.47 : 0.6) : 0.18) + bob; m.legL.rotation.x = m.legR.rotation.x = p.yat ? 0 : -1.4;
     const row = p._mv && !p.yat ? Math.sin(t / 260) * 0.7 : 0; m.armL.rotation.x = -1 + row; m.armR.rotation.x = -1 + row;
   } else if (p.sun > N) {
     if (!m.sezM) { m.sezM = new THREE.Group(); box(0.75, 0.1, 1.5, '#2e86de', 0, 0.42, 0.25, m.sezM); const bk = box(0.75, 0.1, 0.9, '#2e86de', 0, 0.62, -0.75, m.sezM); bk.rotation.x = -0.5; for (const [lx, lz] of [[-0.3, 0.85], [0.3, 0.85], [-0.3, -0.6], [0.3, -0.6]]) box(0.06, 0.4, 0.06, '#ffffff', lx, 0.2, lz, m.sezM, false); scene.add(m.sezM); }
@@ -9750,6 +9750,7 @@ function planeMesh(k) {   // gerçekçi uçaklar: silindir gövde, ok açılı k
     add(new THREE.BoxGeometry(r * 1.2, r * 0.32, 0.5), win, 0, r * 0.42, Ln / 2 + 0.55, -0.55);   // kokpit camı
     const st = add(new THREE.CylinderGeometry(r * 1.005, r * 1.005, Ln, 20, 1, true, Math.PI * 1.62, Math.PI * 0.76), acc, 0, 0, 0, Math.PI / 2); st.material = acc;   // alt boya şeridi
     if (!K) for (let z = -Ln / 2 + 0.6; z < Ln / 2 - 0.4; z += 0.42) for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.03, 0.17, 0.2), win, sx * r * 0.99, r * 0.25, z);
+    { const lt = new THREE.MeshBasicMaterial({ map: signTex(K ? 'KOMŞU KARGO' : 'KOMŞU HAVAYOLLARI', K ? '#a6acaf' : '#fbfcfc', K ? '#d35400' : '#1f5fa8', 512, 64), side: THREE.DoubleSide }); for (const sx of [-1, 1]) { const tx = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.3), lt); tx.position.set(sx * (r + 0.012), -r * 0.1, -0.3); tx.rotation.y = sx * Math.PI / 2; g.add(tx); } }
     const span = K ? 9 : 8.2;
     add(wingGeo(span, K ? 2 : 1.9, K ? 0.9 : 0.6, K ? 0.6 : 1.5, 0.14), body, 0, K ? r * 0.82 : -r * 0.45, 0.2, Math.PI / 2);
     if (!K) for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.06, 0.5, 0.45), acc, sx * span / 2, -r * 0.45 + 0.22, -1.25, 0, 0, sx * 0.15);   // kanatçık
@@ -9843,6 +9844,140 @@ function air52Tick() {
   for (const a of S52.smoke) if (a) a.forEach(m => { const u = ((ms / 2600) + m.userData.k / 3) % 1; m.position.set(m.userData.x + u * 0.8, 7.5 + u * 4, m.userData.z - u * 0.6); const s = 0.6 + u * 1.4; m.scale.set(s, s, s); m.material.opacity = 0.55 * (1 - u); });
 }
 requestAnimationFrame(air52Tick);
+
+
+// ================= v55: GERÇEKÇİ ARAÇLAR • araba, spor, taksi, otobüs, kayık, yatlar (geometriler önbellekli, telefonu yormaz) =================
+const VG = {}, VM = {};
+const vMat = (c, o) => { const k = c + JSON.stringify(o || {}); return VM[k] || (VM[k] = new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}))); };
+const vGlass = () => VM.glass || (VM.glass = new THREE.MeshPhongMaterial({ color: '#1d2b36', shininess: 90, specular: new THREE.Color('#8fb3c9') }));
+const vChrome = () => VM.chrome || (VM.chrome = new THREE.MeshPhongMaterial({ color: '#cfd6db', shininess: 110, specular: new THREE.Color('#ffffff') }));
+const vLight = c => VM['L' + c] || (VM['L' + c] = new THREE.MeshBasicMaterial({ color: c }));
+function vShape(pts) { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]); s.closePath(); return s; }
+function sideGeo(key, pts, width, bev = 0.05) {   // yandan görünüş profili (z,y) → genişlik boyunca (x) çekilir, köşeler yuvarlak
+  if (VG[key]) return VG[key];
+  const g = new THREE.ExtrudeGeometry(vShape(pts), { depth: width, bevelEnabled: bev > 0, bevelSize: bev, bevelThickness: bev, bevelSegments: 3, curveSegments: 6 });
+  g.translate(0, 0, -width / 2); g.rotateY(-Math.PI / 2); return VG[key] = g;
+}
+function topGeo(key, mk, h, holeK) {   // üstten görünüş (x, -z) → yukarı doğru çekilir
+  if (VG[key]) return VG[key];
+  const s = mk(1); if (holeK) { const hp = new THREE.Path(mk(holeK).getPoints(24)); s.holes.push(hp); }
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 16 }); g.rotateX(-Math.PI / 2); return VG[key] = g;
+}
+const vMesh = (geo, m, p, x = 0, y = 0, z = 0, sh = true) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = sh; me.receiveShadow = true; p.add(me); return me; };
+function vWheel(p, x, y, z, r, w, rim = '#c8cdd0') {
+  const tg = VG['t' + r + w] || (VG['t' + r + w] = new THREE.CylinderGeometry(r, r, w, 18)), rg = VG['r' + r + w] || (VG['r' + r + w] = new THREE.CylinderGeometry(r * 0.62, r * 0.62, w + 0.02, 12));
+  const t = vMesh(tg, vMat('#151515'), p, x, y, z); t.rotation.z = Math.PI / 2; const rm = vMesh(rg, rim === 'chrome' ? vChrome() : vMat(rim), p, x, y, z, false); rm.rotation.z = Math.PI / 2; return rm;
+}
+const SEDAN = { body: [[-1.0, 0.2], [-1.05, 0.48], [-1.0, 0.6], [-0.72, 0.65], [-0.47, 0.93], [0.2, 0.97], [0.52, 0.67], [0.94, 0.58], [1.05, 0.48], [1.05, 0.3], [0.98, 0.2]],
+  glass: [[-0.64, 0.66], [-0.45, 0.89], [0.18, 0.92], [0.46, 0.67]], ws: [[0.2, 0.97], [0.52, 0.67]], rw: [[-0.72, 0.65], [-0.47, 0.93]], w: 0.9, r: 0.2, wx: 0.47, wz: 0.64 };
+const SPORT = { body: [[-1.05, 0.18], [-1.1, 0.44], [-1.02, 0.56], [-0.6, 0.62], [-0.32, 0.82], [0.12, 0.84], [0.5, 0.6], [1.0, 0.47], [1.12, 0.36], [1.1, 0.24], [1.02, 0.18]],
+  glass: [[-0.5, 0.62], [-0.3, 0.78], [0.1, 0.8], [0.44, 0.6]], ws: [[0.12, 0.84], [0.5, 0.6]], rw: [[-0.6, 0.62], [-0.32, 0.82]], w: 0.98, r: 0.21, wx: 0.52, wz: 0.66 };
+function vPane(g, P, a, b, w) {   // eğik ön/arka cam
+  const dz = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dz, dy), m = vMesh(VG['pane' + w] || (VG['pane' + w] = new THREE.BoxGeometry(1, 1, 1)), vGlass(), g, 0, (a[1] + b[1]) / 2 + 0.012, (a[0] + b[0]) / 2, false);
+  m.scale.set(w * 0.94, 0.02, L * 0.9); m.rotation.x = -Math.atan2(dy, dz);
+}
+carMesh = function (color, f, c2, md, kind) {
+  const g = new THREE.Group(), K = kind === 'spor' ? SPORT : SEDAN, kk = kind === 'spor' ? 'sp' : 'se';
+  if (md && md.d) { color = dirtyC(color); if (c2) c2 = dirtyC(c2); }
+  const body = paintMat(color, f);
+  vMesh(sideGeo(kk + 'b', K.body, K.w), body, g);
+  vMesh(sideGeo(kk + 'g', K.glass, K.w + 0.135, 0), vGlass(), g, 0, 0, 0, false);
+  if (c2) { const roof = vMesh(VG.roof || (VG.roof = new THREE.BoxGeometry(1, 1, 1)), paintMat(c2, f), g, 0, K === SEDAN ? 0.985 : 0.855, K === SEDAN ? -0.13 : -0.09, false); roof.scale.set(K.w * 0.95, 0.04, K === SEDAN ? 0.62 : 0.4); }
+  vPane(g, K, K.ws[0], K.ws[1], K.w); vPane(g, K, K.rw[0], K.rw[1], K.w);
+  for (const sx of [-1, 1]) { const pl = vMesh(VG.bp || (VG.bp = new THREE.BoxGeometry(1, 1, 1)), body, g, sx * (K.w / 2 + 0.06), K === SEDAN ? 0.78 : 0.7, K === SEDAN ? -0.12 : -0.1, false); pl.scale.set(0.02, 0.26, 0.07); }   // B direği
+  for (const sx of [-1, 1]) { vWheel(g, sx * K.wx, K.r, K.wz, K.r, 0.17, kind === 'spor' ? 'chrome' : '#c8cdd0'); vWheel(g, sx * K.wx, K.r, -K.wz, K.r, 0.17, kind === 'spor' ? 'chrome' : '#c8cdd0'); }
+  const hl = VG.hl || (VG.hl = new THREE.BoxGeometry(0.2, 0.08, 0.04));
+  for (const sx of [-0.3, 0.3]) { vMesh(hl, vLight('#fff8d6'), g, sx, K === SEDAN ? 0.47 : 0.4, K === SEDAN ? 1.085 : 1.135, false); vMesh(hl, vLight('#d61f1f'), g, sx, K === SEDAN ? 0.52 : 0.46, K === SEDAN ? -1.085 : -1.135, false); }
+  const bmp = VG.bmp || (VG.bmp = new THREE.BoxGeometry(1, 1, 1));
+  for (const [z, y] of K === SEDAN ? [[1.06, 0.3], [-1.06, 0.3]] : [[1.11, 0.27], [-1.11, 0.27]]) { const b = vMesh(bmp, vMat('#2b2b2b'), g, 0, y, z, false); b.scale.set(K.w + 0.08, 0.1, 0.06); }
+  const grl = vMesh(bmp, vMat('#151515'), g, 0, K === SEDAN ? 0.42 : 0.33, K === SEDAN ? 1.075 : 1.125, false); grl.scale.set(0.38, 0.08, 0.03);
+  const plt = vMesh(bmp, vLight('#ffffff'), g, 0, K === SEDAN ? 0.4 : 0.34, K === SEDAN ? -1.09 : -1.14, false); plt.scale.set(0.28, 0.07, 0.01);
+  for (const sx of [-1, 1]) { const mi = vMesh(bmp, body, g, sx * (K.w / 2 + 0.12), K === SEDAN ? 0.7 : 0.62, K === SEDAN ? 0.48 : 0.42, false); mi.scale.set(0.1, 0.07, 0.1); }
+  if (kind === 'spor') { for (const sx of [-0.35, 0.35]) { const p = vMesh(bmp, vMat('#111'), g, sx, 0.66, -0.98, false); p.scale.set(0.05, 0.12, 0.05); } const w = vMesh(bmp, paintMat(c2 || color, f), g, 0, 0.73, -1.0, false); w.scale.set(1.0, 0.04, 0.22); }
+  if (kind === 'taksi') { const s = vMesh(bmp, vLight('#ffffff'), g, 0, 1.06, -0.12, false); s.scale.set(0.42, 0.13, 0.2); const t = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.11), new THREE.MeshBasicMaterial({ map: VM.taxT || (VM.taxT = signTex('TAKSİ', '#ffffff', '#111111', 256, 72)) })); t.position.set(0, 1.06, -0.015); g.add(t);
+    for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) { const c = vMesh(bmp, vMat(i % 2 ? '#111' : '#f5c518'), g, sx * (K.w / 2 + 0.065), 0.5, -0.6 + i * 0.15, false); c.scale.set(0.01, 0.07, 0.15); } }
+  try { modsOn(g, md); } catch (e) { }
+  return g;
+};
+{ const _vm55 = vehMesh; vehMesh = function (t, color, f, c2, md) {
+  if (t === 'araba' || t === 'spor' || t === 'taksi') return carMesh(t === 'taksi' ? '#f5c518' : color, t === 'taksi' ? null : f, t === 'taksi' ? null : c2, t === 'taksi' ? null : md, t);
+  if (t === 'motor' || t === 'bisiklet') return bikeMesh(t, color, f);
+  return _vm55(t, color, f, c2, md);
+}; }
+function bikeMesh(t, color, f) {
+  const g = new THREE.Group(), mo = t === 'motor', r = mo ? 0.27 : 0.3, bmp = VG.bmp || (VG.bmp = new THREE.BoxGeometry(1, 1, 1));
+  for (const z of [0.55, -0.55]) { const tg = VG['bk' + r] || (VG['bk' + r] = new THREE.TorusGeometry(r, mo ? 0.08 : 0.035, 8, 20)); const w = vMesh(tg, vMat('#151515'), g, 0, r + 0.02, z); w.rotation.y = Math.PI / 2; }
+  if (mo) { const tank = vMesh(VG.tank || (VG.tank = new THREE.SphereGeometry(0.22, 14, 10)), paintMat(color, f), g, 0, 0.72, 0.15); tank.scale.set(0.9, 0.7, 1.4);
+    const seat = vMesh(bmp, vMat('#1b1b1b'), g, 0, 0.75, -0.28); seat.scale.set(0.26, 0.08, 0.55); const eng = vMesh(bmp, vChrome(), g, 0, 0.42, 0.02); eng.scale.set(0.24, 0.26, 0.4);
+    const ex = vMesh(VG.exh || (VG.exh = new THREE.CylinderGeometry(0.05, 0.06, 0.7, 10)), vChrome(), g, 0.16, 0.32, -0.35); ex.rotation.x = Math.PI / 2;
+    const fk = vMesh(bmp, vChrome(), g, 0, 0.62, 0.48); fk.scale.set(0.05, 0.6, 0.05); fk.rotation.x = 0.35; const hb = vMesh(bmp, vMat('#222'), g, 0, 0.92, 0.38); hb.scale.set(0.6, 0.04, 0.04);
+    vMesh(VG.hlb || (VG.hlb = new THREE.SphereGeometry(0.08, 10, 8)), vLight('#fff8d6'), g, 0, 0.8, 0.56, false);
+  } else { const fr = (x1, y1, z1, x2, y2, z2) => { const L = Math.hypot(y2 - y1, z2 - z1), m = vMesh(bmp, paintMat(color, f), g, 0, (y1 + y2) / 2, (z1 + z2) / 2); m.scale.set(0.05, 0.05, L); m.rotation.x = -Math.atan2(y2 - y1, z2 - z1); };
+    fr(0, 0.32, -0.55, 0, 0.75, -0.1); fr(0, 0.32, -0.55, 0, 0.42, 0.05); fr(0, 0.42, 0.05, 0, 0.78, 0.4); fr(0, 0.75, -0.1, 0, 0.78, 0.4); fr(0, 0.32, 0.55, 0, 0.82, 0.42);
+    const s = vMesh(bmp, vMat('#1b1b1b'), g, 0, 0.82, -0.12); s.scale.set(0.12, 0.05, 0.22); const hb = vMesh(bmp, vMat('#333'), g, 0, 0.9, 0.4); hb.scale.set(0.5, 0.035, 0.035); }
+  return g;
+}
+busMesh = function () {
+  const g = new THREE.Group(), L = 4.6, W = 1.5, bmp = VG.bmp || (VG.bmp = new THREE.BoxGeometry(1, 1, 1));
+  const prof = [[-2.3, 0.28], [-2.33, 1.9], [-2.22, 2.02], [2.08, 2.02], [2.3, 1.86], [2.36, 0.9], [2.33, 0.28]];
+  vMesh(sideGeo('bus', prof, W, 0.06), vMat('#f4c430'), g);
+  for (const sx of [-1, 1]) { const w = vMesh(bmp, vGlass(), g, sx * (W / 2 + 0.065), 1.42, -0.15, false); w.scale.set(0.02, 0.62, 4.0);
+    for (let z = -2.0; z <= 1.8; z += 0.76) { const p = vMesh(bmp, vMat('#f4c430'), g, sx * (W / 2 + 0.075), 1.42, z, false); p.scale.set(0.02, 0.64, 0.07); }
+    const st = vMesh(bmp, vMat('#1f5fa8'), g, sx * (W / 2 + 0.065), 0.9, 0, false); st.scale.set(0.02, 0.14, 4.5); }
+  for (const z of [1.55, -0.1]) { const d = vMesh(bmp, vGlass(), g, W / 2 + 0.07, 1.0, z, false); d.scale.set(0.02, 1.3, 0.6); const dl = vMesh(bmp, vMat('#7f8c8d'), g, W / 2 + 0.08, 1.0, z, false); dl.scale.set(0.02, 1.3, 0.025); }
+  const ws = vMesh(bmp, vGlass(), g, 0, 1.38, 2.35, false); ws.scale.set(W * 0.92, 0.85, 0.02); ws.rotation.x = -0.12;
+  const led = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.18), new THREE.MeshBasicMaterial({ map: VM.busT || (VM.busT = signTex('KOMŞUKENT', '#111111', '#ffa31a', 512, 80)) })); led.position.set(0, 1.9, 2.33); g.add(led);
+  for (const sx of [-0.55, 0.55]) { vMesh(VG.hl || (VG.hl = new THREE.BoxGeometry(0.2, 0.08, 0.04)), vLight('#fff8d6'), g, sx, 0.55, 2.38, false); vMesh(VG.hl, vLight('#d61f1f'), g, sx, 0.6, -2.36, false); }
+  const bp = vMesh(bmp, vMat('#2b2b2b'), g, 0, 0.32, 2.37, false); bp.scale.set(W + 0.1, 0.14, 0.06);
+  const ac = vMesh(bmp, vMat('#e5e7e9'), g, 0, 2.12, -0.6); ac.scale.set(0.9, 0.16, 1.3);
+  for (const sx of [-1, 1]) { const m = vMesh(bmp, vMat('#222'), g, sx * (W / 2 + 0.18), 1.55, 2.25, false); m.scale.set(0.05, 0.3, 0.05); }
+  for (const sx of [-1, 1]) for (const z of [1.45, -1.4]) { vWheel(g, sx * 0.66, 0.3, z, 0.3, 0.22, '#9aa0a6'); const a = vMesh(bmp, vMat('#1b1b1b'), g, sx * (W / 2 + 0.04), 0.42, z, false); a.scale.set(0.03, 0.34, 0.78); }
+  scene.add(g); return g;
+};
+kkBoatMesh = function (c = '#8e5a2b') {   // ahşap kayık: içi boş gövde, oturaklar, küreklar
+  const g = new THREE.Group(), mk = k => { const s = new THREE.Shape(); s.moveTo(0, -1.25 * k); s.quadraticCurveTo(0.52 * k, -0.7 * k, 0.48 * k, 0.25 * k); s.lineTo(0.4 * k, 1.05 * k); s.lineTo(-0.4 * k, 1.05 * k); s.lineTo(-0.48 * k, 0.25 * k); s.quadraticCurveTo(-0.52 * k, -0.7 * k, 0, -1.25 * k); return s; };
+  vMesh(topGeo('kayik', mk, 0.36, 0.84), vMat(c), g, 0, 0, 0);
+  vMesh(topGeo('kayikF', k => mk(0.86), 0.04), vMat('#c8a274'), g, 0, 0.06, 0, false);
+  vMesh(topGeo('kayikR', mk, 0.05, 0.9), vMat('#f4f1ea'), g, 0, 0.36, 0, false);
+  const bmp = VG.bmp || (VG.bmp = new THREE.BoxGeometry(1, 1, 1));
+  for (const z of [0.55, -0.15]) { const s = vMesh(bmp, vMat('#6d4c2f'), g, 0, 0.26, z, false); s.scale.set(0.8, 0.05, 0.22); }
+  for (const sx of [-1, 1]) { const o = vMesh(VG.oar || (VG.oar = new THREE.CylinderGeometry(0.025, 0.025, 1.5, 6)), vMat('#c49a6c'), g, sx * 0.72, 0.36, 0.05, false); o.rotation.z = sx * 1.25; const b = vMesh(bmp, vMat('#c49a6c'), g, sx * 1.35, 0.12, 0.05, false); b.scale.set(0.3, 0.02, 0.14); b.rotation.z = sx * 0.3; }
+  return g;
+};
+yatMesh = function (t, c) {   // gerçekçi yat: sivri baş, düz kıç, tik güverte, camlı kabin; küçük yat = yelkenli
+  const Y = YAT[t] || YAT.kucuk, L = Y.L, W = L * (t === 'kucuk' ? 0.33 : 0.3), g = new THREE.Group(), bmp = VG.bmp || (VG.bmp = new THREE.BoxGeometry(1, 1, 1));
+  const hull = k => { const s = new THREE.Shape(), l = L * k, w = W * k; s.moveTo(0, -l / 2); s.quadraticCurveTo(w * 0.55, -l * 0.28, w / 2, l * 0.05); s.lineTo(w * 0.46, l / 2); s.lineTo(-w * 0.46, l / 2); s.lineTo(-w / 2, l * 0.05); s.quadraticCurveTo(-w * 0.55, -l * 0.28, 0, -l / 2); return s; };
+  const H = t === 'kucuk' ? 0.42 : 0.55;
+  vMesh(topGeo('yh' + t, hull, H), vMat('#fbfcfc'), g, 0, 0, 0);
+  vMesh(topGeo('yw' + t, k => hull(1.015), 0.14), vMat(c || '#1f3a5f'), g, 0, -0.02, 0, false);
+  vMesh(topGeo('yb' + t, k => hull(1.018), 0.05), vMat(c || '#1f3a5f'), g, 0, H * 0.62, 0, false);
+  vMesh(topGeo('yd' + t, k => hull(0.9), 0.03), vMat('#b9875b'), g, 0, H, 0, false);
+  const sp = vMesh(bmp, vMat('#b9875b'), g, 0, 0.12, -L / 2 - 0.12, false); sp.scale.set(W * 0.85, 0.05, 0.3);   // yüzme platformu
+  for (const sx of [-1, 1]) { const r = vMesh(bmp, vChrome(), g, sx * W * 0.42, H + 0.28, -L * 0.05, false); r.scale.set(0.025, 0.025, L * 0.62); for (let z = -L * 0.35; z <= L * 0.25; z += 0.45) { const p = vMesh(bmp, vChrome(), g, sx * W * 0.42, H + 0.14, z, false); p.scale.set(0.02, 0.28, 0.02); } }
+  if (t === 'kucuk') {
+    const cab = vMesh(sideGeo('ykc', [[-0.6, 0], [-0.6, 0.28], [-0.2, 0.34], [0.35, 0.3], [0.55, 0]], W * 0.55, 0.03), vMat('#f4f6f7'), g, 0, H, -0.1); 
+    for (const sx of [-1, 1]) { const w = vMesh(bmp, vGlass(), g, sx * W * 0.3, H + 0.2, -0.05, false); w.scale.set(0.02, 0.08, 0.6); }
+    const mast = vMesh(VG.mast || (VG.mast = new THREE.CylinderGeometry(0.04, 0.05, 3.6, 8)), vMat('#d5d8dc'), g, 0, H + 1.8, 0.35); 
+    const boom = vMesh(bmp, vMat('#bdc3c7'), g, 0, H + 0.55, -0.35); boom.scale.set(0.05, 0.05, 1.4);
+    const ms = new THREE.Shape(); ms.moveTo(0, 0); ms.lineTo(-1.3, 0); ms.lineTo(0, 3.0); ms.closePath();
+    const main = new THREE.Mesh(VG.sail || (VG.sail = new THREE.ShapeGeometry(ms)), VM.sailM || (VM.sailM = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide })));
+    main.rotation.y = -Math.PI / 2; main.position.set(0, H + 0.6, 0.32); g.add(main);
+    const js = new THREE.Shape(); js.moveTo(0, 0); js.lineTo(0.95, 0); js.lineTo(0, 2.6); js.closePath();
+    const jib = new THREE.Mesh(VG.jib || (VG.jib = new THREE.ShapeGeometry(js)), VM.sailM); jib.rotation.y = -Math.PI / 2; jib.position.set(0, H + 0.4, 0.42); g.add(jib);
+  } else {
+    const big = t === 'mega', cw = W * 0.74;
+    vMesh(sideGeo('yk1' + t, [[-L * 0.3, 0], [-L * 0.3, 0.5], [-L * 0.05, 0.56], [L * 0.12, 0.5], [L * 0.24, 0]], cw, 0.03), vMat('#f8f9f9'), g, 0, H, 0);
+    vMesh(sideGeo('yg1' + t, [[-L * 0.27, 0.16], [-L * 0.27, 0.42], [-L * 0.05, 0.47], [L * 0.1, 0.42], [L * 0.19, 0.16]], cw + 0.08, 0), vGlass(), g, 0, H, 0, false);
+    vMesh(sideGeo('yk2' + t, [[-L * 0.24, 0], [-L * 0.24, 0.36], [-L * 0.02, 0.4], [L * 0.08, 0.36], [L * 0.14, 0]], cw * 0.82, 0.03), vMat('#ffffff'), g, 0, H + 0.56, -L * 0.02);
+    vMesh(sideGeo('yg2' + t, [[-L * 0.21, 0.1], [-L * 0.21, 0.3], [-L * 0.02, 0.34], [L * 0.07, 0.3], [L * 0.11, 0.1]], cw * 0.82 + 0.08, 0), vGlass(), g, 0, H + 0.56, -L * 0.02, false);
+    const arch = vMesh(bmp, vMat('#ecf0f1'), g, 0, H + 1.12, -L * 0.12, false); arch.scale.set(cw * 0.7, 0.08, 0.12); for (const sx of [-1, 1]) { const a = vMesh(bmp, vMat('#ecf0f1'), g, sx * cw * 0.33, H + 1.02, -L * 0.12, false); a.scale.set(0.06, 0.22, 0.12); }
+    const rad = vMesh(bmp, vMat('#2c3e50'), g, 0, H + 1.2, -L * 0.12, false); rad.scale.set(0.3, 0.04, 0.08);
+    if (big) { vMesh(sideGeo('yk3', [[-L * 0.17, 0], [-L * 0.17, 0.3], [0, 0.32], [L * 0.06, 0]], cw * 0.62, 0.03), vMat('#ffffff'), g, 0, H + 0.96, -L * 0.04);
+      vMesh(sideGeo('yg3', [[-L * 0.15, 0.08], [-L * 0.15, 0.24], [0, 0.26], [L * 0.04, 0.08]], cw * 0.62 + 0.08, 0), vGlass(), g, 0, H + 0.96, -L * 0.04, false);
+      const hp = vMesh(VG.heli || (VG.heli = new THREE.CylinderGeometry(0.55, 0.55, 0.04, 20)), vMat('#7f8c8d'), g, 0, H + 0.05, L * 0.3, false); }
+  }
+  return g;
+};
 
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
