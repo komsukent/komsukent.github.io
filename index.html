@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112255';
+const APP_V = '2026112256';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -221,7 +221,7 @@ const BUILD = [
   { id: 'veteriner', n: 'Veteriner Kliniği', jobs: ['Veteriner'], c: '#e8fff4', r: '#16a085', ...BP(4, 7), H: 3.2 },
   { id: 'avm', n: 'KOMŞU AVM', jobs: ['AVM Çalışanı', 'Garson', 'Aşçı', 'Güvenlik Görevlisi'], c: '#dfe6ee', r: '#6c3483', x: CO + 4 * BLK + RW + 2.5, y: CO + RW + 2, w: 8, h: 8, H: 8.2 },
   // yeni alan (kuzey-doğu): Komşukent Bankası
-  { id: 'banka', n: 'Komşukent Bankası', jobs: ['Bankacı', 'Veznedar'], c: '#f4f1e8', r: '#1e8449', x: 102, y: -19, w: 8, h: 6, H: 5.2 },
+  { id: 'banka', n: ((COUNTRIES[C] || {}).n || 'Komşukent') + ' Bankası', jobs: ['Bankacı', 'Veznedar'], c: '#f4f1e8', r: '#1e8449', x: 102, y: -19, w: 8, h: 6, H: 5.2 },
   // sahil şeridi (doğu)
   { id: 'tarla', n: 'Tarlalar', jobs: ['Çiftçi'], c: '#6d4c2f', r: '#5d8a2c', x: 98.8, y: 2.6, w: 13.4, h: 21, H: 0.3, open: true, noShift: true },
   { id: 'maden', n: 'Maden Ocağı', jobs: ['Madenci'], c: '#6d5d4b', r: '#3e3328', x: 101, y: 27.5, w: 8, h: 6, H: 3.4 },
@@ -8154,7 +8154,7 @@ async function bankMenu() {
     B.l ? { label: `💳 Kredi borcu: ${f(B.l)} 💰 • öde`, cls: 'blue', fn: krediOde } : { label: `💳 Kredi çek (en fazla ${f(kLimit())} 💰)`, disabled: !!B.bl, fn: krediCek },
     { label: '💸 Havale gönder (%1 ücret)', fn: havaleMenu },
   ];
-  modal('🏦 Komşukent Bankası', items, `<p>💰 Cebin: <b>${f(ME.money)}</b> • 🏦 Hesabın: <b>${f(B.d)}</b>${B.v ? ` • 📈 Vadeli: <b>${f(B.v)}</b>` : ''}${B.l ? ` • 💳 Borç: <b>${f(B.l)}</b> (${B.lt > t ? Math.ceil((B.lt - t) / 864e5) + ' gün' : '⚠️ gecikti'})` : ''}</p>
+  modal(`🏦 ${esc(ctryName(C))} Bankası`, items, `<p>💰 Cebin: <b>${f(ME.money)}</b> • 🏦 Hesabın: <b>${f(B.d)}</b>${B.v ? ` • 📈 Vadeli: <b>${f(B.v)}</b>` : ''}${B.l ? ` • 💳 Borç: <b>${f(B.l)}</b> (${B.lt > t ? Math.ceil((B.lt - t) / 864e5) + ' gün' : '⚠️ gecikti'})` : ''}</p>
     <p style="font-size:12px;opacity:.85">Bankadaki para güvende: hırsızlar sadece cebindekini çalabilir. Vadeli hesap: 1 gün %2, 3 gün %7, 7 gün %18 faiz.${B.bl ? '<br>⛔ Geciken borç yüzünden kredi çekemezsin.' : ''}</p>`);
 }
 function bankSet(o, msg) { Object.assign(BANK, o); return update(bankRef(), o).then(() => { saveMe(); if (msg) toast(msg, 3500); }).catch(e => toast('Banka hatası: ' + e.message)); }
@@ -8211,7 +8211,7 @@ function havaleAmt(id, name) {
     const lost = v - paid, feeUsed = Math.round(fee * paid / v);
     if (lost > 0) { ME.money += lost + (fee - feeUsed); hud(); saveMe(); }   // gitmeyen kısım ve ücreti geri
     if (feeUsed > 0) bankKasa(feeUsed);
-    if (paid > 0) notify(id, `💸 ${ME.name} sana ${paid.toLocaleString('tr')} 💰 havale gönderdi (Komşukent Bankası)`);
+    if (paid > 0) notify(id, `💸 ${ME.name} sana ${paid.toLocaleString('tr')} 💰 havale gönderdi (${ctryName(C)} Bankası)`);
     if (lost > 0) toast(`⚠️ ${paid.toLocaleString('tr')} 💰 gönderildi, ${lost.toLocaleString('tr')} 💰 gönderilemedi ve hesabına iade edildi`, 6000);
     else toast(`💸 ${v.toLocaleString('tr')} 💰 gönderildi (ücret ${fee} 💰)`, 4000);
   });
@@ -8225,7 +8225,7 @@ setInterval(async () => {
   await krediPay(fromD + fromM); if (BANK.l) { bankSet({ bl: 1 }); toast('⚠️ Kredi borcun gecikti! Paran geldikçe kesilecek', 5000); }
 }, 60000);
 // binaya gelince
-function bankActs(L) { if (!ME || ME.inside === 'banka') return; const b = BMAP.banka; if (b && nearB(b, 2 * T)) L.push({ label: '🏦 Komşukent Bankası', cls: 'blue', fn: bankMenu }); }
+function bankActs(L) { if (!ME || ME.inside === 'banka') return; const b = BMAP.banka; if (b && nearB(b, 2 * T)) L.push({ label: `🏦 ${esc(ctryName(C))} Bankası`, cls: 'blue', fn: bankMenu }); }
 const _mapActs23 = mapActs;
 mapActs = function (L, t) { _mapActs23(L, t); if (!BUS) bankActs(L); };
 OFFICE.banka = '🏦 Banka ofisi'; BICON.banka = '🏦'; BDESC.banka = 'Hesap, vadeli faiz, kredi, havale';
@@ -9660,18 +9660,18 @@ function marinaMenu() {
   if (ME.yat && YAT[ME.yat]) L.push({ label: `🛥 ${YAT[ME.yat].n} ile denize açıl (10 dk)`, cls: 'blue', disabled: ME.boat > now(), fn: () => yatStart() });
   Object.entries(YAT).forEach(([t, y]) => L.push({ label: `${ME.yat === t ? '✅' : '🛥'} ${y.n} satın al`, right: ME.yat === t ? 'sende' : y.p.toLocaleString('tr') + ' 💰', disabled: ME.yat === t || ME.money < y.p, fn: () => yatBuy(t) }));
   L.push({ label: '⛵ Yat kirala (5 dk)', right: '400 💰', disabled: ME.money < 400 || ME.boat > now(), fn: () => { if (kkStorm()) return toast('⛈ Fırtına var, yat limandan çıkamaz'); if (!spend(400)) return; cbkAdd(400); saveMe(); yatStart('luks', 5 * 60000); } });
-  modal('⚓ Komşu Marina', L, `<p>Yatını al, denize açıl, kayıktan farklı olarak her yere gidebilirsin. ${ME.yat ? `Yatın: <b>${YAT[ME.yat].n}</b>` : 'Henüz yatın yok.'}<br>Eski yatını takas edersen parası iade edilmez.</p>`);
+  modal(`⚓ ${esc(ctryName(C))} Marina`, L, `<p>Yatını al, denize açıl, kayıktan farklı olarak her yere gidebilirsin. ${ME.yat ? `Yatın: <b>${YAT[ME.yat].n}</b>` : 'Henüz yatın yok.'}<br>Eski yatını takas edersen parası iade edilmez.</p>`);
 }
 function yatBuy(t) {
   const y = YAT[t]; if (!confirm(`${y.n} ${y.p.toLocaleString('tr')} 💰 satın alınsın mı?`)) return; if (!spend(y.p)) return;
-  ME.yat = t; cbkAdd(y.p); stat('vehicle'); saveMe(); say(`🛥 <b>${esc(ME.name)}</b> Komşu Marina'dan <b>${y.n}</b> aldı!`, true, 'ann'); toast(`🛥 ${y.n} senin! Hemen denize açılabilirsin`, 4000);
+  ME.yat = t; cbkAdd(y.p); stat('vehicle'); saveMe(); say(`🛥 <b>${esc(ME.name)}</b> ${esc(ctryName(C))} Marina'dan <b>${y.n}</b> aldı!`, true, 'ann'); toast(`🛥 ${y.n} senin! Hemen denize açılabilirsin`, 4000);
 }
 // ---------- HAVALİMANI
 function airportMenu() {
   const c = (Date.now() / 1000) % AIR_CYC, nxt = c < 1 ? 0 : AIR_CYC - c;
   const L = [{ label: `🛫 Sıradaki kalkış: ${Math.ceil(nxt)} sn sonra • pistin yanına gel, izle`, cls: 'gray', disabled: true }];
   if (isCB()) L.unshift({ label: '📦 Kargo uçağıyla dünya borsasından ithalat', cls: 'blue', fn: () => borsaBuyMenu('depo') });
-  modal('✈️ Komşukent Havalimanı', L, '<p>Yolcu uçakları kalkar, kargo uçakları iner, savaş uçakları gökyüzünü bekler. Pilot, Hostes ve Hava Trafik Kontrolörü olarak terminalde mesai yapabilirsin.</p>');
+  modal(`✈️ ${esc(ctryName(C))} Havalimanı`, L, '<p>Yolcu uçakları kalkar, kargo uçakları iner, savaş uçakları gökyüzünü bekler. Pilot, Hostes ve Hava Trafik Kontrolörü olarak terminalde mesai yapabilirsin.</p>');
 }
 function southActs(L) {
   if (!ME || ME.inside) return;
@@ -9750,7 +9750,7 @@ function planeMesh(k) {   // gerçekçi uçaklar: silindir gövde, ok açılı k
     add(new THREE.BoxGeometry(r * 1.2, r * 0.32, 0.5), win, 0, r * 0.42, Ln / 2 + 0.55, -0.55);   // kokpit camı
     const st = add(new THREE.CylinderGeometry(r * 1.005, r * 1.005, Ln, 20, 1, true, Math.PI * 1.62, Math.PI * 0.76), acc, 0, 0, 0, Math.PI / 2); st.material = acc;   // alt boya şeridi
     if (!K) for (let z = -Ln / 2 + 0.6; z < Ln / 2 - 0.4; z += 0.42) for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.03, 0.17, 0.2), win, sx * r * 0.99, r * 0.25, z);
-    { const lt = new THREE.MeshBasicMaterial({ map: signTex(K ? 'KOMŞU KARGO' : 'KOMŞU HAVAYOLLARI', K ? '#a6acaf' : '#fbfcfc', K ? '#d35400' : '#1f5fa8', 512, 64), side: THREE.DoubleSide }); for (const sx of [-1, 1]) { const tx = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.3), lt); tx.position.set(sx * (r + 0.012), -r * 0.1, -0.3); tx.rotation.y = sx * Math.PI / 2; g.add(tx); } }
+    { const lt = new THREE.MeshBasicMaterial({ map: signTex(ctryName(C).toLocaleUpperCase('tr') + (K ? ' KARGO' : ' HAVAYOLLARI'), K ? '#a6acaf' : '#fbfcfc', K ? '#d35400' : '#1f5fa8', 512, 64), side: THREE.DoubleSide }); for (const sx of [-1, 1]) { const tx = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.3), lt); tx.position.set(sx * (r + 0.012), -r * 0.1, -0.3); tx.rotation.y = sx * Math.PI / 2; g.add(tx); } }
     const span = K ? 9 : 8.2;
     add(wingGeo(span, K ? 2 : 1.9, K ? 0.9 : 0.6, K ? 0.6 : 1.5, 0.14), body, 0, K ? r * 0.82 : -r * 0.45, 0.2, Math.PI / 2);
     if (!K) for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.06, 0.5, 0.45), acc, sx * span / 2, -r * 0.45 + 0.22, -1.25, 0, 0, sx * 0.15);   // kanatçık
@@ -9788,7 +9788,7 @@ function south3D() {
   box(31, 0.06, 0.12, '#f1c40f', 81.5, 0.06, 248.8, null, false);
   for (let x = 6; x < 95; x += 6) for (const z of [RWZ - 3.4, RWZ + 3.4]) { box(0.18, 0.18, 0.18, '#f5f5f5', x, 0.12, z, null, false); }
   box(1.6, 8, 1.6, '#dfe6e9', 77, 4, 239); box(2.8, 1.5, 2.8, '#5dade2', 77, 8.7, 239); box(3.1, 0.3, 3.1, '#2c3e50', 77, 9.6, 239); box(0.1, 1.2, 0.1, '#e74c3c', 77, 10.4, 239);
-  for (const sx of [-3, 3]) box(0.25, 3.4, 0.25, '#2c3e50', 69 + sx, 1.7, 243.3); sgn('✈️ KOMŞUKENT HAVALİMANI', '#2e86de', '#ffffff', 7, 1.3, 69, 3.6, 243.45);
+  for (const sx of [-3, 3]) box(0.25, 3.4, 0.25, '#2c3e50', 69 + sx, 1.7, 243.3); sgn('✈️ ' + ctryName(C).toLocaleUpperCase('tr') + ' HAVALİMANI', '#2e86de', '#ffffff', 7, 1.3, 69, 3.6, 243.45);
   for (let x = 4; x < 97; x += 3) box(0.08, 1.1, 0.08, '#7f8c8d', x, 0.55, 263.4, null, false);
   box(93, 0.06, 0.05, '#7f8c8d', 50.5, 1.05, 263.4, null, false);
   const p1 = planeMesh('yolcu'); p1.position.set(89, 1.27, 248.8); p1.rotation.y = -Math.PI / 2;
@@ -9796,7 +9796,7 @@ function south3D() {
   S52.planes = { yolcu: planeMesh('yolcu'), kargo: planeMesh('kargo'), jets: [planeMesh('savas'), planeMesh('savas'), planeMesh('savas')] };
   // marina
   for (const p of MARINA_P) { box(p.w, 0.12, p.h, '#8d6e63', p.x + p.w / 2, 0.22, p.y + p.h / 2); for (let k = 0; k < p.w; k += 2.2) for (const e of p.w > p.h ? [p.y + 0.1, p.y + p.h - 0.1] : [p.y + p.h / 2]) box(0.12, 0.5, 0.12, '#5d4037', p.x + k + 0.1, 0.05, e, null, false); }
-  sgn('⚓ KOMŞU MARİNA', '#1f6fb2', '#ffffff', 4.2, 0.9, 116, 1.6, 205.8, -Math.PI / 2);
+  sgn('⚓ ' + ctryName(C).toLocaleUpperCase('tr') + ' MARİNA', '#1f6fb2', '#ffffff', 4.2, 0.9, 116, 1.6, 205.8, -Math.PI / 2);
   box(0.15, 1.6, 0.15, '#333', 116, 0.8, 205.2); box(0.15, 1.6, 0.15, '#333', 116, 0.8, 206.4);
   [[125, 202, 'luks', '#c0392b'], [130, 202.3, 'kucuk', '#2e86de'], [135, 201.8, 'mega', '#111111'], [125, 209.4, 'kucuk', '#27ae60'], [130, 209.6, 'luks', '#8e44ad'], [135, 209.2, 'luks', '#f39c12']].forEach(([x, z, t, c], j) => { const m = yatMesh(t, c); m.position.set(x, -0.05, z); m.rotation.y = j % 2 ? Math.PI : 0; scene.add(m); S52.yats.push(m); });
   osb3DSync();
@@ -9926,7 +9926,7 @@ busMesh = function () {
     const st = vMesh(bmp, vMat('#1f5fa8'), g, sx * (W / 2 + 0.065), 0.9, 0, false); st.scale.set(0.02, 0.14, 4.5); }
   for (const z of [1.55, -0.1]) { const d = vMesh(bmp, vGlass(), g, W / 2 + 0.07, 1.0, z, false); d.scale.set(0.02, 1.3, 0.6); const dl = vMesh(bmp, vMat('#7f8c8d'), g, W / 2 + 0.08, 1.0, z, false); dl.scale.set(0.02, 1.3, 0.025); }
   const ws = vMesh(bmp, vGlass(), g, 0, 1.38, 2.35, false); ws.scale.set(W * 0.92, 0.85, 0.02); ws.rotation.x = -0.12;
-  const led = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.18), new THREE.MeshBasicMaterial({ map: VM.busT || (VM.busT = signTex('KOMŞUKENT', '#111111', '#ffa31a', 512, 80)) })); led.position.set(0, 1.9, 2.33); g.add(led);
+  const led = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.18), new THREE.MeshBasicMaterial({ map: VM.busT || (VM.busT = signTex(ctryName(C).toLocaleUpperCase('tr'), '#111111', '#ffa31a', 512, 80)) })); led.position.set(0, 1.9, 2.33); g.add(led);
   for (const sx of [-0.55, 0.55]) { vMesh(VG.hl || (VG.hl = new THREE.BoxGeometry(0.2, 0.08, 0.04)), vLight('#fff8d6'), g, sx, 0.55, 2.38, false); vMesh(VG.hl, vLight('#d61f1f'), g, sx, 0.6, -2.36, false); }
   const bp = vMesh(bmp, vMat('#2b2b2b'), g, 0, 0.32, 2.37, false); bp.scale.set(W + 0.1, 0.14, 0.06);
   const ac = vMesh(bmp, vMat('#e5e7e9'), g, 0, 2.12, -0.6); ac.scale.set(0.9, 0.16, 1.3);
