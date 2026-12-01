@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112261';
+const APP_V = '2026112262';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -8135,7 +8135,7 @@ setInterval(() => {
 // ================= KOMŞUKENT BANKASI =================
 Object.assign(JOBPAY, { Bankacı: 60, Veznedar: 45 });
 ['Bankacı', 'Veznedar'].forEach(j => { if (!JOBS.includes(j)) JOBS.push(j); }); JOBS.sort((a, b) => a.localeCompare(b, 'tr'));
-const VADE = [{ d: 1, r: 0.02 }, { d: 3, r: 0.07 }, { d: 7, r: 0.18 }], KREDI_FAIZ = 0.10, KREDI_GUN = 7, HAVALE_UCRET = 0.01, VADELI_MAX = 100000000;
+const VADE = [{ d: 1, r: 0.01 }, { d: 3, r: 0.03 }, { d: 7, r: 0.06 }], KREDI_FAIZ = 0.10, KREDI_GUN = 7, HAVALE_UCRET = 0.01, VADELI_MAX = 100000000;
 let BANK = null;
 function bankRef(p = '') { return ref(db, 'bank/acc/' + myId + p); }
 async function bankLoad() { BANK = (await get(bankRef()).catch(() => null))?.val() || {}; return BANK; }
@@ -8148,12 +8148,12 @@ async function bankMenu() {
     { label: '💵 Hesaba para yatır', fn: () => bankAmt('Hesaba yatır', ME.money, async v => { if (!spend(v)) return; saveMe(); const r = await runTransaction(ref(db, 'bank/acc/' + myId + '/d'), d => Math.floor(d || 0) + v).catch(() => null); if (!r || !r.committed) { earn(v); return toast('Banka hatası, paran iade edildi'); } BANK.d = r.snapshot.val(); toast(`💵 ${f(v)} 💰 hesabına yatırıldı`, 3500); }) },
     { label: `🏧 Hesaptan para çek (${f(B.d)} 💰)`, disabled: !(B.d > 0), fn: () => bankAmt('Hesaptan çek', B.d, v => bankWithdraw(v)) },
     B.v ? { label: `📈 Vadeli hesap: ${f(B.v)} 💰 • ${vad}`, fn: vadeliBoz } : { label: '📈 Vadeli hesap aç (faiz kazan)', fn: vadeliAc },
-    ...(B.v && B.vt + B.vd * 864e5 > t ? [{ label: '➕ Vadeliye para ekle (süre baştan başlar)', fn: () => bankAmt('➕ Vadeliye ekle', ME.money, v => { if (!BANK.v) return; if (!spend(v)) return; bankSet({ v: Math.min(VADELI_MAX, BANK.v + v), vt: now() }, `📈 ${v.toLocaleString('tr')} 💰 vadeliye eklendi • toplam ${Math.min(VADELI_MAX, BANK.v + v).toLocaleString('tr')} 💰`); }) }] : []),
+    ...(B.v && B.vt + B.vd * 864e5 > t ? [{ label: '➕ Vadeliye para ekle (süre baştan başlar)', fn: () => bankAmt('➕ Vadeliye ekle', ME.money, v => { if (!BANK.v) return; if (!spend(v)) return; bankSet({ v: Math.min(VADELI_MAX, BANK.v + v), vt: now(), vr: (VADE.find(o => o.d === BANK.vd) || VADE[0]).r }, `📈 ${v.toLocaleString('tr')} 💰 vadeliye eklendi • toplam ${Math.min(VADELI_MAX, BANK.v + v).toLocaleString('tr')} 💰`); }) }] : []),
     B.l ? { label: `💳 Kredi borcu: ${f(B.l)} 💰 • öde`, cls: 'blue', fn: krediOde } : { label: `💳 Kredi çek (en fazla ${f(kLimit())} 💰)`, disabled: !!B.bl, fn: krediCek },
     { label: '💸 Havale gönder (%1 ücret)', fn: havaleMenu },
   ];
   modal(`🏦 ${esc(ctryName(C))} Bankası`, items, `<p>💰 Cebin: <b>${f(ME.money)}</b> • 🏦 Hesabın: <b>${f(B.d)}</b>${B.v ? ` • 📈 Vadeli: <b>${f(B.v)}</b>` : ''}${B.l ? ` • 💳 Borç: <b>${f(B.l)}</b> (${B.lt > t ? Math.ceil((B.lt - t) / 864e5) + ' gün' : '⚠️ gecikti'})` : ''}</p>
-    <p style="font-size:12px;opacity:.85">Bankadaki para güvende: hırsızlar sadece cebindekini çalabilir. Vadeli hesap: 1 gün %2, 3 gün %7, 7 gün %18 faiz.${B.bl ? '<br>⛔ Geciken borç yüzünden kredi çekemezsin.' : ''}</p>`);
+    <p style="font-size:12px;opacity:.85">Bankadaki para güvende: hırsızlar sadece cebindekini çalabilir. Vadeli hesap: 1 gün %1, 3 gün %3, 7 gün %6 faiz.${B.bl ? '<br>⛔ Geciken borç yüzünden kredi çekemezsin.' : ''}</p>`);
 }
 function bankSet(o, msg) { Object.assign(BANK, o); return update(bankRef(), o).then(() => { saveMe(); if (msg) toast(msg, 3500); }).catch(e => toast('Banka hatası: ' + e.message)); }
 let BANKBUSY = 0;
