@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112260';
+const APP_V = '2026112261';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -8135,7 +8135,7 @@ setInterval(() => {
 // ================= KOMŞUKENT BANKASI =================
 Object.assign(JOBPAY, { Bankacı: 60, Veznedar: 45 });
 ['Bankacı', 'Veznedar'].forEach(j => { if (!JOBS.includes(j)) JOBS.push(j); }); JOBS.sort((a, b) => a.localeCompare(b, 'tr'));
-const VADE = [{ d: 1, r: 0.02 }, { d: 3, r: 0.07 }, { d: 7, r: 0.18 }], KREDI_FAIZ = 0.10, KREDI_GUN = 7, HAVALE_UCRET = 0.01, VADELI_MAX = 50000;
+const VADE = [{ d: 1, r: 0.02 }, { d: 3, r: 0.07 }, { d: 7, r: 0.18 }], KREDI_FAIZ = 0.10, KREDI_GUN = 7, HAVALE_UCRET = 0.01, VADELI_MAX = 100000000;
 let BANK = null;
 function bankRef(p = '') { return ref(db, 'bank/acc/' + myId + p); }
 async function bankLoad() { BANK = (await get(bankRef()).catch(() => null))?.val() || {}; return BANK; }
@@ -8148,6 +8148,7 @@ async function bankMenu() {
     { label: '💵 Hesaba para yatır', fn: () => bankAmt('Hesaba yatır', ME.money, async v => { if (!spend(v)) return; saveMe(); const r = await runTransaction(ref(db, 'bank/acc/' + myId + '/d'), d => Math.floor(d || 0) + v).catch(() => null); if (!r || !r.committed) { earn(v); return toast('Banka hatası, paran iade edildi'); } BANK.d = r.snapshot.val(); toast(`💵 ${f(v)} 💰 hesabına yatırıldı`, 3500); }) },
     { label: `🏧 Hesaptan para çek (${f(B.d)} 💰)`, disabled: !(B.d > 0), fn: () => bankAmt('Hesaptan çek', B.d, v => bankWithdraw(v)) },
     B.v ? { label: `📈 Vadeli hesap: ${f(B.v)} 💰 • ${vad}`, fn: vadeliBoz } : { label: '📈 Vadeli hesap aç (faiz kazan)', fn: vadeliAc },
+    ...(B.v && B.vt + B.vd * 864e5 > t ? [{ label: '➕ Vadeliye para ekle (süre baştan başlar)', fn: () => bankAmt('➕ Vadeliye ekle', ME.money, v => { if (!BANK.v) return; if (!spend(v)) return; bankSet({ v: Math.min(VADELI_MAX, BANK.v + v), vt: now() }, `📈 ${v.toLocaleString('tr')} 💰 vadeliye eklendi • toplam ${Math.min(VADELI_MAX, BANK.v + v).toLocaleString('tr')} 💰`); }) }] : []),
     B.l ? { label: `💳 Kredi borcu: ${f(B.l)} 💰 • öde`, cls: 'blue', fn: krediOde } : { label: `💳 Kredi çek (en fazla ${f(kLimit())} 💰)`, disabled: !!B.bl, fn: krediCek },
     { label: '💸 Havale gönder (%1 ücret)', fn: havaleMenu },
   ];
@@ -8158,9 +8159,9 @@ function bankSet(o, msg) { Object.assign(BANK, o); return update(bankRef(), o).t
 let BANKBUSY = 0;
 function bankAmt(title, max, fn) {
   max = Math.floor(max || 0); if (max <= 0) return toast('Yeterli para yok');
-  const opts = [100, 500, 1000, 5000, 10000].filter(v => v <= max);
+  const opts = [1000, 10000, 50000, 100000, 500000, 1000000].filter(v => v <= max);
   const go = v => { if (BANKBUSY > now()) return; BANKBUSY = now() + 2500; closeModal(); try { fn(v); } finally { setTimeout(() => { BANKBUSY = 0; }, 2500); } };
-  modal(title, [...opts.map(v => ({ label: `${v.toLocaleString('tr')} 💰`, fn: () => go(v) })), { label: `Hepsi (${max.toLocaleString('tr')} 💰)`, cls: 'blue', fn: () => go(max) }, { label: '⬅ Geri', fn: bankMenu }]);
+  modal(title, [...opts.map(v => ({ label: `${v.toLocaleString('tr')} 💰`, fn: () => go(v) })), { label: '✏️ Tutarı kendim yazayım', fn: () => { const v = Math.floor(+String(prompt(`Kaç 💰? (en fazla ${max.toLocaleString('tr')})`) || '').replace(/[^0-9]/g, '')); if (v > 0) go(Math.min(v, max)); } }, { label: `Hepsi (${max.toLocaleString('tr')} 💰)`, cls: 'blue', fn: () => go(max) }, { label: '⬅ Geri', fn: bankMenu }]);
 }
 // hesaptan çekme: sunucudaki bakiyeden düşülür, fazlası çekilemez
 async function bankWithdraw(v) {
@@ -8170,7 +8171,7 @@ async function bankWithdraw(v) {
 }
 function vadeliAc() {
   modal('📈 Vadeli hesap', VADE.map(o => ({ label: `${o.d} gün • %${Math.round(o.r * 100)} faiz`, fn: () => bankAmt(`${o.d} gün vadeli`, Math.min(ME.money, VADELI_MAX), v => { if (BANK.v) return toast('Zaten bir vadeli hesabın var'); if (!spend(v)) return; bankSet({ v, vt: now(), vd: o.d, vr: o.r }, `📈 ${v.toLocaleString('tr')} 💰 ${o.d} günlük vadeliye yatırıldı`); }) })).concat([{ label: '⬅ Geri', fn: bankMenu }]),
-    `<p>Paranı kilitle, vade dolunca faiziyle geri al. En fazla ${VADELI_MAX.toLocaleString('tr')} 💰. Erken bozarsan faiz alamazsın.</p>`);
+    `<p>Paranı kilitle, vade dolunca faiziyle geri al. İstediğin kadar yatırabilirsin. Erken bozarsan faiz alamazsın.</p>`);
 }
 function vadeliBoz() {
   const B = BANK, done = B.vt + B.vd * 864e5 <= now(), faiz = done ? Math.round(B.v * (B.vr || 0)) : 0;
@@ -9391,7 +9392,7 @@ function adSlotsOld() { const keep = ADSLOTS; ADSLOTS = null; let o = []; try { 
 adSlots = function () {
   if (ADSLOTS) return ADSLOTS;
   const S = [], bb = b => CO + (Math.floor((b.y + b.h - CO) / BLK) + 1) * BLK;
-  const P = (n, x, z) => S.push({ n, k: 'pole', x, z, ry: 0 });
+  const P = (n, x, z) => S.push({ n, k: 'pole', x, z, w: 4.2, h: 2, y: 3.3, ry: 0 });
   const L = (n, x, z, w, h, y) => S.push({ n, k: 'big', lit: 1, x, z, w, h, y, ry: 0 });
   const B = BMAP.belediye, H = BMAP.hastane, A = BMAP.avm, BK = BMAP.banka;
   L('Belediye meydanı', B.x - 1.75, bb(B) - 1.3, 4.2, 2.0, 3.6);
@@ -9703,7 +9704,7 @@ function mapBaseX(x, rr) {
   for (const [id, n] of [['okul', 'Okul'], ['polis', 'Karakol'], ['adalet', 'Adliye'], ['cami', 'Cami'], ['market', 'Market']]) add(n, fr(id)); }
 const RWZ = 259;
 STOPS.push({ n: 'Marina', x: 113.9, y: 208, r: 0 }, { n: 'Organize Sanayi', x: 50, y: 236, r: Math.PI }, { n: 'Havalimanı', x: 103.3, y: 240, r: -Math.PI / 2 });
-{ const _as54 = adSlots; adSlots = function () { if (ADSLOTS) return ADSLOTS; const S = _as54(); if (!S.some(q => q.n === 'Havalimanı')) S.push({ n: 'Havalimanı', k: 'big', lit: 1, x: 58, z: 241.2, w: 4.6, h: 2.2, y: 3.8, ry: 0 }, { n: 'Organize Sanayi', k: 'pole', x: 40, z: 236.6, ry: 0 }, { n: 'Marina', k: 'pole', x: 104.5, z: 212.6, ry: 0 }); return ADSLOTS = S; }; ADSLOTS = null; }
+{ const _as54 = adSlots; adSlots = function () { if (ADSLOTS) return ADSLOTS; const S = _as54(); if (!S.some(q => q.n === 'Havalimanı')) S.push({ n: 'Havalimanı', k: 'big', lit: 1, x: 58, z: 241.2, w: 4.6, h: 2.2, y: 3.8, ry: 0 }, { n: 'Organize Sanayi', k: 'pole', x: 40, z: 236.6, w: 4.2, h: 2, y: 3.3, ry: 0 }, { n: 'Marina', k: 'pole', x: 104.5, z: 212.6, w: 4.2, h: 2, y: 3.3, ry: 0 }); return ADSLOTS = S; }; ADSLOTS = null; }
 // dalgalanan Türk bayrakları: aynı boydaki bayraklar tek geometriyi paylaşır, kare başına çok az iş
 const FLAGW = {}; let FLAGW_N = 0;
 function flagGeo(w, h, side) {
