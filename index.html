@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112264';
+const APP_V = '2026112265';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -9179,7 +9179,7 @@ function scnPlace(w) {   // yer adı → karo koordinatı {x,z}
   let m = lw.match(/^(-?[\d.]+),(-?[\d.]+)$/); if (m) return { x: +m[1], z: +m[2] };
   m = lw.match(/^masa(\d)$/); if (m && KTABLES[m[1] - 1]) { const t = KTABLES[m[1] - 1]; return { x: t.x, z: t.z + 1.4 }; }
   m = lw.match(/^bank(\d)$/); if (m && KSEATS[24 + (m[1] - 1) * 2]) { const s = KSEATS[24 + (m[1] - 1) * 2]; return { x: s.x - 0.8, z: s.z + 0.45 }; }
-  m = lw.match(/^pano(\d+)$/); if (m) { const S = adSlots(), q = S[m[1] - 1]; return q ? { x: q.x, z: q.z + (q.k === 'big' ? 2 : 1.2) } : null; }
+  m = lw.match(/^pano(\d+)$/); if (m) { const S = adSlots(), q = S[m[1] - 1]; return q ? { x: q.x, z: q.z - 0.9 * ((q.y || 0) + (typeof elevAt === 'function' ? elevAt(q.x, q.z) : 0)) + 0.4 } : null; }   // yüksekteki pano ekranın ortasına gelsin
   m = w.match(/^ev:@?(.+)$/i); if (m) { const p = scnFindHome(m[1]); return p ? { x: p.x + p.w / 2, z: p.y + p.h / 2 + 0.85, home: p } : null; }
   if (lw === 'kafe' || lw === 'teras') { const t = KTABLES[1]; return { x: t.x, z: t.z + 1.4 }; }
   const id = SCN_PLACES[lw] || lw, b = BMAP[id];
