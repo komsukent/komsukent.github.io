@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112251';
+const APP_V = '2026112252';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -231,6 +231,8 @@ const BUILD = [
   { id: 'cankurtaran', n: 'Cankurtaran', jobs: ['Cankurtaran'], c: '#e74c3c', r: '#ffffff', x: 116, y: 88, w: 2.6, h: 2.6, H: 3.6 },
   { id: 'balikci', n: 'Balıkçı Barınağı', jobs: ['Balıkçı', 'Kayıkçı', 'Dalgıç'], c: '#e8f1f8', r: '#1f6fb2', x: 115.3, y: 109.3, w: 4.6, h: 4, H: 3 },
   { id: 'kafe', n: 'Falez Kafe', jobs: ['Garson', 'Barista', 'Aşçı'], c: '#fff4e0', r: '#c0392b', x: 106, y: 145, w: 8, h: 6, H: 3.4, yo: 3 },
+  { id: 'havalimani', n: 'Havalimanı', jobs: ['Pilot', 'Hostes', 'Hava Trafik Kontrolörü'], c: '#eef3f7', r: '#2e86de', x: 82, y: 236.6, w: 16, h: 6.5, H: 5 },
+  { id: 'marina', n: 'Marina', jobs: ['Marina Görevlisi', 'Yat Kaptanı'], c: '#ffffff', r: '#1f6fb2', x: 106.5, y: 203.2, w: 6, h: 4.4, H: 3.2 },
   { id: 'kulup', n: 'Kulüp Binası', jobs: ['Teknik Direktör', 'Antrenör', 'Hakem', 'Spiker', 'Fizyoterapist', 'Stadyum Görevlisi'], c: '#f5f5f5', r: '#111111', x: 70, y: 151, w: 10, h: 6, H: 4 },
 ].map(b => Object.assign({ w: 6, h: 6, H: 3.4 }, b));
 [['belediye', ['Zabıta', 'Sekreter', 'Müteahhit']], ['hastane', ['Ambulans Şoförü', 'Fizyoterapist']], ['okul', ['Servis Şoförü']], ['sanayi', ['Boyacı', 'Müteahhit']], ['cami', ['Müezzin']],
@@ -3440,6 +3442,9 @@ const PROD = {
   gida: { n: 'Konserve gıda', e: '🥫', p: 200, rec: { seker: 2, findik: 2, sut: 2 } },
   mucevher: { n: 'Mücevher', e: '💍', p: 400, rec: { altin: 1, gumus: 2 } },
   elektronik: { n: 'Elektronik', e: '📱', p: 500, rec: { bakir: 2, bor: 1, altin: 1 } },
+  cam: { n: 'Cam', e: '🪟', p: 150, rec: { kum: 3, kirec: 1 } }, yag: { n: 'Ayçiçek yağı', e: '🌻', p: 120, rec: { aycicegi: 3 } },
+  celik: { n: 'Çelik', e: '🏗', p: 260, rec: { demir: 3, komur: 2 } }, un: { n: 'Un', e: '🍞', p: 90, rec: { bugday: 3 } },
+  plastik: { n: 'Plastik', e: '🧴', p: 260, rec: { petrol: 2, dogalgaz: 1 } }, zeytinyagi: { n: 'Zeytinyağı', e: '🫒', p: 120, rec: { zeytin: 3 } },
 };
 const ITEM = k => k === '$' ? { n: 'Para', e: '💰', p: 1 } : RAW[k] || PROD[k] || { n: k, e: '📦', p: 1 };
 const CROPS = (c = C) => Object.keys(RAW).filter(k => RAW[k].c === c && RAW[k].k === 't');
@@ -3466,7 +3471,7 @@ const XBLK = [
   { x: 103.4, y: 95.1, w: 0.9, h: 0.9 }, { x: 107.7, y: 95.1, w: 0.9, h: 0.9 },     // güvenlik kulübeleri
   { x: 108.6, y: 64, w: 3.4, h: 5 }, SHIP,                                          // konteynerler, gemi
 ];
-const onPier = (x, y) => inside(PIER, x, y);
+const onPier = (x, y) => inside(PIER, x, y) || (MARINA_P || []).some(p => inside(p, x, y));
 const inWater = (x, y) => x > SEA_X * T && !onPier(x, y);
 function ecoBlocked(x, y) { return XBLK.some(r => inside(r, x, y)) || (inWater(x, y) && !(ME && (ME.swimOk || ME.boat > now() || ME.job === 'Cankurtaran'))); }
 const nearShore = () => ME && !inWater(ME.x, ME.y) && ME.x > (SEA_X - 2) * T && !onPier(ME.x, ME.y) && elevAt(ME.x / T, ME.y / T) < 0.5 && !(ME.boat > now());
@@ -3597,6 +3602,7 @@ function borsaMenu() {
   const d = depo(), keys = [...Object.keys(PROD), ...Object.keys(RAW)];
   const row = k => { const f = dayF(k) * mktF(k), ar = f > 1.05 ? '🟢▲' : f < 0.9 ? '🔴▼' : '⚪'; return `<div style="display:flex;justify-content:space-between;font-size:13px;margin:2px 0"><span>${ITEM(k).e} ${ITEM(k).n}${RAW[k] && RAW[k].c === C ? ' 🏠' : ''}</span><span>${ar} <b>${priceOf(k)}</b> 💰 • depo ${d[k] || 0}</span></div>`; };
   const items = [];
+  if (isCB()) items.push({ label: '🛒 Borsadan ithalat yap (eksik hammadde)', cls: 'blue', fn: () => borsaBuyMenu('depo') });
   if (isCB()) items.push(eco().liman ? { label: '🚢 Dünya pazarına ihracat yap', cls: 'blue', fn: exportMenu } : { label: `⚓ Liman kapalı • aç (${ECO_COST.liman.toLocaleString('tr')} 💰)`, fn: () => invest('liman') });
   modal('📈 Borsa • dünya fiyatları', items, `<p style="font-size:12px;opacity:.8">Fiyatlar her gün değişir. Çok satılan malın fiyatı düşer, 1 günde toparlanır. 🏠 = bizim ülkenin malı</p>${keys.map(row).join('')}`);
 }
@@ -3610,7 +3616,7 @@ async function doExport(k, q) {
   const r = await runTransaction(ref(db, 'city/depo/' + k), x => (x || 0) >= q ? x - q : undefined).catch(() => null);
   if (!r || !r.committed) return toast('Depoda o kadar yok');
   let sum = 0; for (let i = 0; i < q; i++) sum += Math.max(1, Math.round(ITEM(k).p * dayF(k) * Math.max(0.35, mktF(k) - 0.012 * i)));
-  cbkAdd(sum); const f = Math.max(0.35, mktF(k) - 0.012 * q);
+  const fee = Math.max(1, Math.round(sum * 0.05)); sum -= fee; bankKasa(fee); cbkAdd(sum); const f = Math.max(0.35, mktF(k) - 0.012 * q);
   set(ref(db, 'city/mkt/' + k), { f, t: now() }).catch(() => { });
   cityLog(`🚢 İhracat: ${q} ${ITEM(k).n}`, sum);
   say(`🚢 ${esc(ctryName(C))} limanından <b>${q} ${ITEM(k).e} ${ITEM(k).n}</b> ihraç edildi: +${sum.toLocaleString('tr')} 💰 kasaya!`, true, 'ann');
@@ -3964,7 +3970,7 @@ const ABCAT = {
   hayvanat: { n: 'Hayvanat Bahçesi', e: '🦁', jobs: ['Hayvan Bakıcısı'], c: '#6ab04c', r: '#f0932b', act: '🦁 Hayvanları gez', cost: 15, ms: 25000, en: 30 },
   lunapark: { n: 'Lunapark', e: '🎡', jobs: ['Lunapark Görevlisi'], c: '#fd79a8', r: '#6c5ce7', act: '🎡 Eğlen', cost: 25, ms: 25000, en: 40 },
 };
-const ABN = 8, YMAX = 214 * T - 10;
+const ABN = 8, YMAX = 264 * T - 10;
 const abLot = i => ({ x: 3 + i * 12, y: 101, w: 10, h: 10 });
 let ABLD = {}, AB3D = {};
 const abJobOpen = j => Object.values(ABLD).some(v => v && ABCAT[v.type] && ABCAT[v.type].jobs.includes(j));
@@ -5628,10 +5634,11 @@ function kkPerson(m, p, t, x, z) {
     const s = KSEATS[p.sit]; m.g.position.set(s.x, ey + (s.g ? -0.2 : -0.28), s.z); m.g.rotation.y = s.r;
     m.legL.rotation.x = m.legR.rotation.x = -1.45; m.armL.rotation.x = m.armR.rotation.x = s.g ? 0 : -0.6; ey += -0.25;
   } else if (p.boat > N) {
-    if (!m.boatM) { m.boatM = kkBoatMesh(p.color || '#8e5a2b'); scene.add(m.boatM); }
+    if (m.boatM && m.boatK !== (p.yat || 'k')) { scene.remove(m.boatM); m.boatM = null; }
+    if (!m.boatM) { m.boatK = p.yat || 'k'; m.boatM = p.yat && typeof yatMesh === 'function' ? yatMesh(p.yat, p.color) : kkBoatMesh(p.color || '#8e5a2b'); scene.add(m.boatM); }
     const bob = Math.sin(t / 480) * 0.06; m.boatM.visible = true; m.boatM.position.set(x, -0.05 + bob, z); if (m.ry !== undefined) m.boatM.rotation.y = m.ry;
-    m.g.position.y = 0.12 + bob; m.legL.rotation.x = m.legR.rotation.x = -1.4;
-    const row = p._mv ? Math.sin(t / 260) * 0.7 : 0; m.armL.rotation.x = -1 + row; m.armR.rotation.x = -1 + row;
+    m.g.position.y = (p.yat ? 0.42 : 0.12) + bob; m.legL.rotation.x = m.legR.rotation.x = p.yat ? 0 : -1.4;
+    const row = p._mv && !p.yat ? Math.sin(t / 260) * 0.7 : 0; m.armL.rotation.x = -1 + row; m.armR.rotation.x = -1 + row;
   } else if (p.sun > N) {
     if (!m.sezM) { m.sezM = new THREE.Group(); box(0.75, 0.1, 1.5, '#2e86de', 0, 0.42, 0.25, m.sezM); const bk = box(0.75, 0.1, 0.9, '#2e86de', 0, 0.62, -0.75, m.sezM); bk.rotation.x = -0.5; for (const [lx, lz] of [[-0.3, 0.85], [0.3, 0.85], [-0.3, -0.6], [0.3, -0.6]]) box(0.06, 0.4, 0.06, '#ffffff', lx, 0.2, lz, m.sezM, false); scene.add(m.sezM); }
     m.sezM.visible = true; m.sezM.position.set(x, ey, z); m.sezM.rotation.y = m.ry || 0;
@@ -7190,7 +7197,7 @@ kkAdminHTML = () => _kkAdminHTML18() + `<div style="margin-top:8px"><b>🏷 Rekl
 kkAdminWire = el => { _kkAdminWire18(el); const q = id => el.querySelector('#' + id); if (q('aShopNm')) q('aShopNm').onclick = adminShopName; if (q('aKamp')) q('aKamp').onclick = adminKamp; if (q('aAds')) q('aAds').onclick = adminAds; };
 
 // ================= v20: HARİTA • DOKUN-GİT (yol bulma) • MİNİ HARİTA • DURAKLAR • TAKSİ ÇAĞIR • ŞEHRİ TANI TURU =================
-const MAPW = 130, MAPH = 214;     // harita sınırları (karo)
+const MAPW = 130, MAPH = 264;     // harita sınırları (karo)
 const BICON = { belediye: '🏛', market: '🛒', firin: '🥯', adalet: '⚖️', hastane: '🏥', polis: '🚓', okul: '🏫', sanayi: '🔧', kuafor: '💇', itfaiye: '🚒', cami: '🕌', konser: '🎤', petshop: '🐶',
   veteriner: '🐾', avm: '🏬', tarla: '🌾', maden: '⛏', cumhur: '🇹🇷', fabrika: '🏭', liman: '⚓', cankurtaran: '🛟', balikci: '🎣', kafe: '☕', kulup: '⚽', kurs: '🪪', ssite: '🔧', galeri: '🚗' };
 const BDESC = { belediye: 'Başkan, memurlar, seçimler', market: 'Yiyecek, içecek', firin: 'Ekmek, simit, pasta', adalet: 'Hakim, savcı, avukat', hastane: 'Doktor, hemşire, tedavi', polis: 'Polis, jandarma', okul: 'Ders al, öğretmen ol',
@@ -7346,6 +7353,7 @@ function mapBase() {
   x.fillStyle = '#3c9a46'; rr(70, 128, 82, 148); rr(85, 128, 97, 148);
   x.fillStyle = '#9aa0a6'; rr(2, 179, 57, 210); x.fillStyle = '#d6dbe0'; rr(59, 179, 100, 210);
   x.fillStyle = '#9aa0a6'; rr(-23.5, 114, 6.5, 140.5); x.fillStyle = '#d6dbe0'; rr(-23.5, 140.5, 6.5, 167.5); x.fillStyle = '#5d636b'; rr(-23, 112, 1, 114); rr(-23, 126, 7, 128.5); rr(-23, 152.5, 7, 155); rr(4.5, 112, 7, 170);
+  mapBaseX(x, rr);
   return MAPBASE = c;
 }
 function mapPlotsDraw(x, s, ox, oy) {
@@ -9501,6 +9509,289 @@ async function adsAllCountries(up) {
   return `✅ Uygulandı: ${ok.join(', ') || '-'}` + (bad.length ? `\n⚠️ Olmadı: ${bad.join(', ')}\n(Yönetim panelinden o ülkeye 🔌 bağlanıp tekrar dene)` : '');
 }
 
+
+// ================= v52: BORSA İTHALAT • YERLİ HATLAR • ORGANİZE SANAYİ (ÖZEL FABRİKALAR) • HAVALİMANI • MARİNA =================
+const BORSA_KOM = 0.05, BORSA_PRIM = 1.2;
+Object.assign(JOBPAY, { Pilot: 75, Hostes: 50, 'Hava Trafik Kontrolörü': 65, 'Marina Görevlisi': 45, 'Yat Kaptanı': 55 });
+Object.assign(BICON, { havalimani: '✈️', marina: '⚓' });
+Object.assign(BDESC, { havalimani: 'Uçuşlar, pilotluk, kargo ithalatı', marina: 'Yat al, denize açıl' });
+Object.assign(OFFICE, { havalimani: '✈️ Terminal', marina: '⚓ Marina ofisi' });
+XROADS.push([99, 102, 196, 235], [2, 102, 232, 235]);
+const borsaP = k => Math.max(1, Math.round(ITEM(k).p * dayF(k) * BORSA_PRIM));
+const kom = v => Math.max(1, Math.round(v * BORSA_KOM));
+function borsaBuyMenu(dest) {   // 'depo' = Cumhurbaşkanı (devlet kasası) • sayı = özel fabrika (kendi parası)
+  const isD = dest === 'depo', o = isD ? null : OSB[dest];
+  if (isD && !isCB()) return toast('Sadece Cumhurbaşkanı devlet adına ithalat yapar');
+  if (!isD && !(o && o.id === myId)) return;
+  const keys = isD ? Object.keys(RAW).filter(k => RAW[k].c !== C) : Object.keys(FTY[o.ty].rec);
+  modal(isD ? '🛒 Dünya borsası • ithalat' : '🛒 Borsadan hammadde', keys.map(k => ({ label: `${RAW[k].e} ${RAW[k].n}${isD ? ` <small>(depo ${depo()[k] || 0})</small>` : ` <small>(stok ${(o.inv || {})[k] || 0})</small>`}`, right: borsaP(k) + ' 💰/adet', fn: () => borsaQty(dest, k) })),
+    `<p>${isD ? `Ülkede olmayan hammaddeyi dünya borsasından al, ülke deposuna gelsin. Ödeme <b>Cumhurbaşkanlığı kasasından</b> (${cbk().toLocaleString('tr')} 💰).` : `Fabrikan için hammadde al. Ödeme <b>kendi cebinden</b> (${Math.floor(ME.money).toLocaleString('tr')} 💰).`}<br><small>İşlem başına %${BORSA_KOM * 100} borsa komisyonu alınır.</small></p>`);
+}
+function borsaQty(dest, k) {
+  const p = borsaP(k);
+  modal(`🛒 ${RAW[k].e} ${RAW[k].n}`, [1, 5, 10, 25, 50].map(q => { const sub = p * q, fee = kom(sub); return { label: `${q} adet al`, right: `${(sub + fee).toLocaleString('tr')} 💰`, fn: () => borsaBuy(dest, k, q, sub, fee) }; }),
+    `<p>Borsa fiyatı: <b>${p} 💰</b>/adet • komisyon %${BORSA_KOM * 100}</p>`);
+}
+async function borsaBuy(dest, k, q, sub, fee) {
+  if (dest === 'depo') {
+    if (!isCB()) return; const e = await cbkTake(sub + fee); if (e) return toast(e);
+    await runTransaction(ref(db, 'city/depo/' + k), x => (x || 0) + q).catch(() => { }); bankKasa(fee);
+    cityLog(`🛒 Borsa ithalatı: ${q} ${RAW[k].n}`, -(sub + fee));
+    say(`🛒 ${esc(ctryName(C))} dünya borsasından <b>${q} ${RAW[k].e} ${RAW[k].n}</b> ithal etti!`, true, 'ann');
+    toast(`🛒 ${q} ${RAW[k].e} ${RAW[k].n} ülke deposuna geldi`, 3500); return;
+  }
+  const i = dest, o = OSB[i]; if (!o || o.id !== myId) return; if (!spend(sub + fee)) return;
+  const r = await runTransaction(ref(db, `osb/${i}/inv/${k}`), x => (x || 0) + q).catch(() => null);
+  if (!r || !r.committed) { ME.money += sub + fee; hud(); saveMe(); return toast('Alınamadı, para iade edildi'); }
+  bankKasa(fee); saveMe(); toast(`🛒 ${q} ${RAW[k].e} ${RAW[k].n} fabrikana geldi`, 3000); setTimeout(() => osbMenu(i), 300);
+}
+
+// ---------- ORGANİZE SANAYİ: özel fabrikalar (tür bir kez seçilir, değişmez)
+const FTY = {
+  tekstil: { n: 'Tekstil', e: '🧵', out: 'Kumaş topu', rec: { pamuk: 2, keten: 2 } },
+  oto: { n: 'Otomobil', e: '🚗', out: 'Otomobil', rec: { demir: 4, petrol: 2, kum: 2, bakir: 1 } },
+  otobus: { n: 'Otobüs', e: '🚌', out: 'Otobüs', rec: { demir: 6, petrol: 3, kum: 3, bakir: 2 } },
+  mobilya: { n: 'Mobilya', e: '🛋', out: 'Mobilya takımı', rec: { pamuk: 2, demir: 1, mermer: 1 } },
+  gida: { n: 'Gıda', e: '🥫', out: 'Konserve kolisi', rec: { domates: 2, seker: 1, zeytin: 1 } },
+  elektronik: { n: 'Elektronik', e: '📱', out: 'Telefon kolisi', rec: { bakir: 2, bor: 1, altin: 1 } },
+  ilac: { n: 'İlaç', e: '💊', out: 'İlaç kolisi', rec: { bor: 1, dogalgaz: 1, seker: 1 } },
+  celik: { n: 'Çelik', e: '🏗', out: 'Çelik kütük', rec: { demir: 3, komur: 2 } },
+  cam: { n: 'Cam', e: '🪟', out: 'Cam levha', rec: { kum: 3, kirec: 1, dogalgaz: 1 } },
+  yat: { n: 'Yat', e: '🛥', out: 'Yat', rec: { demir: 3, pamuk: 2, petrol: 2, bakir: 1 } },
+  ucak: { n: 'Uçak', e: '✈️', out: 'Uçak parçası', rec: { demir: 4, bakir: 3, bor: 2, petrol: 2, altin: 1 } },
+  cay: { n: 'Çay & Fındık', e: '🍵', out: 'Çay-fındık kolisi', rec: { cay: 2, findik: 2 } },
+  icecek: { n: 'İçecek', e: '🧃', out: 'Meyve suyu kolisi', rec: { elma: 2, uzum: 2, seker: 1 } },
+  sigara: { n: 'Tütün', e: '🍂', out: 'Tütün balyası', rec: { tutun: 3, keten: 1 } },
+};
+const OSB_N = 10, OSB_P = 150000, OSB_CAP = 30;
+const osbLot = i => ({ x: 3 + i * 9.7, y: 219.5, w: 8.8, h: 11.5 });
+const ftBase = t => Object.entries(FTY[t].rec).reduce((s, [k, q]) => s + RAW[k].p * q, 0) * 1.6 + 200;
+const ftPrice = t => Math.max(1, Math.round(ftBase(t) * dayF('ft_' + t)));
+let OSB = {}, OSB_DB = null, OSB_UN = null;
+function osbListen() {
+  if (!db || OSB_DB === db) return; if (OSB_UN) { try { OSB_UN(); } catch (e) { } } OSB_DB = db;
+  OSB_UN = onValue(ref(db, 'osb'), s => { OSB = s.val() || {}; try { osb3DSync(); } catch (e) { } });
+}
+setInterval(() => { if (db && (ME || IS_ADMIN)) osbListen(); }, 3000);
+const osbMineIdx = () => Object.keys(OSB).find(k => OSB[k] && OSB[k].id === myId);
+const osbNear = i => ME && inside(osbLot(i), ME.x, ME.y, 2.2 * T);
+function osbBuyMenu(i) {
+  if (OSB[i]) return; if (newbie()) return toast(newbieMsg());
+  if (osbMineIdx() != null) return toast('🏭 Zaten bir fabrikan var. Herkes 1 fabrika açabilir');
+  modal(`🏭 Fabrika arsası No:${i + 1} • ${OSB_P.toLocaleString('tr')} 💰`, Object.entries(FTY).map(([t, f]) => ({ label: `${f.e} ${f.n} fabrikası<br><small>${recTxt(f.rec)} → ${f.out} (~${ftPrice(t)} 💰)</small>`, disabled: ME.money < OSB_P, fn: () => osbBuy(i, t) })),
+    `<p>Arsayı alırken fabrika türünü seçersin. <b>Tür bir daha değişmez!</b><br>Hammaddeyi ülke deposundan ya da borsadan alırsın, ürettiğini dünya pazarına satarsın. Günde en fazla ${OSB_CAP} üretim.<br>💰 Cebin: ${Math.floor(ME.money).toLocaleString('tr')}</p>`);
+}
+async function osbBuy(i, t) {
+  if (!confirm(`${FTY[t].e} ${FTY[t].n} fabrikası ${OSB_P.toLocaleString('tr')} 💰\nTür sonradan DEĞİŞMEZ. Emin misin?`)) return;
+  if (!spend(OSB_P)) return;
+  const r = await runTransaction(ref(db, 'osb/' + i), x => x ? undefined : { id: myId, n: ME.name, ty: t, t: now(), out: 0 }).catch(() => null);
+  if (!r || !r.committed) { ME.money += OSB_P; hud(); saveMe(); return toast('Bu arsa az önce satıldı, paran iade edildi'); }
+  cbkAdd(OSB_P); stat('bought'); saveMe();
+  say(`🏭 <b>${esc(ME.name)}</b> Organize Sanayi'de <b>${FTY[t].e} ${FTY[t].n} fabrikası</b> kurdu!`, true, 'ann');
+  toast(`🏭 ${FTY[t].n} fabrikan hayırlı olsun!`, 4000);
+}
+function osbMenu(i) {
+  const o = OSB[i]; if (!o || o.id !== myId) return; const f = FTY[o.ty]; if (!f) return;
+  const inv = o.inv || {}, can = Object.entries(f.rec).every(([k, q]) => (inv[k] || 0) >= q), made = o.d === today() ? (o.dn || 0) : 0, v = ftPrice(o.ty), n = o.out || 0;
+  modal(`${f.e} ${esc(o.n)} ${f.n} Fabrikası`, [
+    { label: `🏭 1 ${f.out} üret (15 sn, -6⚡)`, cls: 'blue', disabled: !can || ME.energy < 6 || made >= OSB_CAP, fn: () => osbMake(i) },
+    { label: `💰 ${n} ${f.out} dünya pazarına sat`, right: `~${(n * v - kom(n * v || 1) * (n ? 1 : 0)).toLocaleString('tr')} 💰`, disabled: !n, fn: () => osbSell(i) },
+    { label: '📦 Ülke deposundan hammadde al', fn: () => osbDepoMenu(i) },
+    { label: '🛒 Borsadan hammadde al', fn: () => borsaBuyMenu(i) },
+  ], `<p>Tarif: ${recTxt(f.rec)} → 1 ${f.e} ${f.out} (~${v} 💰)<br>📦 Stok: ${Object.keys(f.rec).map(k => `${RAW[k].e}${inv[k] || 0}`).join(' ')} • Hazır ürün: <b>${n}</b><br>Bugünkü üretim: ${made}/${OSB_CAP}${can ? '' : '<br>⚠️ Hammadde eksik'}</p>`);
+}
+function osbDepoMenu(i) {
+  const o = OSB[i]; if (!o || o.id !== myId) return; const d = depo();
+  modal('📦 Ülke deposundan al', Object.keys(FTY[o.ty].rec).map(k => ({ label: `${RAW[k].e} ${RAW[k].n} <small>(depo ${d[k] || 0})</small>`, right: priceOf(k) + ' 💰/adet', disabled: !(d[k] > 0), fn: () => modal(`📦 ${RAW[k].n}`, [1, 5, 10, 25].filter(q => q <= (d[k] || 0)).map(q => ({ label: `${q} adet al`, right: (q * priceOf(k)).toLocaleString('tr') + ' 💰', fn: () => osbDepoBuy(i, k, q) }))) })),
+    '<p>Ülkenin deposundaki hammaddeyi piyasa fiyatına al. Paran <b>Cumhurbaşkanlığı kasasına</b> gider. Depoda yoksa borsadan al.</p>');
+}
+async function osbDepoBuy(i, k, q) {
+  const cost = q * priceOf(k); if (ME.money < cost) return toast('Para yetmiyor');
+  const r = await runTransaction(ref(db, 'city/depo/' + k), x => (x || 0) >= q ? x - q : undefined).catch(() => null);
+  if (!r || !r.committed) return toast('Depoda o kadar yok');
+  if (!spend(cost)) { runTransaction(ref(db, 'city/depo/' + k), x => (x || 0) + q).catch(() => { }); return; }
+  await runTransaction(ref(db, `osb/${i}/inv/${k}`), x => (x || 0) + q).catch(() => { });
+  cbkAdd(cost); saveMe(); toast(`📦 ${q} ${RAW[k].e} ${RAW[k].n} fabrikana geldi`, 3000); setTimeout(() => osbMenu(i), 300);
+}
+function osbMake(i) {
+  startTask('work', 15000, () => osbNear(i), async () => {
+    let ok = 0, ty = null;
+    await runTransaction(ref(db, 'osb/' + i), x => {
+      ok = 0; if (!x || x.id !== myId || !FTY[x.ty]) return x; ty = x.ty;
+      const inv = x.inv || {}, rec = FTY[x.ty].rec, d = today(), dn = x.d === d ? (x.dn || 0) : 0;
+      if (dn >= OSB_CAP || !Object.entries(rec).every(([k, q]) => (inv[k] || 0) >= q)) return x;
+      for (const [k, q] of Object.entries(rec)) inv[k] -= q; x.inv = inv; x.out = (x.out || 0) + 1; x.d = d; x.dn = dn + 1; ok = 1; return x;
+    }).catch(() => { });
+    if (!ok) return toast('🏭 Hammadde yetmedi ya da günlük limit doldu');
+    ME.energy -= 6; stat('worked'); gdpAdd(ftPrice(ty)); saveMe(); hud(); toast(`🏭 1 ${FTY[ty].e} ${FTY[ty].out} üretildi!`, 2500);
+  }, '🏭 Üretiliyor');
+}
+async function osbSell(i) {
+  const o = OSB[i]; if (!o || o.id !== myId) return; let n = 0;
+  const r = await runTransaction(ref(db, `osb/${i}/out`), x => { n = x || 0; return 0; }).catch(() => null);
+  if (!r || !r.committed || !n) return;
+  const v = n * ftPrice(o.ty), fee = kom(v); bankKasa(fee);
+  earn(v - fee, `💰 ${n} ${FTY[o.ty].e} ${FTY[o.ty].out} dünya pazarına satıldı`);
+  if (n >= 10) say(`🏭 <b>${esc(o.n)}</b> fabrikası ${n} ${FTY[o.ty].e} ${FTY[o.ty].out} ihraç etti!`, true);
+}
+// ---------- MARİNA • YATLAR (kayık sistemiyle çalışır, veritabanına ek yük yok)
+var MARINA_P = [{ x: 113.6, y: 205, w: 26.4, h: 1.6 }, ...[122.5, 127.5, 132.5, 137.5].flatMap(x => [{ x, y: 199.5, w: 0.9, h: 5.6 }, { x, y: 206.5, w: 0.9, h: 5.6 }])];
+const YAT = { kucuk: { n: 'Küçük yat', p: 30000, L: 3.4 }, luks: { n: 'Lüks yat', p: 90000, L: 4.6 }, mega: { n: 'Mega yat', p: 250000, L: 6.2 } };
+function yatMesh(t, c) {
+  const Y = YAT[t] || YAT.kucuk, L = Y.L, W = L * 0.36, g = new THREE.Group();
+  box(W, 0.5, L, '#fdfefe', 0, 0.15, 0, g); box(W * 0.75, 0.3, L * 0.22, '#fdfefe', 0, 0.15, L * 0.58, g);   // gövde + burun
+  box(W + 0.04, 0.12, L + 0.02, c || '#1f6fb2', 0, 0.02, 0, g, false);                                          // su hattı şeridi
+  box(W * 0.8, 0.45, L * 0.42, '#ecf0f1', 0, 0.62, -L * 0.06, g); box(W * 0.82, 0.18, L * 0.3, '#1b2631', 0, 0.68, L * 0.02, g, false);   // kabin + cam
+  if (t !== 'kucuk') { box(W * 0.62, 0.32, L * 0.26, '#ffffff', 0, 1.0, -L * 0.1, g); box(W * 0.64, 0.12, L * 0.18, '#1b2631', 0, 1.04, -L * 0.02, g, false); }
+  if (t === 'mega') { box(W * 0.5, 0.26, L * 0.16, '#ffffff', 0, 1.3, -L * 0.14, g); box(0.06, 0.6, 0.06, '#bdc3c7', 0, 1.7, -L * 0.14, g); }
+  if (t === 'kucuk') { box(0.07, 2.4, 0.07, '#d5d8dc', 0, 1.5, L * 0.12, g); const s = box(0.04, 1.8, L * 0.32, '#ffffff', 0, 1.6, -L * 0.02, g, false); s.rotation.x = 0.06; }
+  return g;
+}
+function yatStart(t = ME.yat, ms = 10 * 60000) {
+  if (!YAT[t]) return false; if (kkStorm()) { toast('⛈ Fırtına var, yat limandan çıkamaz'); return false; }
+  if (ME.drive) { ME.drive = null; pub({ drive: null }); }
+  ME.boat = now() + ms; ME.yatOn = 1; ME.sw = 0; ME.x = (SEA_X + 3.5) * T; ME.y = 202.2 * T;
+  pub({ boat: ME.boat, yat: t, sw: null }); sendPos(true); toast(`🛥 ${YAT[t].n} ile denize açıldın! Joystick ile sür, 🎣 olta atabilirsin`, 4500); return true;
+}
+const _boatEnd52 = boatEnd;
+boatEnd = function (msg) { const y = ME && ME.yatOn; _boatEnd52(msg); if (y) { ME.yatOn = 0; ME.x = 112.6 * T; ME.y = 205.8 * T; pub({ yat: null }); sendPos(true); } };
+function marinaMenu() {
+  const L = [];
+  if (ME.yat && YAT[ME.yat]) L.push({ label: `🛥 ${YAT[ME.yat].n} ile denize açıl (10 dk)`, cls: 'blue', disabled: ME.boat > now(), fn: () => yatStart() });
+  Object.entries(YAT).forEach(([t, y]) => L.push({ label: `${ME.yat === t ? '✅' : '🛥'} ${y.n} satın al`, right: ME.yat === t ? 'sende' : y.p.toLocaleString('tr') + ' 💰', disabled: ME.yat === t || ME.money < y.p, fn: () => yatBuy(t) }));
+  L.push({ label: '⛵ Yat kirala (5 dk)', right: '400 💰', disabled: ME.money < 400 || ME.boat > now(), fn: () => { if (kkStorm()) return toast('⛈ Fırtına var, yat limandan çıkamaz'); if (!spend(400)) return; cbkAdd(400); saveMe(); yatStart('luks', 5 * 60000); } });
+  modal('⚓ Komşu Marina', L, `<p>Yatını al, denize açıl, kayıktan farklı olarak her yere gidebilirsin. ${ME.yat ? `Yatın: <b>${YAT[ME.yat].n}</b>` : 'Henüz yatın yok.'}<br>Eski yatını takas edersen parası iade edilmez.</p>`);
+}
+function yatBuy(t) {
+  const y = YAT[t]; if (!confirm(`${y.n} ${y.p.toLocaleString('tr')} 💰 satın alınsın mı?`)) return; if (!spend(y.p)) return;
+  ME.yat = t; cbkAdd(y.p); stat('vehicle'); saveMe(); say(`🛥 <b>${esc(ME.name)}</b> Komşu Marina'dan <b>${y.n}</b> aldı!`, true, 'ann'); toast(`🛥 ${y.n} senin! Hemen denize açılabilirsin`, 4000);
+}
+// ---------- HAVALİMANI
+function airportMenu() {
+  const c = (Date.now() / 1000) % AIR_CYC, nxt = c < 1 ? 0 : AIR_CYC - c;
+  const L = [{ label: `🛫 Sıradaki kalkış: ${Math.ceil(nxt)} sn sonra • pistin yanına gel, izle`, cls: 'gray', disabled: true }];
+  if (isCB()) L.unshift({ label: '📦 Kargo uçağıyla dünya borsasından ithalat', cls: 'blue', fn: () => borsaBuyMenu('depo') });
+  modal('✈️ Komşukent Havalimanı', L, '<p>Yolcu uçakları kalkar, kargo uçakları iner, savaş uçakları gökyüzünü bekler. Pilot, Hostes ve Hava Trafik Kontrolörü olarak terminalde mesai yapabilirsin.</p>');
+}
+function southActs(L) {
+  if (!ME || ME.inside) return;
+  for (let i = 0; i < OSB_N; i++) {
+    if (!osbNear(i)) continue; const o = OSB[i];
+    if (!o) L.push({ label: `🏭 Fabrika arsası No:${i + 1} • satılık`, right: OSB_P.toLocaleString('tr') + ' 💰', cls: 'blue', fn: () => osbBuyMenu(i) });
+    else if (o.id === myId) L.push({ label: `${(FTY[o.ty] || {}).e || '🏭'} Fabrikam • üret / sat`, cls: 'blue', fn: () => osbMenu(i) });
+    else L.push({ label: `${(FTY[o.ty] || {}).e || '🏭'} ${esc(o.n)} • ${(FTY[o.ty] || {}).n || ''} fabrikası`, cls: 'gray', disabled: true });
+    break;
+  }
+  if ((BMAP.marina && nearB(BMAP.marina, 2.5 * T)) || MARINA_P.some(p => inside(p, ME.x, ME.y, 20))) { if (!(ME.boat > now())) L.push({ label: '⚓ Marina • yat al / denize açıl', cls: 'blue', fn: marinaMenu }); }
+  if (BMAP.havalimani && nearB(BMAP.havalimani, 3 * T)) L.push({ label: '✈️ Havalimanı', cls: 'blue', fn: airportMenu });
+}
+const _mapActs52 = mapActs;
+mapActs = function (L, t) { _mapActs52(L, t); if (!BUS) { try { southActs(L); } catch (e) { console.warn('south', e); } } };
+const _blocked52 = blocked;
+blocked = function (x, y) { if (_blocked52(x, y)) return true; const tx = x / T, ty = y / T; if (ty < 214) return false; if (tx > 76 && tx < 78.2 && ty > 238 && ty < 240.2) return true; for (const k in OSB) { const o = OSB[k]; if (!o) continue; const L = osbLot(+k); if (tx > L.x + 0.6 && tx < L.x + L.w - 0.6 && ty > L.y + 0.6 && ty < L.y + L.h - 3.6) return true; } return false; };
+function mapBaseX(x, rr) {
+  x.fillStyle = '#5d636b'; rr(99, 196, 102, 235); rr(2, 232, 102, 235);
+  x.fillStyle = '#b8b0a2'; rr(2, 219, 100, 231); x.fillStyle = '#3d4248'; rr(4, 250, 96, 256); x.fillStyle = '#a4acb3'; rr(66, 244, 98, 250); x.fillStyle = '#dfe6e9'; rr(82, 236.6, 98, 243);
+  x.fillStyle = '#8d6e63'; for (const p of MARINA_P) rr(p.x, p.y, p.x + p.w, p.y + p.h);
+}
+// ---------- 3D: güney uzantısı, organize sanayi, havalimanı, marina, uçaklar
+const S52 = { done: 0, lots: {}, planes: {}, yats: [], smoke: [] };
+const AIR_CYC = 70;
+function planeMesh(k) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  if (k === 'savas') {
+    box(0.7, 0.6, 5, '#5d6d7e', 0, 0, 0, body); box(0.5, 0.45, 1, '#2c3e50', 0, 0.35, 1.2, body, false);
+    box(4.2, 0.1, 1.8, '#566573', 0, -0.05, -0.6, body); box(1.8, 0.08, 0.8, '#566573', 0, 0, -2.2, body);
+    box(0.08, 1, 0.8, '#4d5656', -0.3, 0.6, -2.1, body); box(0.08, 1, 0.8, '#4d5656', 0.3, 0.6, -2.1, body);
+    box(0.4, 0.35, 0.3, '#f39c12', 0, 0, -2.6, body, false);
+  } else {
+    const K = k === 'kargo', W = K ? 1.7 : 1.25, Lg = K ? 11 : 9.5, c = K ? '#95a5a6' : '#fdfefe', tc = K ? '#e67e22' : '#2e86de';
+    box(W, W, Lg, c, 0, 0, 0, body); box(W * 0.8, W * 0.8, 1.2, c, 0, -0.05, Lg / 2 + 0.5, body); box(W * 0.55, W * 0.4, 0.6, '#1b2631', 0, 0.2, Lg / 2 + 0.75, body, false);
+    box(W + 0.02, 0.25, Lg * 0.9, tc, 0, -0.1, 0, body, false);
+    box(K ? 12 : 10, 0.16, 1.7, c, 0, K ? W * 0.45 : -W * 0.2, 0.3, body);
+    for (const sx of [-2.6, 2.6]) box(0.55, 0.55, 1.4, '#7f8c8d', sx, K ? W * 0.15 : -W * 0.55, 0.7, body);
+    box(0.16, 2, 1.7, tc, 0, W * 0.5 + 0.9, -Lg / 2 + 0.6, body); box(3.6, 0.12, 1, c, 0, W * 0.2, -Lg / 2 + 0.5, body);
+    if (!K) for (let z = -3.5; z <= 3.5; z += 0.7) for (const sx of [-1, 1]) box(0.02, 0.18, 0.3, '#1b2631', sx * (W / 2 + 0.005), 0.25, z, body, false);
+  }
+  g.rotation.order = 'YXZ'; scene.add(g); return g;
+}
+function south3D() {
+  if (S52.done || !THREE || !scene) return; S52.done = 1;
+  const pl = (w, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), c.isMaterial ? c : mat(c)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; };
+  pl(146, 50.5, '#7cc06a', 41.6, -0.02, 244.6);
+  pl(SEA_X - BEACH_X + 0.4, 60, '#f1d9a0', (SEA_X + BEACH_X) / 2 + 0.2, 0.02, 239);
+  pl(320, 60, new THREE.MeshLambertMaterial({ color: '#1f8ad1', transparent: true, opacity: 0.93 }), SEA_X + 160, 0.06, 249);
+  // yollar
+  box(3.2, 0.06, 39, '#4a4f57', SZ.rx, 0.045, 215.5, null, false); box(100, 0.06, 3.2, '#4a4f57', 51.6, 0.045, 233.5, null, false);
+  for (let z = 197; z < 232; z += 3) box(0.12, 0.07, 1.2, '#f4f4f4', SZ.rx, 0.05, z, null, false);
+  for (let x = 4; x < 99; x += 3) box(1.2, 0.07, 0.12, '#f4f4f4', x, 0.05, 233.5, null, false);
+  const sgn = (t, bg, fg, w, h, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: signTex(t, bg, fg), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m; };
+  for (const sx of [-3.2, 3.2]) box(0.3, 5, 0.3, '#2c3e50', SZ.rx + sx, 2.5, 214.5); sgn('🏭 ORGANİZE SANAYİ • ✈️ HAVALİMANI ⬇', '#1b2a49', '#ffd23f', 6.4, 1.2, SZ.rx, 4.6, 214.5, Math.PI);
+  // organize sanayi arsaları
+  for (let i = 0; i < OSB_N; i++) { const L = osbLot(i); box(L.w, 0.05, L.h, '#b8b0a2', L.x + L.w / 2, 0.03, L.y + L.h / 2, null, false); }
+  // havalimanı: pist, apron, kule
+  box(92, 0.06, 6, '#3d4248', 50, 0.05, 253, null, false);
+  for (let x = 8; x < 94; x += 4) box(2, 0.07, 0.25, '#ffffff', x, 0.06, 253, null, false);
+  box(92, 0.07, 0.15, '#ffffff', 50, 0.06, 250.4, null, false); box(92, 0.07, 0.15, '#ffffff', 50, 0.06, 255.6, null, false);
+  for (const ex of [5.5, 94.5]) for (let k = -2; k <= 2; k++) box(1.6, 0.07, 0.35, '#ffffff', ex, 0.06, 253 + k * 1, null, false);
+  box(32, 0.05, 6, '#a4acb3', 82, 0.04, 247, null, false);
+  box(1.6, 8, 1.6, '#dfe6e9', 77, 4, 239); box(2.8, 1.5, 2.8, '#5dade2', 77, 8.7, 239); box(3.1, 0.3, 3.1, '#2c3e50', 77, 9.6, 239); box(0.1, 1.2, 0.1, '#e74c3c', 77, 10.4, 239);
+  sgn('✈️ KOMŞUKENT HAVALİMANI', '#2e86de', '#ffffff', 7, 1.3, 90, 6.2, 236.2, Math.PI);
+  for (let x = 4; x < 97; x += 3) box(0.08, 1.1, 0.08, '#7f8c8d', x, 0.55, 257.5, null, false);
+  box(93, 0.06, 0.05, '#7f8c8d', 50.5, 1.05, 257.5, null, false);
+  const p1 = planeMesh('yolcu'); p1.position.set(88, 1.0, 247.2); p1.rotation.y = -Math.PI / 2;
+  const p2 = planeMesh('kargo'); p2.position.set(73, 1.2, 247.2); p2.rotation.y = -Math.PI / 2;
+  S52.planes = { yolcu: planeMesh('yolcu'), kargo: planeMesh('kargo'), jets: [planeMesh('savas'), planeMesh('savas'), planeMesh('savas')] };
+  // marina
+  for (const p of MARINA_P) { box(p.w, 0.12, p.h, '#8d6e63', p.x + p.w / 2, 0.22, p.y + p.h / 2); for (let k = 0; k < p.w; k += 2.2) for (const e of p.w > p.h ? [p.y + 0.1, p.y + p.h - 0.1] : [p.y + p.h / 2]) box(0.12, 0.5, 0.12, '#5d4037', p.x + k + 0.1, 0.05, e, null, false); }
+  sgn('⚓ KOMŞU MARİNA', '#1f6fb2', '#ffffff', 4.2, 0.9, 116, 1.6, 205.8, -Math.PI / 2);
+  box(0.15, 1.6, 0.15, '#333', 116, 0.8, 205.2); box(0.15, 1.6, 0.15, '#333', 116, 0.8, 206.4);
+  [[125, 202, 'luks', '#c0392b'], [130, 202.3, 'kucuk', '#2e86de'], [135, 201.8, 'mega', '#111111'], [125, 209.4, 'kucuk', '#27ae60'], [130, 209.6, 'luks', '#8e44ad'], [135, 209.2, 'luks', '#f39c12']].forEach(([x, z, t, c], j) => { const m = yatMesh(t, c); m.position.set(x, -0.05, z); m.rotation.y = j % 2 ? Math.PI : 0; scene.add(m); S52.yats.push(m); });
+  osb3DSync();
+}
+function osb3DSync() {
+  if (!S52.done) return;
+  for (let i = 0; i < OSB_N; i++) {
+    const o = OSB[i], key = o ? o.id + '|' + o.ty + '|' + o.n : 'free'; if (S52.lots[i] && S52.lots[i].key === key) continue;
+    if (S52.lots[i]) scene.remove(S52.lots[i].g);
+    const L = osbLot(i), g = new THREE.Group(), cx = L.x + L.w / 2; scene.add(g);
+    if (!o) {
+      for (const sx of [-1.4, 1.4]) box(0.15, 1.8, 0.15, '#333', cx + sx, 0.9, L.y + L.h - 0.4, g);
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.1), new THREE.MeshBasicMaterial({ map: signTex(`SATILIK FABRİKA ARSASI NO:${i + 1}`, '#f39c12', '#1b2a49'), side: THREE.DoubleSide })); s.position.set(cx, 1.9, L.y + L.h - 0.4); g.add(s);
+    } else {
+      const f = FTY[o.ty] || { e: '🏭', n: '' }, hue = ['#7f8c8d', '#2e86de', '#c0392b', '#16a085', '#8e44ad', '#d35400'][i % 6];
+      box(L.w - 1.2, 4.2, L.h - 4.2, '#d5d8dc', cx, 2.1, L.y + 0.6 + (L.h - 4.2) / 2, g);
+      for (let k = 0; k < 3; k++) { const r = box((L.w - 1.2) / 3 - 0.05, 0.9, L.h - 4.0, hue, L.x + 0.6 + (k + 0.5) * (L.w - 1.2) / 3, 4.6, L.y + 0.6 + (L.h - 4.2) / 2, g); r.rotation.z = 0.25; }
+      box(0.9, 5, 0.9, '#922b21', L.x + L.w - 1.6, 4.6, L.y + 1.6, g); box(1.1, 0.3, 1.1, '#555', L.x + L.w - 1.6, 7.2, L.y + 1.6, g);
+      box(2.4, 2.4, 0.1, '#566573', cx, 1.2, L.y + L.h - 3.55, g);
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(L.w - 1.6, 1), new THREE.MeshBasicMaterial({ map: signTex(`${f.e} ${o.n} ${f.n}`, '#ffffff', '#111111') })); s.position.set(cx, 3.4, L.y + L.h - 3.54); g.add(s);
+      S52.smoke[i] = [0, 1, 2].map(k => { const m = new THREE.Mesh(boxG, new THREE.MeshLambertMaterial({ color: '#bdc3c7', transparent: true, opacity: 0.55 })); m.userData = { x: L.x + L.w - 1.6, z: L.y + 1.6, k }; g.add(m); return m; });
+    }
+    S52.lots[i] = { key, g };
+    if (!o) S52.smoke[i] = null;
+  }
+}
+const ease = k => k * k * (3 - 2 * k);
+function air52Tick() {
+  requestAnimationFrame(air52Tick);
+  if (!S52.done) { try { if (scene && THREE) south3D(); } catch (e) { console.warn('south3D', e); S52.done = 1; } return; }
+  const P = S52.planes; if (!P.yolcu) return;
+  const tt = Date.now() / 1000, c = tt % AIR_CYC, ms = performance.now();
+  // yolcu kalkış (doğudan batıya)
+  const y = P.yolcu; y.visible = c < 22;
+  if (y.visible) { let x, h = 1.0, pt = 0; if (c < 12) x = 94 - 0.35 * c * c; else { const u = c - 12; x = 43.6 - 8.4 * u - 0.6 * u * u; h = 1 + u * u * 0.32 + u * 0.8; pt = Math.min(0.28, u * 0.06); } y.position.set(x, h, 253); y.rotation.y = -Math.PI / 2; y.rotation.x = -pt; }
+  // kargo iniş (denizden gelir)
+  const k = P.kargo; k.visible = c > 24 && c < 46;
+  if (k.visible) { let x, h = 1.2, pt = 0; if (c < 36) { const u = (c - 24) / 12; x = 210 - 118 * u; h = 1.2 + 26 * (1 - u) * (1 - u) + 0; pt = -0.06; } else { const u = (c - 36) / 10; x = 92 - 40 * ease(u); } k.position.set(x, h, 253); k.rotation.y = -Math.PI / 2; k.rotation.x = pt; }
+  // savaş uçakları (V düzeni)
+  const jv = c > 50 && c < 58;
+  P.jets.forEach((j, n) => { j.visible = jv; if (!jv) return; const u = (c - 50) / 8, off = n === 0 ? 0 : 3.2; j.position.set(-70 + 290 * u - off, 13 + (n === 0 ? 0.8 : 0), 246 + (n === 1 ? -3 : n === 2 ? 3 : 0)); j.rotation.y = Math.PI / 2; j.rotation.z = Math.sin(ms / 300 + n) * 0.06; });
+  // yat sallanması ve baca dumanı
+  S52.yats.forEach((m, j) => { m.position.y = -0.05 + Math.sin(ms / 700 + j) * 0.05; m.rotation.z = Math.sin(ms / 900 + j) * 0.03; });
+  for (const a of S52.smoke) if (a) a.forEach(m => { const u = ((ms / 2600) + m.userData.k / 3) % 1; m.position.set(m.userData.x + u * 0.8, 7.5 + u * 4, m.userData.z - u * 0.6); const s = 0.6 + u * 1.4; m.scale.set(s, s, s); m.material.opacity = 0.55 * (1 - u); });
+}
+requestAnimationFrame(air52Tick);
+
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
@@ -9599,7 +9890,7 @@ async function buildRank() {   // admin only, every 30 min: one full read instea
   if (buildRank.last > now() - 1800000) return; buildRank.last = now();
   const all = (await get(ref(db, 'players'))).val() || {}, m = MK();
   let html = '';
-  const arr = Object.values(all).filter(p => p && p.name);
+  const arr = Object.entries(all).filter(([id, p]) => p && p.name && !(admins || {})[id]).map(([, p]) => p);
   const top = (f, n = 5) => arr.map(p => [p.name, f(p)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, n);
   const sec = (title, list, unit) => `<h3 style="color:#ffd23f;margin:12px 0 4px">${title}</h3>` + (list.length ? list.map(([n, v], i) => `<div>${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${esc(n)} — <b>${Math.floor(v)}</b> ${unit}</div>`).join('') : '<div style="opacity:.6">Henüz kimse yok</div>');
   const g = (p, k) => (p.m && p.m[m] && p.m[m][k]) || 0;
