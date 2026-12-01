@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112258';
+const APP_V = '2026112259';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -3501,7 +3501,7 @@ async function ecoShift(bid) {
     const ms = MINES(); if (!ms.length) return;
     const k = ms[Math.floor(Math.random() * ms.length)], q = 1 + (e.maden || 0);
     await runTransaction(ref(db, 'city/depo/' + k), x => (x || 0) + q).catch(() => { });
-    gdpAdd(q * priceOf(k)); toast(`⛏ ${q} ${RAW[k].e} ${RAW[k].n} çıkardın → ülke deposu`, 3500);
+    gdpAdd(q * priceOf(k)); toast(`⛏ ${q} ${RAW[k].e} ${RAW[k].n} çıkardın → ülke deposu`, 3500); ecoHint(k);
   }
   if (bid === 'fabrika') {
     const lines = Object.keys(PROD).filter(k => (e.fab || {})[k]);
@@ -3515,10 +3515,10 @@ async function ecoShift(bid) {
       }
       return made ? d : undefined;
     }).catch(() => { });
-    if (made) { gdpAdd(PROD[made].p); toast(`🏭 1 ${PROD[made].e} ${PROD[made].n} üretildi → ülke deposu`, 3500); }
+    if (made) { ecoHint(made, 1); gdpAdd(PROD[made].p); toast(`🏭 1 ${PROD[made].e} ${PROD[made].n} üretildi → ülke deposu`, 3500); }
     else toast('🏭 Hammadde yetmedi, üretim olmadı. Diğer ülkelerden ticaretle getirin!', 4500);
   }
-  if (bid === 'liman' && e.liman) { cbkAdd(20); toast('⚓ Liman geliri: +20 💰 Cumhurbaşkanlığı kasasına', 3000); }
+  if (bid === 'liman' && e.liman) { cbkAdd(20); ecoHint('$liman'); toast('⚓ Liman geliri: +20 💰 Cumhurbaşkanlığı kasasına', 3000); }
 }
 
 // ---------- tarla
@@ -3556,7 +3556,7 @@ function harvest(i) {
     const q = kurak() ? 5 : 10;
     await runTransaction(ref(db, 'city/depo/' + got.c), x => (x || 0) + q).catch(() => { });
     gdpAdd(q * priceOf(got.c)); ME.energy -= 8; stat('worked');
-    earn(60, `🧺 ${q} ${ITEM(got.c).e} ${ITEM(got.c).n} depoya girdi!${kurak() ? ' (🌵 kuraklık: yarı ürün)' : ''}`);
+    ecoHint(got.c); earn(60, `🧺 ${q} ${ITEM(got.c).e} ${ITEM(got.c).n} depoya girdi!${kurak() ? ' (🌵 kuraklık: yarı ürün)' : ''}`);
   }, '🧺 Hasat');
 }
 function freshMenu() {
@@ -10018,6 +10018,34 @@ function cargoShip3D(cx, cz) {
   ECOANIM.ship = g;
 }
 setInterval(() => { const s = ECOANIM && ECOANIM.ship; if (s && s.userData.radar) s.userData.radar.rotation.y += 0.25; }, 100);
+
+
+// ================= v59: EKONOMİ ZİNCİRİ GÖRÜNÜR • ülke deposu panosu + mesai sonrası "ne işe yarar" bilgisi =================
+function ecoUses(k) {
+  const a = Object.entries(PROD).filter(([, p]) => p.rec[k]).map(([, p]) => `${p.e} ${p.n}`);
+  const b = Object.entries(FTY).filter(([, f]) => f.rec[k]).map(([, f]) => `${f.e} ${f.n}`);
+  return { st: a, ozel: b.filter(x => !a.includes(x)) };
+}
+function ecoHint(k, prod) {
+  let msg = '';
+  if (k === '$liman') msg = '⚓ Liman açıkken Cumhurbaşkanı depodaki malları dünyaya satar, eksik hammaddeyi borsadan getirir';
+  else if (prod) { const it = PSHOP.find(x => x.k === k); msg = it ? `🛒 Bu ürün Fabrika mağazasında ${it.e} ${it.n} olarak satılır, para devlet kasasına girer` : `🚢 Bu ürünü Cumhurbaşkanı limandan dünyaya ihraç eder, para devlet kasasına girer`; }
+  else { const u = ecoUses(k); const all = [...u.st, ...u.ozel]; msg = all.length ? `💡 ${ITEM(k).e} ${ITEM(k).n} şunların yapımında kullanılır: ${all.slice(0, 4).join(', ')}` : (FRESH.includes(k) ? `🧺 ${ITEM(k).n} taze ürün pazarında satılır, enerji verir` : `🚢 ${ITEM(k).n} limandan dünyaya ihraç edilir, kasaya para girer`); }
+  if (msg && !(ecoHint.t > now() - 60000 && ecoHint.k === k)) { ecoHint.t = now(); ecoHint.k = k; setTimeout(() => toast(msg, 5000), 3800); }
+}
+function depoMenu() {
+  const d = depo(), e = eco(), raw = Object.keys(RAW).filter(k => d[k] > 0), pr = Object.keys(PROD).filter(k => d[k] > 0);
+  const lines = Object.entries(PROD).map(([k, p]) => { const open = (e.fab || {})[k], can = Object.entries(p.rec).every(([x, q]) => (d[x] || 0) >= q);
+    return `<div style="font-size:13px;margin:3px 0">${open ? (can ? '🟢' : '🟡') : '⚪'} ${p.e} <b>${p.n}</b> ← ${recTxt(p.rec)}${open ? (can ? ' • <b>üretime hazır</b>' : ' • hammadde eksik') : ' • hat kapalı'}</div>`; }).join('');
+  const L = [];
+  if (isCB()) L.push({ label: '🛒 Eksik hammaddeyi borsadan getir', cls: 'blue', fn: () => borsaBuyMenu('depo') }, { label: '🏭 Ekonomi: hat aç, yatırım yap', fn: ecoCbMenu });
+  modal(`📦 ${esc(ctryName(C))} ülke deposu`, L, `<p style="font-size:13px">🏛 Devlet kasası: <b>${cbk().toLocaleString('tr')} 💰</b></p>
+    <p><b>⛏🌾 Hammaddeler</b><br>${raw.length ? raw.map(k => `${RAW[k].e} ${RAW[k].n} <b>${d[k]}</b>`).join(' • ') : '<span style="opacity:.7">boş • Madenciler ve Çiftçiler mesai yapınca dolar</span>'}</p>
+    <p><b>🏭 Ürünler</b><br>${pr.length ? pr.map(k => `${PROD[k].e} ${PROD[k].n} <b>${d[k]}</b>`).join(' • ') : '<span style="opacity:.7">henüz yok</span>'}</p>
+    <p><b>Üretim hatları</b> <small>(🟢 hazır • 🟡 hammadde eksik • ⚪ kapalı)</small></p>${lines}
+    <p style="font-size:12px;opacity:.85">Zincir: ⛏ Maden / 🌾 Tarla → 📦 Depo → 🏭 Fabrika → 🛒 Mağaza & 🚢 İhracat → 🏛 Devlet kasası</p>`);
+}
+{ const _ma59 = mapActs; mapActs = function (L, t) { _ma59(L, t); try { if (!BUS && ME && !ME.inside && ['maden', 'fabrika', 'liman', 'tarla'].some(id => BMAP[id] && nearB(BMAP[id], 2.5 * T))) L.push({ label: '📦 Ülke deposu • ne var, ne üretiliyor?', fn: depoMenu }); } catch (e) { } }; }
 
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
