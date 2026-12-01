@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112266';
+const APP_V = '2026112267';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -7983,10 +7983,11 @@ adminAds = async function () {
   let el = document.getElementById('adAdm'); if (!el) { el = document.createElement('div'); el.id = 'adAdm'; el.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(10,18,35,.96);color:#fff;overflow:auto;padding:14px;font-family:system-ui'; document.body.appendChild(el); }
   const st = a => adOn(a) ? `🟢 ${esc(a.t || a.img || '')}${a.until ? ' • ' + Math.max(0, Math.ceil((a.until - now()) / 864e5)) + ' gün kaldı' : ''}` : a && a.until && a.until <= now() ? '⏰ süresi doldu' : '⚪ boş';
   el.innerHTML = `<h2 style="margin:0 0 6px">📢 Reklam panoları (${slots.length})</h2><p style="font-size:12px;opacity:.8;margin:0 0 8px">Panoya dokun → düzenle. Resimleri GitHub'da <b>ads/</b> klasörüne yükle (ör. ads/firma.jpg). Yatay resim önerilir (1024×512, LED bant için 2048×128).</p>
+    <button id="adRep" style="display:block;width:100%;margin:0 0 8px;padding:12px;border:0;border-radius:12px;background:#1e8449;color:#fff;font-weight:800">📊 Tüm ülkeler • kim kaç kişi gördü / tıkladı</button>
     <div id="adL"></div><button id="adX" style="margin-top:10px;width:100%;padding:12px;border:0;border-radius:12px;background:#3a4a6b;color:#fff;font-weight:800">Kapat</button>`;
   const L = el.querySelector('#adL');
   slots.forEach((s, i) => { const b = document.createElement('button'); b.style.cssText = 'display:block;width:100%;text-align:left;margin:4px 0;padding:10px;border:0;border-radius:10px;background:#22314f;color:#fff;font:600 14px system-ui'; b.innerHTML = `<b>${i + 1}. ${esc(s.n)}</b><br><span style="font-size:12px;opacity:.85">${st(cur[i])}</span>`; b.onclick = () => adEdit(i, cur, slots); L.appendChild(b); });
-  el.querySelector('#adX').onclick = () => el.remove(); el.style.display = 'block';
+  el.querySelector('#adX').onclick = () => el.remove(); el.querySelector('#adRep').onclick = adReport; el.style.display = 'block';
 };
 async function adEdit(i, cur, slots) {
   const el = document.getElementById('adAdm'), a = cur[i] || {}, days = a.until ? Math.max(1, Math.ceil((a.until - now()) / 864e5)) : '';
@@ -10106,6 +10107,44 @@ function adsMoveOff() {
   update(ref(db), up).catch(e => console.log('adsMove', e));
 }
 setInterval(() => { try { adsMoveOff(); } catch (e) { } }, 4000);
+
+
+// ================= v67: REKLAM RAPORU • 3 ülke, tüm panolar, tek ekranda =================
+async function adReport() {
+  const el = document.getElementById('adAdm'); if (!el) return;
+  el.innerHTML = '<h2 style="margin:0 0 8px">📊 Reklam raporu</h2><p>Ülkelerden veriler toplanıyor…</p>';
+  const slots = adSlots(), today = adDay(), d7 = new Date(now() + TRH - 6 * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+  const adv = {}, ctry = [], bad = [];
+  for (const c of Object.keys(COUNTRIES).map(Number).filter(ctryOn)) {
+    let D; try { D = c === C ? db : (await connectCountry(c)).db; } catch (e) { bad.push(COUNTRIES[c].f + ' ' + ctryName(c)); continue; }
+    const [ads, st] = await Promise.all([get(ref(D, 'config/ads')).then(x => x.val() || {}).catch(() => ({})), get(ref(D, 'adst')).then(x => x.val() || {}).catch(() => ({}))]);
+    const cs = { c, v: 0, cl: 0 }; ctry.push(cs);
+    slots.forEach((s, i) => {
+      const a = ads[i]; if (s.off || !a || typeof a !== 'object' || !(a.t || a.img)) return;
+      const key = a.url || a.t || a.img, A = adv[key] || (adv[key] = { name: a.t || a.img, url: a.url || '', on: false, all: { v: 0, c: 0 }, w: { v: 0, c: 0 }, t: { v: 0, c: 0 }, per: {}, boards: [] });
+      A.on = A.on || adOn(a); const ps = st['n' + i] || {}; let bv = 0, bc = 0;
+      for (const day in ps) { const v = +ps[day].v || 0, k = +ps[day].c || 0; bv += v; bc += k; A.all.v += v; A.all.c += k; if (day >= d7) { A.w.v += v; A.w.c += k; } if (day === today) { A.t.v += v; A.t.c += k; } }
+      const P = A.per[c] || (A.per[c] = { v: 0, c: 0 }); P.v += bv; P.c += bc; cs.v += bv; cs.cl += bc;
+      A.boards.push({ c, n: s.n, v: bv, cl: bc });
+    });
+  }
+  const f = n => (n || 0).toLocaleString('tr'), pct = (c, v) => v ? ' • %' + (c / v * 100).toFixed(1) + ' tıklama' : '';
+  const list = Object.values(adv).sort((a, b) => b.all.v - a.all.v);
+  const tot = list.reduce((s, A) => ({ v: s.v + A.all.v, c: s.c + A.all.c }), { v: 0, c: 0 });
+  el.innerHTML = `<h2 style="margin:0 0 6px">📊 Reklam raporu • ${ctry.length} ülke</h2>
+    <div style="background:#1e8449;padding:10px;border-radius:12px;margin:0 0 10px;font-size:15px">Toplam: <b>${f(tot.v)}</b> 👁 gördü • <b>${f(tot.c)}</b> 👆 tıkladı${pct(tot.c, tot.v)}</div>
+    ${list.length ? list.map(A => `<div style="background:#22314f;padding:10px;border-radius:12px;margin:0 0 8px">
+      <div style="font-weight:800;font-size:15px">${A.on ? '🟢' : '⚪'} ${esc(A.name)}</div>
+      ${A.url ? `<div style="font-size:11px;opacity:.7;word-break:break-all">${esc(A.url)}</div>` : ''}
+      <div style="margin:6px 0;font-size:14px">Toplam: <b>${f(A.all.v)}</b> 👁 • <b>${f(A.all.c)}</b> 👆${pct(A.all.c, A.all.v)}</div>
+      <div style="font-size:12px;opacity:.9">Bugün: ${f(A.t.v)} 👁 ${f(A.t.c)} 👆 • Son 7 gün: ${f(A.w.v)} 👁 ${f(A.w.c)} 👆</div>
+      <div style="font-size:12px;margin-top:4px">${Object.entries(A.per).map(([c, P]) => `${COUNTRIES[c].f} ${esc(ctryName(+c))}: ${f(P.v)} 👁 ${f(P.c)} 👆`).join('<br>')}</div>
+      <details style="margin-top:6px;font-size:12px"><summary>Panolar (${A.boards.length})</summary>${A.boards.sort((a, b) => b.v - a.v).map(b => `${COUNTRIES[b.c].f} ${esc(b.n)}: ${f(b.v)} 👁 ${f(b.cl)} 👆`).join('<br>')}</details>
+    </div>`).join('') : '<p>Henüz reklam yok.</p>'}
+    <p style="font-size:11px;opacity:.75">👁 = panoyu gören kişi (her oyuncu her pano için günde 1 kez sayılır) • 👆 = linke tıklayan kişi${bad.length ? `<br>⚠️ Bağlanamadı: ${bad.join(', ')} (o ülkeye 🔌 bağlanıp tekrar dene)` : ''}</p>
+    <button id="adRB" style="width:100%;padding:12px;border:0;border-radius:12px;background:#3a4a6b;color:#fff;font-weight:800">⬅ Panolara dön</button>`;
+  el.querySelector('#adRB').onclick = adminAds;
+}
 
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
