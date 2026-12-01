@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112253';
+const APP_V = '2026112254';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -9516,7 +9516,7 @@ Object.assign(JOBPAY, { Pilot: 75, Hostes: 50, 'Hava Trafik Kontrolörü': 65, '
 Object.assign(BICON, { havalimani: '✈️', marina: '⚓' });
 Object.assign(BDESC, { havalimani: 'Uçuşlar, pilotluk, kargo ithalatı', marina: 'Yat al, denize açıl' });
 Object.assign(OFFICE, { havalimani: '✈️ Terminal', marina: '⚓ Marina ofisi' });
-XROADS.push([99, 102, 196, 235], [2, 102, 232, 235]);
+XROADS.push([99, 102, 196, 244], [-0.7, 102, 232, 235], [-0.7, 2.5, 192.5, 236], [102, 114.6, 208.6, 211.2]);
 const borsaP = k => Math.max(1, Math.round(ITEM(k).p * dayF(k) * BORSA_PRIM));
 const kom = v => Math.max(1, Math.round(v * BORSA_KOM));
 function borsaBuyMenu(dest) {   // 'depo' = Cumhurbaşkanı (devlet kasası) • sayı = özel fabrika (kendi parası)
@@ -9690,28 +9690,74 @@ mapActs = function (L, t) { _mapActs52(L, t); if (!BUS) { try { southActs(L); } 
 const _blocked52 = blocked;
 blocked = function (x, y) { if (_blocked52(x, y)) return true; const tx = x / T, ty = y / T; if (ty < 214) return false; if (tx > 76 && tx < 78.2 && ty > 238 && ty < 240.2) return true; for (const k in OSB) { const o = OSB[k]; if (!o) continue; const L = osbLot(+k); if (tx > L.x + 0.6 && tx < L.x + L.w - 0.6 && ty > L.y + 0.6 && ty < L.y + L.h - 3.6) return true; } return false; };
 function mapBaseX(x, rr) {
-  x.fillStyle = '#5d636b'; rr(99, 196, 102, 235); rr(2, 232, 102, 235);
-  x.fillStyle = '#b8b0a2'; rr(2, 219, 100, 231); x.fillStyle = '#3d4248'; rr(4, 250, 96, 256); x.fillStyle = '#a4acb3'; rr(66, 244, 98, 250); x.fillStyle = '#dfe6e9'; rr(82, 236.6, 98, 243);
+  x.fillStyle = '#5d636b'; rr(99, 196, 102, 244); rr(-0.7, 232, 102, 235); rr(-0.7, 193, 2.5, 235); rr(102, 208.6, 114.6, 211.2);
+  x.fillStyle = '#b8b0a2'; rr(2, 219, 100, 231); x.fillStyle = '#3d4248'; rr(4, 256, 96, 262); x.fillStyle = '#a4acb3'; rr(65, 243.5, 98, 254); x.fillStyle = '#dfe6e9'; rr(82, 236.6, 98, 243);
   x.fillStyle = '#8d6e63'; for (const p of MARINA_P) rr(p.x, p.y, p.x + p.w, p.y + p.h);
 }
 // ---------- 3D: güney uzantısı, organize sanayi, havalimanı, marina, uçaklar
+const RWZ = 259;
+STOPS.push({ n: 'Marina', x: 113.9, y: 208, r: 0 }, { n: 'Organize Sanayi', x: 50, y: 236, r: Math.PI }, { n: 'Havalimanı', x: 103.3, y: 240, r: -Math.PI / 2 });
+{ const _as54 = adSlots; adSlots = function () { if (ADSLOTS) return ADSLOTS; const S = _as54(); if (!S.some(q => q.n === 'Havalimanı')) S.push({ n: 'Havalimanı', k: 'big', lit: 1, x: 58, z: 241.2, w: 4.6, h: 2.2, y: 3.8, ry: 0 }, { n: 'Organize Sanayi', k: 'pole', x: 40, z: 236.6, ry: 0 }, { n: 'Marina', k: 'pole', x: 104.5, z: 212.6, ry: 0 }); return ADSLOTS = S; }; ADSLOTS = null; }
+// dalgalanan Türk bayrakları: aynı boydaki bayraklar tek geometriyi paylaşır, kare başına çok az iş
+const FLAGW = {}; let FLAGW_N = 0;
+function flagGeo(w, h, side) {
+  const k = w.toFixed(3) + '|' + h.toFixed(3) + '|' + side; if (FLAGW[k]) return FLAGW[k].g;
+  const g = new THREE.PlaneGeometry(w, h, 12, 3); FLAGW[k] = { g, base: Float32Array.from(g.attributes.position.array), w, side }; FLAGW_N++; return g;
+}
+let flagT = 0;
+function flagWave(ms) {
+  if (ms - flagT < 33) return; flagT = ms;
+  for (const k in FLAGW) {
+    const F = FLAGW[k], a = F.g.attributes.position.array, b = F.base, w = F.w;
+    for (let i = 0; i < a.length; i += 3) { const u = F.side > 0 ? (b[i] + w / 2) / w : (w / 2 - b[i]) / w; a[i + 2] = Math.sin(ms / 230 - u * 6 + b[i + 1] * 2) * 0.11 * u * w; a[i + 1] = b[i + 1] - u * u * 0.05 * w; a[i] = b[i] - F.side * u * 0.03 * w; }
+    F.g.attributes.position.needsUpdate = true; F.g.computeVertexNormals();
+  }
+}
+{ const _pf = hvPoleFlag; hvPoleFlag = function (g, x, z, h, s = 1) { const f = _pf(g, x, z, h, s); try { const P = f.geometry.parameters; f.geometry.dispose(); f.geometry = flagGeo(P.width, P.height, 1); } catch (e) { } return f; }; }
+{ const _wf = hvWallFlag; hvWallFlag = function (g, x, y, z, s = 1, dir = -1) { const f = _wf(g, x, y, z, s, dir); try { const P = f.geometry.parameters; f.geometry.dispose(); f.geometry = flagGeo(P.width, P.height, dir < 0 ? -1 : 1); } catch (e) { } return f; }; }
 const S52 = { done: 0, lots: {}, planes: {}, yats: [], smoke: [] };
 const AIR_CYC = 70;
-function planeMesh(k) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+function planeMesh(k) {   // gerçekçi uçaklar: silindir gövde, ok açılı kanat, motorlar, iniş takımı
+  const g = new THREE.Group(), L = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o));
+  const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = true; g.add(me); return me; };
+  const tube = (r1, r2, len, m, x, y, z, seg = 18) => add(new THREE.CylinderGeometry(r1, r2, len, seg), m, x, y, z, Math.PI / 2);   // ekseni z boyunca (r1 = ön)
+  const wingGeo = (span, c0, c1, sweep, t) => {   // tek parça kanat (sol+sağ), xz düzleminde
+    const s = new THREE.Shape(), h = span / 2;
+    s.moveTo(-h, -sweep + c1 / 2); s.lineTo(-0.1, c0 / 2); s.lineTo(0.1, c0 / 2); s.lineTo(h, -sweep + c1 / 2); s.lineTo(h, -sweep - c1 / 2); s.lineTo(0.1, -c0 / 2); s.lineTo(-0.1, -c0 / 2); s.lineTo(-h, -sweep - c1 / 2); s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); geo.translate(0, 0, -t / 2); return geo;
+  };
+  const finGeo = (len, hgt, top, t) => {   // dikey kuyruk (z-y düzleminde)
+    const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(len, 0); s.lineTo(len - (len - top) * 0.25, hgt); s.lineTo(len - top - (len - top) * 0.25 + (len - top) * 0.05, hgt); s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); geo.translate(0, 0, -t / 2); return geo;
+  };
+  const gear = new THREE.Group(); g.add(gear); g.userData.gear = gear;
+  const wheel = (x, y, z, r) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 0.8, 12), L('#1c1c1c')); w.rotation.z = Math.PI / 2; w.position.set(x, y, z); gear.add(w); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 6), L('#bdc3c7')); st.position.set(x, y + 0.3, z); gear.add(st); };
   if (k === 'savas') {
-    box(0.7, 0.6, 5, '#5d6d7e', 0, 0, 0, body); box(0.5, 0.45, 1, '#2c3e50', 0, 0.35, 1.2, body, false);
-    box(4.2, 0.1, 1.8, '#566573', 0, -0.05, -0.6, body); box(1.8, 0.08, 0.8, '#566573', 0, 0, -2.2, body);
-    box(0.08, 1, 0.8, '#4d5656', -0.3, 0.6, -2.1, body); box(0.08, 1, 0.8, '#4d5656', 0.3, 0.6, -2.1, body);
-    box(0.4, 0.35, 0.3, '#f39c12', 0, 0, -2.6, body, false);
+    const body = L('#7b8a8b'), dark = L('#4d5656');
+    tube(0.34, 0.3, 4.2, body, 0, 0, 0); add(new THREE.ConeGeometry(0.34, 1.6, 18), body, 0, 0, 2.9, Math.PI / 2);
+    const can = add(new THREE.SphereGeometry(0.3, 16, 10), L('#1b4f72', { transparent: true, opacity: 0.85 }), 0, 0.28, 1.35); can.scale.set(0.8, 0.7, 2.2);
+    const w = add(wingGeo(4.4, 2.6, 0.25, 1.4, 0.07), body, 0, -0.05, -0.3, Math.PI / 2);
+    const hs = add(wingGeo(2, 0.8, 0.3, 0.35, 0.05), body, 0, 0, -2, Math.PI / 2);
+    for (const sx of [-0.35, 0.35]) { const f = add(finGeo(1.1, 1.05, 0.35, 0.05), dark, sx, 0.2, -2.55, 0, -Math.PI / 2, sx * 0.5); }
+    for (const sx of [-1.25, 1.25]) { add(new THREE.CircleGeometry(0.26, 18), L('#c0392b'), sx, 0.045, -0.9, -Math.PI / 2); add(new THREE.CircleGeometry(0.13, 18), L('#ffffff'), sx, 0.05, -0.9, -Math.PI / 2); add(new THREE.CircleGeometry(0.06, 14), L('#c0392b'), sx, 0.055, -0.9, -Math.PI / 2); }
+    const fl = add(new THREE.CircleGeometry(0.26, 16), new THREE.MeshBasicMaterial({ color: '#ff8c1a' }), 0, 0, -2.13, 0, Math.PI); g.userData.fire = fl;
+    wheel(0, -0.55, 1.6, 0.12); wheel(-0.6, -0.55, -0.6, 0.15); wheel(0.6, -0.55, -0.6, 0.15);
   } else {
-    const K = k === 'kargo', W = K ? 1.7 : 1.25, Lg = K ? 11 : 9.5, c = K ? '#95a5a6' : '#fdfefe', tc = K ? '#e67e22' : '#2e86de';
-    box(W, W, Lg, c, 0, 0, 0, body); box(W * 0.8, W * 0.8, 1.2, c, 0, -0.05, Lg / 2 + 0.5, body); box(W * 0.55, W * 0.4, 0.6, '#1b2631', 0, 0.2, Lg / 2 + 0.75, body, false);
-    box(W + 0.02, 0.25, Lg * 0.9, tc, 0, -0.1, 0, body, false);
-    box(K ? 12 : 10, 0.16, 1.7, c, 0, K ? W * 0.45 : -W * 0.2, 0.3, body);
-    for (const sx of [-2.6, 2.6]) box(0.55, 0.55, 1.4, '#7f8c8d', sx, K ? W * 0.15 : -W * 0.55, 0.7, body);
-    box(0.16, 2, 1.7, tc, 0, W * 0.5 + 0.9, -Lg / 2 + 0.6, body); box(3.6, 0.12, 1, c, 0, W * 0.2, -Lg / 2 + 0.5, body);
-    if (!K) for (let z = -3.5; z <= 3.5; z += 0.7) for (const sx of [-1, 1]) box(0.02, 0.18, 0.3, '#1b2631', sx * (W / 2 + 0.005), 0.25, z, body, false);
+    const K = k === 'kargo', r = K ? 0.78 : 0.6, Ln = K ? 8.2 : 7.2, body = L(K ? '#a6acaf' : '#fbfcfc'), acc = L(K ? '#e67e22' : '#1f5fa8'), win = L('#1b2631');
+    tube(r, r, Ln, body, 0, 0, 0);
+    const nose = add(new THREE.SphereGeometry(r, 20, 14), body, 0, 0, Ln / 2); nose.scale.set(1, K ? 0.95 : 0.9, 1.7);
+    tube(r, r * 0.22, 2.2, body, 0, r * 0.28, -Ln / 2 - 1.1).geometry.translate(0, 0, 0);
+    add(new THREE.BoxGeometry(r * 1.2, r * 0.32, 0.5), win, 0, r * 0.42, Ln / 2 + 0.55, -0.55);   // kokpit camı
+    const st = add(new THREE.CylinderGeometry(r * 1.005, r * 1.005, Ln, 20, 1, true, Math.PI * 1.62, Math.PI * 0.76), acc, 0, 0, 0, Math.PI / 2); st.material = acc;   // alt boya şeridi
+    if (!K) for (let z = -Ln / 2 + 0.6; z < Ln / 2 - 0.4; z += 0.42) for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.03, 0.17, 0.2), win, sx * r * 0.99, r * 0.25, z);
+    const span = K ? 9 : 8.2;
+    add(wingGeo(span, K ? 2 : 1.9, K ? 0.9 : 0.6, K ? 0.6 : 1.5, 0.14), body, 0, K ? r * 0.82 : -r * 0.45, 0.2, Math.PI / 2);
+    if (!K) for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.06, 0.5, 0.45), acc, sx * span / 2, -r * 0.45 + 0.22, -1.25, 0, 0, sx * 0.15);   // kanatçık
+    add(wingGeo(K ? 3.8 : 3.1, 1.1, 0.5, 0.6, 0.08), body, 0, K ? r + 1.9 : r * 0.3, -Ln / 2 - 1.3, Math.PI / 2);
+    add(finGeo(K ? 2.4 : 2.2, K ? 2.1 : 1.9, 0.7, 0.1), acc, 0, r * 0.55, -Ln / 2 - 2.1, 0, -Math.PI / 2);
+    const eng = K ? [-3.1, -1.6, 1.6, 3.1] : [-1.85, 1.85];
+    for (const ex of eng) { tube(K ? 0.3 : 0.34, K ? 0.24 : 0.28, K ? 1.3 : 1.4, K ? body : acc, ex, K ? r * 0.82 - 0.45 : -r * 0.45 - 0.38, K ? 0.9 : 0.75); add(new THREE.CircleGeometry(K ? 0.26 : 0.3, 16), L('#2c3e50'), ex, K ? r * 0.82 - 0.45 : -r * 0.45 - 0.38, (K ? 0.9 : 0.75) + (K ? 0.66 : 0.71)); }
+    wheel(0, -r - 0.45, Ln / 2 - 0.4, 0.16); for (const sx of [-0.9, 0.9]) wheel(sx, -r - 0.45, -0.3, 0.22);
   }
   g.rotation.order = 'YXZ'; scene.add(g); return g;
 }
@@ -9722,25 +9768,30 @@ function south3D() {
   pl(SEA_X - BEACH_X + 0.4, 60, '#f1d9a0', (SEA_X + BEACH_X) / 2 + 0.2, 0.02, 239);
   pl(320, 60, new THREE.MeshLambertMaterial({ color: '#1f8ad1', transparent: true, opacity: 0.93 }), SEA_X + 160, 0.06, 249);
   // yollar
-  box(3.2, 0.06, 39, '#4a4f57', SZ.rx, 0.045, 215.5, null, false); box(100, 0.06, 3.2, '#4a4f57', 51.6, 0.045, 233.5, null, false);
+  box(3.2, 0.06, 48.6, '#4a4f57', SZ.rx, 0.045, 220.3, null, false); box(101.4, 0.06, 3.2, '#4a4f57', 50.8, 0.045, 233.5, null, false);
+  box(3.2, 0.06, 43.6, '#4a4f57', 0.9, 0.045, 214.2, null, false); box(3, 0.06, 3.2, '#4a4f57', 1.5, 0.046, 194.5, null, false);
+  box(13, 0.06, 2.6, '#4a4f57', 108.2, 0.045, 209.9, null, false); for (let x = 104; x < 114; x += 3) box(1.2, 0.07, 0.12, '#f4f4f4', x, 0.05, 209.9, null, false);
+  for (let z = 197; z < 232; z += 3) box(0.12, 0.07, 1.2, '#f4f4f4', 0.9, 0.05, z, null, false); for (let z = 237; z < 244; z += 3) box(0.12, 0.07, 1.2, '#f4f4f4', SZ.rx, 0.05, z, null, false);
   for (let z = 197; z < 232; z += 3) box(0.12, 0.07, 1.2, '#f4f4f4', SZ.rx, 0.05, z, null, false);
   for (let x = 4; x < 99; x += 3) box(1.2, 0.07, 0.12, '#f4f4f4', x, 0.05, 233.5, null, false);
   const sgn = (t, bg, fg, w, h, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: signTex(t, bg, fg), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m; };
-  for (const sx of [-3.2, 3.2]) box(0.3, 5, 0.3, '#2c3e50', SZ.rx + sx, 2.5, 214.5); sgn('🏭 ORGANİZE SANAYİ • ✈️ HAVALİMANI ⬇', '#1b2a49', '#ffd23f', 6.4, 1.2, SZ.rx, 4.6, 214.5, Math.PI);
+  for (const sx of [-3.2, 3.2]) box(0.3, 5, 0.3, '#2c3e50', SZ.rx + sx, 2.5, 214.5); sgn('🏭 ORGANİZE SANAYİ • ✈️ HAVALİMANI', '#1b2a49', '#ffd23f', 6.4, 1.2, SZ.rx, 4.6, 214.5);
   // organize sanayi arsaları
   for (let i = 0; i < OSB_N; i++) { const L = osbLot(i); box(L.w, 0.05, L.h, '#b8b0a2', L.x + L.w / 2, 0.03, L.y + L.h / 2, null, false); }
   // havalimanı: pist, apron, kule
-  box(92, 0.06, 6, '#3d4248', 50, 0.05, 253, null, false);
-  for (let x = 8; x < 94; x += 4) box(2, 0.07, 0.25, '#ffffff', x, 0.06, 253, null, false);
-  box(92, 0.07, 0.15, '#ffffff', 50, 0.06, 250.4, null, false); box(92, 0.07, 0.15, '#ffffff', 50, 0.06, 255.6, null, false);
-  for (const ex of [5.5, 94.5]) for (let k = -2; k <= 2; k++) box(1.6, 0.07, 0.35, '#ffffff', ex, 0.06, 253 + k * 1, null, false);
-  box(32, 0.05, 6, '#a4acb3', 82, 0.04, 247, null, false);
+  box(92, 0.06, 6.4, '#3d4248', 50, 0.05, RWZ, null, false);
+  for (let x = 8; x < 94; x += 4) box(2, 0.07, 0.25, '#ffffff', x, 0.06, RWZ, null, false);
+  box(92, 0.07, 0.15, '#ffffff', 50, 0.06, RWZ - 3, null, false); box(92, 0.07, 0.15, '#ffffff', 50, 0.06, RWZ + 3, null, false);
+  for (const ex of [5.5, 94.5]) for (let k = -2; k <= 2; k++) box(1.6, 0.07, 0.35, '#ffffff', ex, 0.06, RWZ + k * 1.1, null, false);
+  box(33, 0.05, 10.6, '#a4acb3', 81.5, 0.04, 248.8, null, false); box(5, 0.05, 2.4, '#a4acb3', 94.5, 0.04, 255, null, false);
+  box(31, 0.06, 0.12, '#f1c40f', 81.5, 0.06, 248.8, null, false);
+  for (let x = 6; x < 95; x += 6) for (const z of [RWZ - 3.4, RWZ + 3.4]) { box(0.18, 0.18, 0.18, '#f5f5f5', x, 0.12, z, null, false); }
   box(1.6, 8, 1.6, '#dfe6e9', 77, 4, 239); box(2.8, 1.5, 2.8, '#5dade2', 77, 8.7, 239); box(3.1, 0.3, 3.1, '#2c3e50', 77, 9.6, 239); box(0.1, 1.2, 0.1, '#e74c3c', 77, 10.4, 239);
-  sgn('✈️ KOMŞUKENT HAVALİMANI', '#2e86de', '#ffffff', 7, 1.3, 90, 6.2, 236.2, Math.PI);
-  for (let x = 4; x < 97; x += 3) box(0.08, 1.1, 0.08, '#7f8c8d', x, 0.55, 257.5, null, false);
-  box(93, 0.06, 0.05, '#7f8c8d', 50.5, 1.05, 257.5, null, false);
-  const p1 = planeMesh('yolcu'); p1.position.set(88, 1.0, 247.2); p1.rotation.y = -Math.PI / 2;
-  const p2 = planeMesh('kargo'); p2.position.set(73, 1.2, 247.2); p2.rotation.y = -Math.PI / 2;
+  for (const sx of [-3, 3]) box(0.25, 3.4, 0.25, '#2c3e50', 69 + sx, 1.7, 243.3); sgn('✈️ KOMŞUKENT HAVALİMANI', '#2e86de', '#ffffff', 7, 1.3, 69, 3.6, 243.45);
+  for (let x = 4; x < 97; x += 3) box(0.08, 1.1, 0.08, '#7f8c8d', x, 0.55, 263.4, null, false);
+  box(93, 0.06, 0.05, '#7f8c8d', 50.5, 1.05, 263.4, null, false);
+  const p1 = planeMesh('yolcu'); p1.position.set(89, 1.27, 248.8); p1.rotation.y = -Math.PI / 2;
+  const p2 = planeMesh('kargo'); p2.position.set(72, 1.45, 248.8); p2.rotation.y = -Math.PI / 2;
   S52.planes = { yolcu: planeMesh('yolcu'), kargo: planeMesh('kargo'), jets: [planeMesh('savas'), planeMesh('savas'), planeMesh('savas')] };
   // marina
   for (const p of MARINA_P) { box(p.w, 0.12, p.h, '#8d6e63', p.x + p.w / 2, 0.22, p.y + p.h / 2); for (let k = 0; k < p.w; k += 2.2) for (const e of p.w > p.h ? [p.y + 0.1, p.y + p.h - 0.1] : [p.y + p.h / 2]) box(0.12, 0.5, 0.12, '#5d4037', p.x + k + 0.1, 0.05, e, null, false); }
@@ -9779,13 +9830,14 @@ function air52Tick() {
   const tt = Date.now() / 1000, c = tt % AIR_CYC, ms = performance.now();
   // yolcu kalkış (doğudan batıya)
   const y = P.yolcu; y.visible = c < 22;
-  if (y.visible) { let x, h = 1.0, pt = 0; if (c < 12) x = 94 - 0.35 * c * c; else { const u = c - 12; x = 43.6 - 8.4 * u - 0.6 * u * u; h = 1 + u * u * 0.32 + u * 0.8; pt = Math.min(0.28, u * 0.06); } y.position.set(x, h, 253); y.rotation.y = -Math.PI / 2; y.rotation.x = -pt; }
+  if (y.visible) { let x, h = 1.0, pt = 0; if (c < 12) x = 94 - 0.35 * c * c; else { const u = c - 12; x = 43.6 - 8.4 * u - 0.6 * u * u; h = 1 + u * u * 0.32 + u * 0.8; pt = Math.min(0.28, u * 0.06); } y.position.set(x, h + 0.27, RWZ); y.rotation.y = -Math.PI / 2; y.rotation.x = -pt; y.userData.gear.visible = h < 6; }
   // kargo iniş (denizden gelir)
   const k = P.kargo; k.visible = c > 24 && c < 46;
-  if (k.visible) { let x, h = 1.2, pt = 0; if (c < 36) { const u = (c - 24) / 12; x = 210 - 118 * u; h = 1.2 + 26 * (1 - u) * (1 - u) + 0; pt = -0.06; } else { const u = (c - 36) / 10; x = 92 - 40 * ease(u); } k.position.set(x, h, 253); k.rotation.y = -Math.PI / 2; k.rotation.x = pt; }
+  if (k.visible) { let x, h = 1.2, pt = 0; if (c < 36) { const u = (c - 24) / 12; x = 210 - 118 * u; h = 1.2 + 26 * (1 - u) * (1 - u) + 0; pt = -0.06; } else { const u = (c - 36) / 10; x = 92 - 40 * ease(u); } k.position.set(x, h + 0.25, RWZ); k.rotation.y = -Math.PI / 2; k.rotation.x = pt; k.userData.gear.visible = h < 9; }
   // savaş uçakları (V düzeni)
   const jv = c > 50 && c < 58;
-  P.jets.forEach((j, n) => { j.visible = jv; if (!jv) return; const u = (c - 50) / 8, off = n === 0 ? 0 : 3.2; j.position.set(-70 + 290 * u - off, 13 + (n === 0 ? 0.8 : 0), 246 + (n === 1 ? -3 : n === 2 ? 3 : 0)); j.rotation.y = Math.PI / 2; j.rotation.z = Math.sin(ms / 300 + n) * 0.06; });
+  P.jets.forEach((j, n) => { j.visible = jv; if (!jv) return; const u = (c - 50) / 8, off = n === 0 ? 0 : 3.2; j.position.set(-70 + 290 * u - off, 13 + (n === 0 ? 0.8 : 0), 247 + (n === 1 ? -3 : n === 2 ? 3 : 0)); j.rotation.y = Math.PI / 2; j.rotation.z = Math.sin(ms / 300 + n) * 0.06; j.userData.gear.visible = false; const f = j.userData.fire; if (f) { const q = 0.85 + Math.random() * 0.4; f.scale.set(q, q, q); } });
+  if (FLAGW_N) flagWave(ms);
   // yat sallanması ve baca dumanı
   S52.yats.forEach((m, j) => { m.position.y = -0.05 + Math.sin(ms / 700 + j) * 0.05; m.rotation.z = Math.sin(ms / 900 + j) * 0.03; });
   for (const a of S52.smoke) if (a) a.forEach(m => { const u = ((ms / 2600) + m.userData.k / 3) % 1; m.position.set(m.userData.x + u * 0.8, 7.5 + u * 4, m.userData.z - u * 0.6); const s = 0.6 + u * 1.4; m.scale.set(s, s, s); m.material.opacity = 0.55 * (1 - u); });
