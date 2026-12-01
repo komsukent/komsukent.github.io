@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112256';
+const APP_V = '2026112257';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -3884,10 +3884,7 @@ function ecoWorld3D(o) {
   for (let x = PIER.x + 6.4; x < PIER.x + PIER.w; x += 2.5) { box(0.18, 1, 0.18, '#6d4c2f', x, -0.3, PIER.y + 0.1); box(0.18, 1, 0.18, '#6d4c2f', x, -0.3, PIER.y + PIER.h - 0.1); box(0.1, 0.7, 0.1, '#6d4c2f', x, 0.45, PIER.y + PIER.h - 0.05); }
   box(PIER.w - 6.4, 0.07, 0.07, '#6d4c2f', PIER.x + 6.4 + (PIER.w - 6.4) / 2, 0.8, PIER.y + PIER.h - 0.05, null, false);
   const sx = SHIP.x + SHIP.w / 2, sz = SHIP.y + SHIP.h / 2;
-  box(SHIP.w, 0.9, SHIP.h, '#b03a2e', sx, 0.3, sz); box(SHIP.w, 0.9, SHIP.h, '#2c3e50', sx, 1.2, sz); box(SHIP.w + 0.2, 0.12, SHIP.h + 0.2, '#ffffff', sx, 1.7, sz);
-  box(2.6, 2, 2.6, '#ffffff', SHIP.x + SHIP.w - 1.8, 2.7, sz); box(2.7, 0.5, 0.06, '', SHIP.x + SHIP.w - 1.8, 3.2, sz - 1.32, null, false, winMat); cyl(0.4, 0.45, 1.6, '#c0392b', SHIP.x + SHIP.w - 1.8, 4.4, sz, null, 10);
-  const cc = ['#c0392b', '#2980b9', '#27ae60', '#f39c12', '#8e44ad'];
-  for (let i = 0; i < 8; i++) box(1.6, 0.9, 1.5, cc[i % 5], SHIP.x + 1.2 + (i % 4) * 1.75, 2.2 + Math.floor(i / 4) * 0.92, sz + (i % 2 ? 0.8 : -0.8));
+  try { cargoShip3D(sx, sz); } catch (e) { console.warn('gemi', e); }
   ecoSign(scene, '⚓ LİMAN', '#2f6f8f', '#ffffff', PIER.x + 0.8, 1.3, PIER.y - 0.05, 2);
   // palmiyeler, şemsiyeler, şezlonglar
   const tr = mat('#8d6e3f'), lf = mat('#2e9e4f'), cols = ['#e74c3c', '#f1c40f', '#3498db', '#ff6fb5', '#2ecc71'];
@@ -9695,6 +9692,15 @@ function mapBaseX(x, rr) {
   x.fillStyle = '#8d6e63'; for (const p of MARINA_P) rr(p.x, p.y, p.x + p.w, p.y + p.h);
 }
 // ---------- 3D: güney uzantısı, organize sanayi, havalimanı, marina, uçaklar
+
+// ---- v57: önemli yerlere otobüs durakları
+{ const fr = id => { const b = BMAP[id]; if (!b) return null; const by = Math.floor((b.y + b.h - CO) / BLK), rz = CO + (by + 1) * BLK; return { x: b.x + b.w - 1.3, y: rz - 0.8, r: 0 }; };
+  const add = (n, o) => { if (o && !STOPS.some(s => Math.hypot(s.x - o.x, s.y - o.y) < 6)) STOPS.push(Object.assign({ n }, o)); };
+  add('Tarlalar', { x: 115.9, y: 14, r: -Math.PI / 2 }); add('Maden', { x: 115.9, y: 29, r: -Math.PI / 2 });
+  add('Fabrika', { x: 111.8, y: 55, r: Math.PI / 2 }); add('Liman', { x: 111.8, y: 71.5, r: Math.PI / 2 });
+  add('Cumhurbaşkanlığı', { x: 115.9, y: 94.5, r: -Math.PI / 2 }); add('Balıkçı', { x: 115.9, y: 105.5, r: -Math.PI / 2 });
+  add('Falez Kafe', { x: 103.2, y: 152, r: -Math.PI / 2 }); add('Kulüp', { x: 75, y: 167.2, r: 0 });
+  for (const [id, n] of [['okul', 'Okul'], ['polis', 'Karakol'], ['adalet', 'Adliye'], ['cami', 'Cami'], ['market', 'Market']]) add(n, fr(id)); }
 const RWZ = 259;
 STOPS.push({ n: 'Marina', x: 113.9, y: 208, r: 0 }, { n: 'Organize Sanayi', x: 50, y: 236, r: Math.PI }, { n: 'Havalimanı', x: 103.3, y: 240, r: -Math.PI / 2 });
 { const _as54 = adSlots; adSlots = function () { if (ADSLOTS) return ADSLOTS; const S = _as54(); if (!S.some(q => q.n === 'Havalimanı')) S.push({ n: 'Havalimanı', k: 'big', lit: 1, x: 58, z: 241.2, w: 4.6, h: 2.2, y: 3.8, ry: 0 }, { n: 'Organize Sanayi', k: 'pole', x: 40, z: 236.6, ry: 0 }, { n: 'Marina', k: 'pole', x: 104.5, z: 212.6, ry: 0 }); return ADSLOTS = S; }; ADSLOTS = null; }
@@ -9978,6 +9984,40 @@ yatMesh = function (t, c) {   // gerçekçi yat: sivri baş, düz kıç, tik gü
   }
   return g;
 };
+
+// ---- v57: gerçekçi konteyner gemisi (liman)
+function cargoShip3D(cx, cz) {
+  const g = new THREE.Group(); g.position.set(cx, 0, cz); scene.add(g);
+  const hullS = (k, t) => { const s = new THREE.Shape(), L = 5.5 * k, B = 1.8 * t; s.moveTo(-L, 0); s.quadraticCurveTo(-L * 0.84, B, -L * 0.58, B); s.lineTo(L * 0.96, B); s.quadraticCurveTo(L, B, L, B * 0.82); s.lineTo(L, -B * 0.82); s.quadraticCurveTo(L, -B, L * 0.96, -B); s.lineTo(-L * 0.58, -B); s.quadraticCurveTo(-L * 0.84, -B, -L, 0); return s; };
+  const ext = (key, s, h) => { if (VG[key]) return VG[key]; const geo = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 14 }); geo.rotateX(-Math.PI / 2); return VG[key] = geo; };
+  const bmp = VG.bmp || (VG.bmp = new THREE.BoxGeometry(1, 1, 1)), B = (w, h, d, m, x, y, z, sh = true) => { const me = vMesh(bmp, m, g, x, y, z, sh); me.scale.set(w, h, d); return me; };
+  vMesh(ext('shR', hullS(1, 1), 0.7), vMat('#a93226'), g, 0, -0.35, 0);
+  vMesh(ext('shB', hullS(1.004, 1.01), 1.32), vMat('#1b2631'), g, 0, 0.35, 0);
+  vMesh(ext('shW', hullS(1.006, 1.015), 0.1), vMat('#ecf0f1'), g, 0, 1.6, 0, false);
+  vMesh(ext('shD', hullS(0.985, 0.96), 0.04), vMat('#7b7d7d'), g, 0, 1.66, 0, false);
+  vMesh(ext('shF', hullS(0.25, 0.86), 0.35), vMat('#1b2631'), g, -4.12, 1.66, 0);   // baş kasara
+  const nm = new THREE.MeshBasicMaterial({ map: signTex(ctryName(C).toLocaleUpperCase('tr') + ' EXPRESS', '#1b2631', '#ffffff', 512, 64), side: THREE.DoubleSide });
+  for (const sz of [-1, 1]) { const t = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.32), nm); t.position.set(-3.1, 1.15, sz * 1.82); t.rotation.y = sz > 0 ? 0 : Math.PI; g.add(t); }
+  const CC = ['#c0392b', '#2471a3', '#1e8449', '#d68910', '#7d3c98', '#5d6d7e', '#ca6f1e', '#117a65'];
+  let n = 0;
+  for (let bay = 0; bay < 4; bay++) for (let row = -1; row <= 1; row++) {
+    const tiers = 2 + ((bay * 3 + row + 7) % 3 === 0 ? 1 : 0) - (bay === 0 && row !== 0 ? 1 : 0);
+    for (let t = 0; t < tiers; t++) { const x = -2.5 + bay * 1.42, c = CC[(n++ * 5 + bay) % CC.length];
+      B(1.34, 0.7, 0.98, vMat(c), x, 2.04 + t * 0.72, row * 1.04); B(0.02, 0.6, 0.86, vMat('#1c2833'), x + 0.68, 2.04 + t * 0.72, row * 1.04, false); }
+  }
+  // köprüüstü (kıçta)
+  B(1.9, 2.6, 3.0, vMat('#f4f6f7'), 4.15, 2.95, 0); B(1.5, 0.9, 2.2, vMat('#f4f6f7'), 4.25, 4.7, 0);
+  for (let k = 0; k < 3; k++) B(0.02, 0.22, 2.7, vGlass(), 3.19, 2.1 + k * 0.75, 0, false);
+  B(0.02, 0.32, 2.0, vGlass(), 3.49, 4.75, 0, false); B(1.6, 0.08, 3.9, vMat('#f4f6f7'), 4.15, 5.18, 0);   // köprü kanatları
+  const fun = vMesh(VG.fun || (VG.fun = new THREE.CylinderGeometry(0.42, 0.5, 1.6, 14)), vMat('#c0392b'), g, 4.85, 5.0, 0); fun.scale.set(1, 1, 0.75);
+  const fb = vMesh(VG.funb || (VG.funb = new THREE.CylinderGeometry(0.44, 0.46, 0.3, 14)), vMat('#ffffff'), g, 4.85, 5.3, 0, false); fb.scale.set(1, 1, 0.75);
+  B(0.06, 1.4, 0.06, vMat('#d5d8dc'), 4.0, 6.0, 0); const rad = B(0.7, 0.05, 0.12, vMat('#2c3e50'), 4.0, 6.5, 0); g.userData.radar = rad;
+  for (const sz of [-1, 1]) { const lb = vMesh(VG.lb || (VG.lb = new THREE.CapsuleGeometry(0.16, 0.7, 4, 8)), vMat('#e67e22'), g, 4.3, 3.6, sz * 1.62); lb.rotation.z = Math.PI / 2; }
+  B(0.06, 1.6, 0.06, vMat('#d5d8dc'), -4.6, 2.6, 0);
+  for (const sz of [-1, 1]) for (let x = -4.4; x <= 5.2; x += 0.6) B(0.03, 0.28, 0.03, vMat('#ecf0f1'), x, 1.84, sz * 1.72, false);
+  ECOANIM.ship = g;
+}
+setInterval(() => { const s = ECOANIM && ECOANIM.ship; if (s && s.userData.radar) s.userData.radar.rotation.y += 0.25; }, 100);
 
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
