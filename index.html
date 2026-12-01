@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112262';
+const APP_V = '2026112264';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -7973,7 +7973,7 @@ setInterval(() => {
 }, 5000);
 function adActs(L) {
   if (!ME || ME.inside || !ADSLOTS) return; const x = ME.x / T, z = ME.y / T;
-  for (let i = 0; i < ADSLOTS.length; i++) { const s = ADSLOTS[i], a = ADS[i]; if (!adOn(a) || !a.url || Math.hypot(s.x - x, s.z - z) > (s.k === 'big' ? 9 : 5)) continue;
+  for (let i = 0; i < ADSLOTS.length; i++) { const s = ADSLOTS[i], a = ADS[i]; if (s.off || !adOn(a) || !a.url || Math.hypot(s.x - x, s.z - z) > (s.k === 'big' ? 9 : 5)) continue;
     L.push({ label: `📢 ${esc((a.t || 'Reklam').slice(0, 26))} • aç`, fn: () => { adCount(i, 'c'); try { window.open(a.url, '_blank', 'noopener'); } catch (e) { } } }); return; }
 }
 // ---------- yönetici: reklam panoları
@@ -9199,7 +9199,7 @@ function scnParse(txt) {
     if (K === 'KAMERA') { const t = +P[1], tg = P[2], z = +(P[3] || 0.6); if (isNaN(t) || !tg) return err.push(`${ln}. satır: KAMERA <saniye> <yer/isim> <yakınlık>`); out.cam.push({ t, tg, z: Math.min(2.5, Math.max(0.75, z)), ln }); return; }
     if (K === 'PANO' || K === 'PANOLAR') {   // PANO TURU <her panoda sn> [yakınlık] [hepsi]
       const hold = Math.min(10, Math.max(1, +P[2] || 3)), zc = Math.min(2.5, Math.max(0.75, +P[3] || 0.8)), all = /hepsi/i.test(L);
-      const S = adSlots(), idx = S.map((q, j) => j).filter(j => all || adOn(ADS[j]));
+      const S = adSlots(), idx = S.map((q, j) => j).filter(j => !S[j].off && (all || adOn(ADS[j])));
       if (!idx.length) return err.push(`${ln}. satır: reklamı olan pano yok (yönetimden reklam koy ya da sonuna "hepsi" yaz)`);
       const fly = 2.2; let t = 0;
       idx.slice(0, 14).forEach((j, n) => {
@@ -9399,7 +9399,7 @@ adSlots = function () {
   S.push({ n: 'AVM dev ekran', k: 'wall', lit: 1, x: A.x + A.w / 2, z: A.y + A.h + 0.08, y: 4.9, w: 6, h: 2.5, ry: 0 });
   L('Şehre giriş • Hastane', H.x - 1.75, bb(H) - 1.3, 4.2, 2.0, 3.6);
   L('Sahil', 117.6, 47, 4.8, 2.3, 3.9);
-  L('Falez Kafe', 112, 158.6, 4.6, 2.2, 3.8);
+  L('Falez Kafe', 109, 161.7, 4.6, 2.2, 2.3);   // falez duvarının dibinde, masaları kapatmasın
   const nz = STZ - SPZ - SOUT - 0.6, sz = STZ + SPZ + SOUT + 0.6, hy = SROWS * SRH + 3;
   const rz = SOUT - 1.2, ry2 = SROWS * SRH + 4.55 + 0.5 + 1.6;   // çatının dış kenarına oturan dev panolar
   S.push({ n: 'Stadyum kuzey (dev)', k: 'big', lit: 1, x: STX - 9, z: STZ - SPZ - rz, y: ry2, w: 8, h: 3.2, ry: 0 }, { n: 'Stadyum güney (dev)', k: 'big', lit: 1, x: STX - 13, z: STZ + SPZ + rz, y: ry2, w: 8, h: 3.2, ry: 0 });
@@ -10063,6 +10063,48 @@ function carOff(x, y) {
   return true;
 }
 function carOffMsg() { if (carOn() && !(carOffMsg.t > now() - 15000)) { carOffMsg.t = now(); toast('🚗 Araçla sadece yolda gidebilirsin. Çimene girmek için araçtan in', 3500); } }
+
+
+// ================= v64: PANOLAR ÇATIYA • yerdeki direkli panolar kalktı, hiçbir pano bina önünü kapatmıyor =================
+// Not: pano numaraları sabit kalır (reklamlar numarayla kayıtlı); kaldırılan yerler "off" olur, reklamı varsa boş bir çatı panosuna taşınır.
+function roofSlot(id, n) {
+  const b = BMAP[id]; if (!b) return null;
+  const w0 = b.w - 0.2, d0 = b.h - 0.2, N = Math.max(2, Math.ceil((Math.min(w0, d0) / 2 + 0.25) / 0.32)), top = b.H + 0.27 + N * 0.26 + (b.yo || 0);
+  const bel = id === 'belediye', w = Math.min(5.4, w0 * (bel ? 0.4 : 0.56)), h = Math.max(1.4, w * 0.42);   // belediyenin çatısında bayrak direği var, pano yana kayar
+  return { n, k: 'wall', lit: 1, roof: 1, x: bel ? b.x + 0.1 + w0 * 0.25 : b.x + b.w / 2 - w0 * 0.08, z: b.y + b.h / 2, y: top + 0.08 + h / 2, w, h, ry: 0 };
+}
+{ const _as64 = adSlots; adSlots = function () {
+  if (ADSLOTS) return ADSLOTS; const S = _as64();
+  const put = (name, slot) => { const i = S.findIndex(q => q.n === name); if (i < 0) return; if (slot) S[i] = slot; else S[i] = Object.assign({}, S[i], { off: 1, n: '⛔ ' + S[i].n + ' (kaldırıldı)' }); };
+  put('Belediye meydanı', roofSlot('belediye', 'Belediye çatısı'));
+  put('Şehre giriş • Hastane', roofSlot('hastane', 'Hastane çatısı'));
+  put('Banka meydanı', roofSlot('banka', 'Banka çatısı'));
+  put('Cumhurbaşkanlığı', roofSlot('fabrika', 'Fabrika çatısı'));
+  put('Halı saha', roofSlot('liman', 'Liman çatısı'));
+  put('Stadyum güney yolu', roofSlot('kulup', 'Kulüp Binası çatısı'));
+  put('Galericiler Sitesi girişi', roofSlot('okul', 'Okul çatısı'));
+  put('Sanayi Sitesi girişi', roofSlot('polis', 'Karakol çatısı'));
+  put('Havalimanı', roofSlot('havalimani', 'Havalimanı terminal çatısı'));
+  put('Organize Sanayi', null);
+  put('Marina', roofSlot('marina', 'Marina çatısı'));
+  for (let i = 0; i < S.length; i++) if (!S[i]) S[i] = { n: '⛔ (kaldırıldı)', k: 'wall', x: 0, z: 0, y: 0, w: 1, h: 1, off: 1 };
+  return ADSLOTS = S;
+}; ADSLOTS = null; }
+{ const _ab64 = adBuild; adBuild = function (i, s) { if (s && s.off) { if (AD3[i]) { try { scene.remove(AD3[i].g); } catch (e) { } delete AD3[i]; } return; } return _ab64(i, s); }; }
+// kaldırılan panodaki reklamı boş bir panoya taşı (yönetici açınca bir kez)
+let ADMV_DB = null;
+function adsMoveOff() {
+  if (!ADMIN || !db || ADMV_DB === db) return; const S = adSlots(); if (!S.length) return;
+  const off = S.map((q, j) => j).filter(j => S[j].off && adOn(ADS[j])); if (!ADS || ADS.v !== 2) return; ADMV_DB = db; if (!off.length) return;
+  const up = {}, used = new Set(Object.keys(ADS).filter(k => adOn(ADS[k])).map(Number));
+  for (const j of off) {
+    const o = S[j]; let best = -1, bd = 1e9;
+    S.forEach((q, k) => { if (q.off || used.has(k) || q.k === 'band') return; const d = Math.hypot(q.x - o.x, q.z - o.z); if (d < bd) { bd = d; best = k; } });
+    up['config/ads/' + j] = null; if (best >= 0) { up['config/ads/' + best] = ADS[j]; used.add(best); }
+  }
+  update(ref(db), up).catch(e => console.log('adsMove', e));
+}
+setInterval(() => { try { adsMoveOff(); } catch (e) { } }, 4000);
 
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
