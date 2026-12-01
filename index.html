@@ -113,7 +113,7 @@ body.scn .ui:not(#hud), body.scn #joy, body.scn #modal { display: none !importan
 <body>
 <div id="labels"></div>
 <div id="hud" class="ui"><span class="pill" id="me">…</span><span class="pill" id="money">💰 0</span><span class="pill" id="energy">⚡ 100</span><span class="pill" id="clock">🕐</span><span class="pill" id="online">🟢 0</span></div>
-<div id="side" class="ui"><button id="bFull">⛶</button><button id="zin">＋</button><button id="zout">－</button><button id="bChat">💬<span class="badge" id="badge"></span></button><button id="b155" title="155 İmdat">☎️</button><button id="bQuest">📋</button><button id="bBag">🎒</button><button id="bVeh">🚗</button><button id="bFut">⚽</button><button id="bRank">🏆</button><button id="bWard">👕</button><button id="bSnd" title="Sesler">🔊</button><button id="bPl" style="display:none">👥</button></div>
+<div id="side" class="ui"><button id="bFull">⛶</button><button id="zin" style="display:none">＋</button><button id="zout" style="display:none">－</button><button id="bChat">💬<span class="badge" id="badge"></span></button><button id="b155" title="155 İmdat">☎️</button><button id="bQuest">📋</button><button id="bBag">🎒</button><button id="bVeh">🚗</button><button id="bFut">⚽</button><button id="bRank">🏆</button><button id="bWard">👕</button><button id="bSnd" title="Sesler">🔊</button><button id="bPl" style="display:none">👥</button></div>
 <div id="joy"><i></i></div><div id="joyHint" class="ui">🕹<br>Sürükle</div>
 <div id="acts" class="ui"></div>
 <div id="toast" class="ui"></div>
@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112252';
+const APP_V = '2026112253';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -10062,6 +10062,19 @@ async function init3D() {
   renderer.domElement.addEventListener('pointerup', () => { down = null; });
   // joystick (left half of the screen, appears where the thumb touches)
   const joyEl = document.getElementById('joy'), knob = joyEl.firstChild;
+  // iki parmakla yakınlaştır / uzaklaştır (+ fare tekerleği)
+  const zMax = () => ADMIN ? 4 : 1.8, pin = { d: 0, z: 1 };
+  const tDist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  renderer.domElement.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2) return; pin.d = tDist(e.touches); pin.z = zoom; down = null;
+    if (joy.id !== null) { joy.id = null; joy.x = 0; joy.y = 0; joyEl.style.display = 'none'; }
+  }, { passive: true });
+  renderer.domElement.addEventListener('touchmove', e => {
+    if (e.touches.length !== 2 || !pin.d) return; e.preventDefault();
+    zoom = Math.max(0.5, Math.min(zMax(), pin.z * pin.d / Math.max(20, tDist(e.touches))));
+  }, { passive: false });
+  renderer.domElement.addEventListener('touchend', e => { if (e.touches.length < 2) pin.d = 0; }, { passive: true });
+  renderer.domElement.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(0.5, Math.min(zMax(), zoom * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
   renderer.domElement.addEventListener('pointerdown', e => {
     if ((ADMIN && admView) || !ME || joy.id !== null || e.clientX > innerWidth * 0.55) return;
     msgIn.blur(); joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = 0; joy.y = 0;
