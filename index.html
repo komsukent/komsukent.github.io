@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112267';
+const APP_V = '2026112268';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -9196,6 +9196,7 @@ function scnParse(txt) {
     const ln = i + 1, L = raw.replace(/\s+#.*$/, '').trim(); if (!L) return;
     const say = L.match(/"([^"]*)"|“([^”]*)”/); const sayTxt = say ? (say[1] ?? say[2]) : null;
     const P = L.replace(/"[^"]*"|“[^”]*”/, ' ').trim().split(/\s+/), K = P[0].toLocaleUpperCase('tr');
+    if (K === 'SAYDAM' || K === 'SAYDAMLIK') { out.noFade = /kapal|yok|kapat/i.test(L); return; }   // SAYDAM KAPALI: binalar şeffaflaşmasın
     if (K === 'SAHNE') { if (out.tour) return; out.dur = Math.min(60, Math.max(3, +P[1] || 12)); return; }
     if (K === 'KAMERA') { const t = +P[1], tg = P[2], z = +(P[3] || 0.6); if (isNaN(t) || !tg) return err.push(`${ln}. satır: KAMERA <saniye> <yer/isim> <yakınlık>`); out.cam.push({ t, tg, z: Math.min(2.5, Math.max(0.75, z)), ln }); return; }
     if (K === 'PANO' || K === 'PANOLAR') {   // PANO TURU <her panoda sn> [yakınlık] [hepsi]
@@ -9259,7 +9260,7 @@ function scnBuild(txt) {
   const rnd = scnRng(scnHash(txt)), ids = {};
   const col = n => sc.colors[n] || SCN_COL[scnHash(n) % SCN_COL.length];
   const get = (n, x, z) => ids[n] || (ids[n] = scnActor(n, col(n), x, z));
-  SCN.dur = sc.dur; SCN.beats = []; SCN.fx = []; SCN.showAds = !!sc.showAds;
+  SCN.dur = sc.dur; SCN.beats = []; SCN.fx = []; SCN.showAds = !!sc.showAds; SCN.noFade = !!sc.noFade || (!sc.acts.length && !sc.extras.length);   // sadece kamera olan sahnede binalar saydamlaşmaz (bayrak/çatı çekimi)
   const tdist = (a, x, z) => Math.hypot(a.x / T - x, a.y / T - z);
   const scnLen = (a, x, z) => { let L = 0, px = a.x / T, pz = a.y / T; for (const [qx, qz] of scnRoute(px, pz, x, z)) { L += Math.hypot(qx - px, qz - pz); px = qx; pz = qz; } return L; };
   for (const A of sc.acts) SCN.beats.push([A.t, () => {
@@ -10692,7 +10693,7 @@ function frame(t) {
   kkSky(nk);
   for (const m of winMats) m.emissiveIntensity = nk * 0.9; lampMat.emissiveIntensity = nk * 1.5;
   // buildings between the camera and the player become see-through
-  const pp = SCN.on ? [fx, fz] : ME && !(IS_ADMIN && admView) ? [ME.x * S3, ME.y * S3] : null, cp = camera3.position;
+  const pp = SCN.on ? (SCN.noFade ? null : [fx, fz]) : ME && !(IS_ADMIN && admView) ? [ME.x * S3, ME.y * S3] : null, cp = camera3.position;
   for (const e of occ) {
     const hide = pp && (segBox(cp.x, cp.y, cp.z, pp[0], 1.0, pp[1], e) || segBox(cp.x, cp.y, cp.z, pp[0], 0.2, pp[1], e));
     const a = hide ? 0.28 : 1; if (Math.abs(e.a - a) < 0.01) continue;
