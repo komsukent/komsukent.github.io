@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112271';
+const APP_V = '2026112272';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -3518,7 +3518,9 @@ async function ecoShift(bid) {
       return made ? d : undefined;
     }).catch(() => { });
     if (made) { ecoHint(made, 1); gdpAdd(PROD[made].p); toast(`🏭 1 ${PROD[made].e} ${PROD[made].n} üretildi → ülke deposu`, 3500); }
-    else toast('🏭 Hammadde yetmedi, üretim olmadı. Diğer ülkelerden ticaretle getirin!', 4500);
+    else { const d = (await get(ref(db, 'city/depo')).catch(() => null))?.val() || {};
+      const eks = lines.map(k => `${PROD[k].e} ${PROD[k].n}: ` + Object.entries(PROD[k].rec).filter(([x, q]) => (d[x] || 0) < q).map(([x, q]) => `${q - (d[x] || 0)} ${RAW[x] ? RAW[x].e + ' ' + RAW[x].n : (PROD[x] ? PROD[x].e + ' ' + PROD[x].n : x)}`).join(', ')).join(' • ');
+      toast(`🏭 Ülke deposunda hammadde eksik → ${eks}. Cumhurbaşkanı borsadan getirebilir`, 8000); }
   }
   if (bid === 'liman' && e.liman) { cbkAdd(20); ecoHint('$liman'); toast('⚓ Liman geliri: +20 💰 Cumhurbaşkanlığı kasasına', 3000); }
 }
@@ -9625,7 +9627,10 @@ function osbMake(i) {
       if (dn >= OSB_CAP || !Object.entries(rec).every(([k, q]) => (inv[k] || 0) >= q)) return x;
       for (const [k, q] of Object.entries(rec)) inv[k] -= q; x.inv = inv; x.out = (x.out || 0) + 1; x.d = d; x.dn = dn + 1; ok = 1; return x;
     }).catch(() => { });
-    if (!ok) return toast('🏭 Hammadde yetmedi ya da günlük limit doldu');
+    if (!ok) { const o = OSB[i] || {}, f = FTY[o.ty]; if (!f) return toast('🏭 Önce fabrika türünü seç');
+      if (o.d === today() && (o.dn || 0) >= OSB_CAP) return toast(`🏭 Bugünkü üretim limiti (${OSB_CAP}) doldu, yarın devam`, 4500);
+      const inv = o.inv || {}, eks = Object.entries(f.rec).filter(([k, q]) => (inv[k] || 0) < q).map(([k, q]) => `${q - (inv[k] || 0)} ${RAW[k] ? RAW[k].e + ' ' + RAW[k].n : k}`);
+      return toast(`🏭 Fabrikanın içinde hammadde eksik: ${eks.join(', ')}. "📦 Ülke deposundan hammadde al" ya da "🛒 Borsadan" ile fabrikaya koy (çantadaki eşyalar ve araçlar sayılmaz)`, 8000); }
     ME.energy -= 6; stat('worked'); gdpAdd(ftPrice(ty)); saveMe(); hud(); toast(`🏭 1 ${FTY[ty].e} ${FTY[ty].out} üretildi!`, 2500);
   }, '🏭 Üretiliyor');
 }
