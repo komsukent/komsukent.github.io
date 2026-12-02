@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112268';
+const APP_V = '2026112269';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -9304,13 +9304,14 @@ function scnBuild(txt) {
   // kamera
   const focus0 = () => { const first = sc.acts.find(A => A.pl || A.p); return first ? (first.pl || { x: first.p.x + first.p.w / 2, z: first.p.y + first.p.h / 2 + 1.2 }) : sc.extras[0].pl; };
   const cams = sc.cam.length ? sc.cam : [{ t: 0, tg: null, z: 1 }];
-  SCN.cam = cams.map(c => { const pl = c.tg ? scnPlace(c.tg) : null; return { t: c.t, zm: c.z, pl: pl || (c.tg ? null : focus0()), who: pl ? null : (c.tg || '').replace(/^@/, '') }; });
-  for (const c of SCN.cam) if (!c.pl && !sc.acts.some(A => A.who === c.who) && !sc.extras.some(E => E.names.includes(c.who))) return `KAMERA: "${c.who}" diye bir yer ya da kişi yok`;
+  SCN.air = cams.some(c => /^u[cç]ak$/i.test(c.tg || '')); SCN.cam = cams.map(c => { const pl = c.tg && !/^u[cç]ak$/i.test(c.tg) ? scnPlace(c.tg) : null; return { t: c.t, zm: c.z, pl: pl || (c.tg ? null : focus0()), who: pl ? null : (c.tg || '').replace(/^@/, '') }; });
+  for (const c of SCN.cam) if (!c.pl && !/^u[cç]ak$/i.test(c.who) && !sc.acts.some(A => A.who === c.who) && !sc.extras.some(E => E.names.includes(c.who))) return `KAMERA: "${c.who}" diye bir yer ya da kişi yok`;
   SCN.ids = ids; SCN.txt = txt;
   return null;
 }
 function scnCamAt(c) {
   if (c.pl) return { x: c.pl.x, z: c.pl.z };
+  if (/^u[cç]ak$/i.test(c.who)) { const y = S52.planes && S52.planes.yolcu; if (y) return { x: y.position.x - 1.5, z: y.position.z - 0.9 * y.position.y + 0.5 }; }   // KAMERA ... uçak: kalkan uçağı takip et
   const id = SCN.ids[c.who], a = id && SCN.actors[id]; return a ? { x: a.x / T, z: a.y / T + 0.4 } : { x: WN / 2, z: WN / 2 };
 }
 function scnConfetti(d) {
@@ -9837,7 +9838,7 @@ function air52Tick() {
   requestAnimationFrame(air52Tick);
   if (!S52.done) { try { if (scene && THREE) south3D(); } catch (e) { console.warn('south3D', e); S52.done = 1; } return; }
   const P = S52.planes; if (!P.yolcu) return;
-  const tt = Date.now() / 1000, c = tt % AIR_CYC, ms = performance.now();
+  const tt = Date.now() / 1000, c = SCN.on && SCN.air ? Math.min(21.5, 9 + SCN.tt) : tt % AIR_CYC, ms = performance.now();   // sahnede: uçak pistte hızlanır, 3. sn'de havalanır
   // yolcu kalkış (doğudan batıya)
   const y = P.yolcu; y.visible = c < 22;
   if (y.visible) { let x, h = 1.0, pt = 0; if (c < 12) x = 94 - 0.35 * c * c; else { const u = c - 12; x = 43.6 - 8.4 * u - 0.6 * u * u; h = 1 + u * u * 0.32 + u * 0.8; pt = Math.min(0.28, u * 0.06); } y.position.set(x, h + 0.27, RWZ); y.rotation.y = -Math.PI / 2; y.rotation.x = -pt; y.userData.gear.visible = h < 6; }
