@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112269';
+const APP_V = '2026112270';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -262,7 +262,7 @@ for (let by = 0; by < NBK; by++) for (let bx = 0; bx < NBK; bx++) {
   [[1, 1, 2, 2], [6, 1, 8, 2], [1, 6, 2, 8], [6, 6, 8, 8]].forEach(([dx, dy, nx, ny]) => PLOTS.push({ k: (o12x + dx) + '_' + (o12y + dy), x: ox + nx, y: oy + ny, w: 3, h: 3, ox: o12x + dx, oy: o12y + dy }));
 }
 const PMAP = Object.fromEntries(PLOTS.map(p => [p.k, p]));
-const HOUSE_PRICE = 1500, SHOP_PRICE = 2500, SHIFT_MS = 45000, SHIFT_PAY = 40, SHIFT_E = 20, REST_MS = 20000;
+const HOUSE_PRICE = 15000, SHOP_PRICE = 40000, SHIFT_MS = 45000, SHIFT_PAY = 40, SHIFT_E = 25, REST_MS = 20000;
 const JOBPAY = { Hakim: 70, Savcı: 70, Doktor: 70, Avukat: 55, Öğretmen: 55, Eczacı: 55, Veteriner: 55, Polis: 55, Jandarma: 55, Asker: 55, İtfaiyeci: 55, Elektrikçi: 50, Hemşire: 45, Memur: 45, Emlakçı: 45, Tamirci: 45, Kaportacı: 45, Galerici: 45, İnşaatçı: 45, İmam: 45, 'Güvenlik Görevlisi': 45, Çiftçi: 40, Madenci: 50, 'Fabrika İşçisi': 50, 'Liman İşçisi': 45, Koruma: 60, Cankurtaran: 45 };
 const JAIL_MS = 90000, WANTED_MS = 90000, DAY_MS = 60 * 60000;
 const COURT_DOOR = { x: (BMAP.adalet.x + 3) * T, y: (BMAP.adalet.y + 6) * T + 30 }, JAIL_SPOT = { x: (BMAP.polis.x + 3) * T, y: (BMAP.polis.y + 6) * T + 30 };
@@ -417,7 +417,7 @@ async function enter2(mode) {
     ME = { name, job, color: myColor, money: prev.money ?? (isG ? 300 : 100), energy: prev.energy ?? 100, home: prev.home ?? null, shop: prev.shop ?? null,
       acc: prev.acc || {}, wear: prev.wear || {}, m: prev.m || {}, inv: prev.inv || {}, veh: prev.veh || {}, q: prev.q || {}, dq: prev.dq ? { d: prev.dq.d, c: prev.dq.c || {}, got: prev.dq.got || {}, bonus: prev.dq.bonus || 0 } : null, fan: prev.fan || null, fpw: prev.fpw || 50, ftr: prev.ftr || 0, lvl: prev.lvl || 0, sick: prev.sick || 0,
       play: prev.play || 0, pleft: prev.pleft || 0, jobDay: prev.jobDay || '', payDay: prev.payDay || '', jobChanged: prev.jobChanged || 0, jx: prev.jxv === 1 ? (prev.jx || 0) : (prev.jx || 0) + 1, jxv: 1, pet: prev.pet || null, bio: prev.bio || '', gocUsed: prev.gocUsed || 0, cbPd: prev.cbPd || '', preJob: prev.preJob || '', kd: undefined, stealDay: prev.stealDay || null, islah: prev.islah || 0, islahN: prev.islahN || 0, pd: prev.pd || {}, joined: prev.joined || now(), taxDay: prev.taxDay || '', drive: null, inside: null, bag: 0,
-      x: prev.x ?? (SPAWN.x + (Math.random() - .5) * 200), y: prev.y ?? SPAWN.y, wanted: 0, jail: 0, ride: null, pv: prev.pv || null, kmb: prev.kmb || null, ust: prev.ust || 0, ehl: prev.ehl || 0, ehlc: prev.ehlc || 0 };
+      x: prev.x ?? (SPAWN.x + (Math.random() - .5) * 200), y: prev.y ?? SPAWN.y, wanted: 0, jail: 0, ride: null, pv: prev.pv || null, kmb: prev.kmb || null, ust: prev.ust || 0, ehl: prev.ehl || 0, ehlc: prev.ehlc || 0, eko: prev.eko || {} };
     if (blocked(ME.x, ME.y) || ME.x > XMAX || ME.y > YMAX || ME.x < CO * T || ME.y < CO * T || (prev.v || 0) < 3) { ME.x = SPAWN.x + (Math.random() - .5) * 200; ME.y = SPAWN.y; }
     try { localStorage.setItem('kk_me', JSON.stringify({ name, job, color: myColor })); } catch (e) { }
     devAdd(myId); update(ref(db, 'players/' + myId), { dev: devId() }).catch(() => { });
@@ -608,7 +608,7 @@ function saveMe() {
 setInterval(() => {
   if (!ME || ME.sleep) return;
   const d = new Date().toISOString().slice(0, 10); ME.play += 30000; { const pd = { [d]: ((ME.pd || {})[d] || 0) + 30000 }, lim = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10); for (const k in ME.pd || {}) if (k > lim && k !== d) pd[k] = ME.pd[k]; ME.pd = pd; }
-  if (ME.sick) ME.energy = Math.max(0, ME.energy - 1); else ME.energy = Math.min(100, ME.energy + (ME.inv.saat ? 2 : 1));
+  if (ME.sick) ME.energy = Math.max(0, ME.energy - 1); else ME.energy = Math.min(100, ME.energy + (ME.inv.saat ? 0.5 : 0.25));   // v70: 2 dk'da +1 (saatle 1 dk)
   if (!ME.sick && Math.random() < (ME.energy < 30 ? 0.025 : 0.012)) { ME.sick = 1; pub({ sick: 1 }); toast('🤒 Hastalandın! Enerjin düşüyor, hastaneye git', 5000); }
   if (ME.drive) vehWear();
   if (ME.drive && Math.random() < vehBrk()) { const v = ME.veh[ME.drive]; if (v) { v.br = Math.random() < 0.5 ? 'motor' : 'lastik'; toast(`💥 ${VEH[v.t].n} bozuldu! (${v.br === 'motor' ? 'motor arızası → Tamirci' : 'lastik patladı → Lastikçi'}) Sanayiye götür`, 5500); ME.drive = null; pub({ drive: null }); } }
@@ -869,7 +869,7 @@ function officeScreen(bid) {
   shopScreen(`${OFFICE[bid] || '🏢 ' + b.n} • ${esc(ME.job)}`, '#34495e', [{ n: b.n, info, items }]);
 }
 const BMENU = {
-  market: { btn: '🛒 Markete gir', open: () => shopScreen('🛒 Market', '#c0392b', [{ n: 'Ürünler', info: 'Aldıkların 🎒 çantana girer, yiyince enerji verir.', items: foodItems(['su', 'ekmek', 'sut', 'meyve']) }]) },
+  market: { btn: '🛒 Markete gir', open: () => shopScreen('🛒 Market', '#c0392b', [{ n: 'Ürünler', info: 'Aldıkların 🎒 çantana girer, yiyince enerji verir.', items: foodItems(['su', 'ekmek', 'sut', 'meyve', 'kahve', 'enerji']) }]) },
   firin: { btn: '🥯 Fırına gir', open: () => shopScreen('🥯 Fırın', '#9b3b2a', [{ n: 'Fırın', items: foodItems(['simit', 'pogaca', 'pasta']) }]) },
   kuafor: { btn: '💇 Kuaföre gir', open: () => shopScreen('💇 Güzellik Salonu', '#d63384', [
     { n: 'Saç modeli', info: 'Saç modeli 80 💰. Dışarı çıkınca herkes görür!', items: Object.entries(HAIR).map(([k, n]) => ({ e: '💇', n, on: (ME.wear.hair || 'kisa') === k, r: (ME.wear.hair || 'kisa') === k ? 'Şu an ✓' : '80 💰', off: ME.money < 80, fn: () => { if ((ME.wear.hair || 'kisa') === k || !spend(80)) return; ME.wear.hair = k; stat('hair'); pub({ wear: ME.wear }); saveMe(); payJob(['Kuaför', 'Berber'], 40, `💇 ${ME.name} saçını yaptırdı`); toast('💇 Yeni saçın çok yakıştı!'); } })) },
@@ -897,7 +897,7 @@ const BMENU = {
       karneTab(),
       { n: '✋ Güvensizlik', info: 'Görevdeki Belediye Başkanı ya da Muhtar işini yapmıyorsa imza topla. Yeterli imza olursa düşer, erken seçim olur.', items: [{ e: '✋', n: 'Güvensizlik oylaması', fn: gensoruMenu, stay: false }] },
       { n: '👑 Makamlar', info: Object.keys(ROLES).map(r => `<b>${ROLES[r].n}:</b> ${roles[r] && roles[r].until > t ? '👑 ' + esc(roles[r].name) : 'boş'}`).join('<br>'), items: [] },
-      { n: '🧾 Vergi', info: `Günlük vergin: araçlar %2, ev 30 💰, dükkan 60 💰. Her gün ilk girişte kesilir.<br>Senin günlük vergin: <b>${Math.round(Object.values(ME.veh).reduce((a, v) => a + VEH[v.t].p * 0.02, 0) + (ME.home ? 30 : 0) + (ME.shop ? 60 : 0))} 💰</b>`, items: [] },
+      { n: '🧾 Vergi', info: `Günlük vergin: araçlar %2, ev 30 💰, dükkan 60 💰. Her gün ilk girişte kesilir.<br>Senin günlük vergin: <b>${Math.round(Object.values(ME.veh).reduce((a, v) => a + (VEH[v.t].p0 || VEH[v.t].p) * 0.02, 0) + (ME.home ? 30 : 0) + (ME.shop ? 60 : 0))} 💰</b>`, items: [] },
     ]); } },
   polis: { btn: '🚔 Karakola gir', open: () => policeDesk() },
   adalet: { btn: '⚖️ Mahkemeyi izle', open: () => { const cs = Object.values(cases).filter(c => c && c.until > now());
@@ -989,7 +989,7 @@ function questMenu() {
 function afterLogin() {
   const day = new Date().toISOString().slice(0, 10);
   if (ME.taxDay && ME.taxDay !== day) {
-    const tax = Math.round((Object.values(ME.veh).reduce((a, v) => a + VEH[v.t].p * 0.02, 0) + (ME.home ? 30 : 0) + myShops() * 60) * Math.max(0.5, Math.min(2, +CITY.tax || 1)));
+    const tax = Math.round((Object.values(ME.veh).reduce((a, v) => a + (VEH[v.t].p0 || VEH[v.t].p) * 0.02, 0) + (ME.home ? 30 : 0) + myShops() * 60) * Math.max(0.5, Math.min(2, +CITY.tax || 1)));
     if (tax > 0) { const paid = Math.min(tax, Math.floor(ME.money)); ME.money -= paid; if (paid > 0) { const cbP = Math.round(paid * 0.75); runTransaction(ref(db, 'city/cbk'), k => (k || 0) + cbP).catch(() => { }); if (paid - cbP > 0) runTransaction(ref(db, 'city/kasa'), k => (k || 0) + paid - cbP).catch(() => { }); } setTimeout(() => toast(`🧾 Günlük vergi kesildi: ${paid} 💰 (%75 Cumhurbaşkanlığı, %25 belediye)`, 5000), 2500); }
   }
   ME.taxDay = day; saveMe(); setTimeout(payday, 6000); setTimeout(cbPayday, 9000);
@@ -1149,7 +1149,7 @@ function computeActs() {
   if (p) {
     const own = plots[p.k];
     if (!own) {
-      L.push({ label: `🏗 Arsa: ev ${HOUSE_PRICE} / dükkan ${shopPrice()} 💰`, fn: () => plotMenu(p) });
+      L.push({ label: `🏗 Arsa: ev ${HOUSE_PRICE.toLocaleString('tr')} / dükkan ${shopPrice().toLocaleString('tr')} 💰`, fn: () => plotMenu(p) });
     } else if (own.id === myId) {
       if (own.type === 'ev' || own.type === 'apt') L.push({ label: '😴 Evinde dinlen (⚡ dolsun)', disabled: ME.energy >= 100, fn: () => startTask('rest', REST_MS, () => nearPlot(p, 30), () => { ME.energy = 100; hud(); saveMe(); toast('😴 Dinlendin, enerji full!'); }, '😴 Dinleniyor') });
       else if (own.closed > t) L.push({ label: `🔥 Dükkanın yandı! Onarımda (${Math.ceil((own.closed - t) / 60000)} dk)`, cls: 'gray', dyn: 1 }, { label: `🔨 Hemen onart (${REPAIR_P} 💰)`, disabled: ME.money < REPAIR_P, fn: () => repairShop(p.k) });
@@ -1246,10 +1246,11 @@ function judgeMenu(id, c) {
 }
 function plotMenu(p) {
   modal('🏗 Satılık arsa', [
-    { label: '🏠 Ev yap', right: HOUSE_PRICE + ' 💰', disabled: ME.home || ME.money < HOUSE_PRICE, fn: () => buyPlot(p, 'ev') },
-    { label: `🏪 ${myShops() ? (myShops() + 1) + '. dükkanını aç' : 'Dükkan aç'}`, right: shopPrice() + ' 💰', disabled: ME.money < shopPrice(), fn: () => shopNameMenu(p) },
+    { label: '🏠 Ev yap', right: HOUSE_PRICE.toLocaleString('tr') + ' 💰', disabled: ME.home || ME.money < HOUSE_PRICE, fn: () => buyPlot(p, 'ev') },
+    ...(!ME.home && ME.money < HOUSE_PRICE && !ekoKK() ? [{ label: `🏦 Konut kredisiyle ev yap (%20 peşin: ${Math.ceil(HOUSE_PRICE * 0.2).toLocaleString('tr')} 💰)`, cls: 'blue', disabled: ME.money < Math.ceil(HOUSE_PRICE * 0.2), fn: () => kkBuy(p) }] : []),
+    { label: `🏪 ${myShops() ? (myShops() + 1) + '. dükkanını aç' : 'Dükkan aç'}${shopWait() ? ` • ⏳ ${Math.ceil(shopWait() / 864e5)} gün sonra` : ''}`, right: shopPrice().toLocaleString('tr') + ' 💰', disabled: ME.money < shopPrice() || shopWait() > 0, fn: () => shopNameMenu(p) },
     ...(ME.job === 'Müteahhit' ? [{ label: '🏢 Apartman dik (4 daire, müteahhit)', right: APT_PRICE + ' 💰', disabled: ME.money < APT_PRICE, fn: () => kkAptBuild(p) }] : []),
-  ], `<p>${ME.home ? 'Zaten bir evin var. ' : ''}${myShops() ? `${myShops()} dükkanın var, her yeni dükkan bir öncekinin 2 katı.` : ''} Paran: ${Math.floor(ME.money)} 💰</p>`);
+  ], `<p>${ME.home ? 'Zaten bir evin var. ' : ''}${myShops() ? `${myShops()} dükkanın var, her yeni dükkan bir öncekinin 2 katı.` : ''} Ayda en fazla 1 dükkan açılabilir. Paran: ${Math.floor(ME.money)} 💰</p>`);
 }
 function shopNameMenu(p) {
   modal('🏪 Dükkanın adı ne olsun?', Object.keys(SHOPTYPES).map(ty => ({ label: `${SHOPTYPES[ty]} ${ty}`, fn: () => { const n = clean(document.getElementById('shopname').value || ''); if (n.length < 2) { toast('Dükkan adını yaz'); return; } buyPlot(p, 'dukkan', n, ty); } })),
@@ -1257,12 +1258,13 @@ function shopNameMenu(p) {
 }
 async function buyPlot(p, type, shop, shopType) {
   const price = type === 'ev' ? HOUSE_PRICE : shopPrice();
+  if (type !== 'ev' && shopWait() > 0) { toast(`⏳ Ayda 1 dükkan açabilirsin. ${Math.ceil(shopWait() / 864e5)} gün sonra`); return; }
   if (ME.money < price) { toast(`Para yetmiyor 😅 ${price - Math.floor(ME.money)} 💰 daha lazım`); return; }
-  const val = { id: myId, name: ME.name, color: ME.color, type }; if (shop) Object.assign(val, { shop, shopType, price: 20 });
+  const val = { id: myId, name: ME.name, color: ME.color, type, pp: price }; if (shop) Object.assign(val, { shop, shopType, price: 20 });
   const res = await runTransaction(ref(db, 'plots2/' + p.k), cur => cur ? undefined : val);
   if (!res.committed) { toast('Biri senden önce aldı 😬'); get(ref(db, 'plots2/' + p.k)).then(x => { plots[p.k] = x.val(); refreshPlots(); }).catch(() => { }); return; }
   plots[p.k] = val; refreshPlots();
-  ME.money -= price; if (type === 'ev') ME.home = p.k; else { ME.shop = ME.shop || p.k; stat('shop'); } hud(); saveMe();
+  ME.money -= price; if (type === 'ev') ME.home = p.k; else { ME.shop = ME.shop || p.k; stat('shop'); ekoSet({ sh: now() }); } hud(); saveMe();
   payJob(['Emlakçı'], Math.round(price * 0.05), `🏡 ${ME.name} arsa aldı, emlak komisyonun`); payJob(['İnşaatçı'], 60, `🏗 ${ME.name}'in ${type === 'ev' ? 'evini' : 'dükkanını'} inşa ettin`);
   say(type === 'ev' ? `🏡 <b>${esc(ME.name)}</b> ev sahibi oldu!` : `🏪 <b>${esc(ME.name)}</b> dükkan açtı: <b>${esc(shop)}</b> ${SHOPTYPES[shopType]}`, true);
 }
@@ -2424,7 +2426,7 @@ async function adminCleanup() {
 }
 // ================= İŞ İLANLARI • EK İŞ • ŞİRKETLER =================
 let ilan = {}, staff = {}, companies = {};
-const COMPANY_PRICE = 5000, PAY_MIN = 40, PAY_MAX = 120, MAX_SLOTS = 5;
+const COMPANY_PRICE = 25000, PAY_MIN = 40, PAY_MAX = 120, MAX_SLOTS = 5;
 function myEmployers() {
   const L = [];
   Object.entries(plots).forEach(([k, p]) => { if (p && p.id === myId && p.type !== 'ev') L.push({ key: 'p:' + k, name: p.shop || 'Dükkanım', e: SHOPTYPES[p.shopType] || '🏪' }); });
@@ -2586,7 +2588,7 @@ BMENU.konser = { btn: '🎤 Konser alanı', open: () => {
     ] }]);
 } };
 // ---------- veteriner kliniği ----------
-const PETFOOD = 30;
+const PETFOOD = 90;
 BMENU.veteriner = { btn: '🐾 Veterinere gir', open: () => shopScreen('🐾 Veteriner Kliniği', '#16a085', [{ n: 'Klinik', info: 'Sokak hayvanlarına yardım et, içini ısıt! Ücret veterinerlere gider.', items: [
   { e: '🐶', n: 'Sokak köpeklerini besle', r: PETFOOD + ' 💰 • +15⚡', off: ME.money < PETFOOD, fn: () => { if (!spend(PETFOOD)) return; ME.energy = Math.min(100, ME.energy + 15); saveMe(); hud(); payJob(['Veteriner'], PETFOOD, `🐶 ${ME.name} sokak köpeklerini besledi`); toast('🐶 Hav hav! Teşekkür ederiz 🧡'); } },
   { e: '🐱', n: 'Kedi aşısı yaptır', r: '50 💰 • +20⚡', off: ME.money < 50, fn: () => { if (!spend(50)) return; ME.energy = Math.min(100, ME.energy + 20); saveMe(); hud(); payJob(['Veteriner'], 50, `🐱 ${ME.name} kedi aşısı yaptırdı`); toast('🐱 Miyav! Kedi sağlıklı 😺'); } },
@@ -2650,7 +2652,7 @@ const PETS = {
   kedi: { n: 'Kedi', e: '🐱', p: 2500, c: '#e67e22', s: 0.6, ear: 1 }, kopek: { n: 'Köpek', e: '🐶', p: 3500, c: '#8d6e63', s: 0.75 },
   papagan: { n: 'Papağan', e: '🦜', p: 5000, c: '#27ae60', s: 0.45, fly: 1 }, tilki: { n: 'Tilki', e: '🦊', p: 8000, c: '#e65100', s: 0.7, ear: 1 },
 };
-const MAMA = 80, VET_CURE = 400, VET_CHECK = 150;
+const MAMA = 240, VET_CURE = 1200, VET_CHECK = 450;
 const petStatus = pt => !pt ? 0 : (pt.sick || now() - (pt.fed || 0) > 24 * 3600000) ? 2 : now() - (pt.fed || 0) > 6 * 3600000 ? 1 : 0;
 const petTag = pp => pp && PETS[pp.t] ? PETS[pp.t].e + (pp.s === 2 ? '🤒' : pp.s === 1 ? '😿' : '') + ' ' : '';
 function petPub() { const pt = ME.pet; pub({ pet: pt ? { t: pt.t, s: petStatus(pt) } : null }); update(ref(db, 'players/' + myId), { pet: ME.pet || null }).catch(() => { }); }
@@ -2930,7 +2932,7 @@ async function transferPlayer(src, uid, to, role, cache) {
   for (const [k, o] of Object.entries(pl)) if (o && o.id === uid) {
     upd['plots2/' + k] = null; delete pl[k];
     if (!tp[k]) { tp[k] = Object.assign({}, o, { id: 'T' + code, code }); tupd['plots2/' + k] = tp[k]; kept.push(k); }   // same spot is free there: the house/shop moves as it is
-    else refund += o.type === 'ev' ? HOUSE_PRICE : SHOP_PRICE;
+    else refund += o.pp || (o.type === 'ev' ? 1500 : 2500);
   }
   const rl = (await get(ref(S, 'roles'))).val() || {};
   for (const [r, h] of Object.entries(rl)) if (h && h.id === uid) upd['roles/' + r] = null;
@@ -3032,7 +3034,7 @@ async function bringBack(uid, p, cache) {
   const sp = cache.sp || (cache.sp = (await get(ref(db, 'plots2'))).val() || {});
   const tp = cache['tp' + mv.to] || (cache['tp' + mv.to] = (await get(ref(T, 'plots2'))).val() || {});
   const supd = {}, tupd = {}, keep = []; let data, refund = 0;
-  const backPlot = (k, o) => { tupd['plots2/' + k] = null; delete tp[k]; if (!sp[k] || sp[k].id === uid) { sp[k] = Object.assign({}, o, { id: uid, name: p.name || o.name || '', code: null }); supd['plots2/' + k] = sp[k]; keep.push(k); } else refund += o.type === 'ev' ? HOUSE_PRICE : SHOP_PRICE; };
+  const backPlot = (k, o) => { tupd['plots2/' + k] = null; delete tp[k]; if (!sp[k] || sp[k].id === uid) { sp[k] = Object.assign({}, o, { id: uid, name: p.name || o.name || '', code: null }); supd['plots2/' + k] = sp[k]; keep.push(k); } else refund += o.pp || (o.type === 'ev' ? 1500 : 2500); };
   if (tr.by) {        // yeni ülkeye girmiş: oradaki güncel hesabını getir
     data = (await get(ref(T, 'players/' + tr.by))).val() || tr;
     for (const [k, o] of Object.entries(tp)) if (o && o.id === tr.by) backPlot(k, o);
@@ -5009,7 +5011,7 @@ async function garsonTake(oid) {
 }
 
 // ---------- MÜLK PAZARI (satın alma • takas • kat karşılığı • daire) ----------
-const KAT_COST = 8000, APT_PRICE = 12000;
+const KAT_COST = 40000, APT_PRICE = 60000;
 const MK_LBL = { sat: '💰 Satın alma', takas: '🔁 Takas', kat: '🏗 Kat karşılığı', daire: '🏢 Daire alma' };
 let MULKIN = {}, MULKOUT = {}, APT = {};
 function mulkListen() {
@@ -5037,7 +5039,7 @@ function mulkOfferMenu(p) {
   if (own.type === 'apt') {
     for (const d of ['d1', 'd2', 'd3', 'd4']) { const f = (APT[p.k] || {})[d]; if (f && f.id !== myId) items.push({ label: `🏢 ${d.slice(1)}. daire • sahibi ${esc(f.n || '?')}`, right: 'teklif ver', fn: () => priceAsk(`🏢 ${d.slice(1)}. daire için teklifin`, 3000, v => mulkSend({ type: 'daire', k: p.k, d, price: v, to: f.id, tn: f.n })) }); }
   } else {
-    items.push({ label: `💰 Satın almak için para teklif et`, fn: () => priceAsk(`💰 ${esc(own.name)}'in ${plotName(own)} için teklifin`, own.type === 'ev' ? 3000 : 5000, v => mulkSend({ type: 'sat', k: p.k, price: v })) });
+    items.push({ label: `💰 Satın almak için para teklif et`, fn: () => priceAsk(`💰 ${esc(own.name)}'in ${plotName(own)} için teklifin`, own.type === 'ev' ? 15000 : 40000, v => mulkSend({ type: 'sat', k: p.k, price: v })) });
     const mine = myPlotList().filter(q => q.k !== p.k && plots[q.k].type !== 'apt');
     if (mine.length) items.push({ label: `🔁 Kendi mülkünle takas teklif et`, fn: () => modal('🔁 Hangi mülkünü vereceksin?', mine.map(q => ({ label: plotName(plots[q.k]), right: q.k, fn: () => priceAsk('🔁 Üstüne para eklemek ister misin? (0 olabilir)', 0, v => mulkSend({ type: 'takas', k: p.k, myK: q.k, add: v }), true) }))) });
     if (own.type === 'ev') items.push({ label: `🏗 Kat karşılığı apartman teklif et (müteahhit)`, right: KAT_COST + ' 💰', disabled: ME.job !== 'Müteahhit' || ME.money < KAT_COST, fn: () => { if (confirm(`${own.name}'in evinin yerine 4 daireli apartman yapacaksın.\n• İnşaat masrafı ${KAT_COST} 💰 senden\n• 2 daire arsa sahibine, 2 daire sana\nTeklif gönderilsin mi?`)) mulkSend({ type: 'kat', k: p.k }); } });
@@ -6625,7 +6627,7 @@ const SSTYPE = {
   motor: { n: 'Motor Ustası', e: '⚙️', job: 'Motor Ustası', c: '#c0392b' }, egzoz: { n: 'Egzozcu', e: '💨', job: 'Egzozcu', c: '#566573' },
   cam: { n: 'Cam Filmcisi', e: '🕶', job: 'Cam Filmcisi', c: '#1b2a49' }, yikama: { n: 'Oto Yıkama', e: '🧽', job: 'Oto Yıkamacı', c: '#3498db' },
 };
-const SS_N = 18, GL_N = 14, GL_KURS = 7, SS_PRICE = 12000, GL_PRICE = 20000;
+const SS_N = 18, GL_N = 14, GL_KURS = 7, SS_PRICE = 60000, GL_PRICE = 100000;
 // 0-11 / 0-6: güneydeki eski site • 12-17 / 8-13: batıdaki yeni site (3 sütun x 2 sıra)
 const ysLot = (j, y0) => ({ x: -22.8 + (j % 3) * 9, y: j < 3 ? y0 : y0 + 14.5, w: 8.4, h: 11, s: j < 3 ? 1 : -1 });
 const ssLot = i => i >= 12 ? ysLot(i - 12, 114.5) : ({ x: 4 + (i % 6) * 8.6, y: i < 6 ? 180 : 197, w: 7.6, h: 12, s: i < 6 ? 1 : -1 });
@@ -9564,7 +9566,7 @@ const FTY = {
   icecek: { n: 'İçecek', e: '🧃', out: 'Meyve suyu kolisi', rec: { elma: 2, uzum: 2, seker: 1 } },
   sigara: { n: 'Tütün', e: '🍂', out: 'Tütün balyası', rec: { tutun: 3, keten: 1 } },
 };
-const OSB_N = 10, OSB_P = 150000, OSB_CAP = 30;
+const OSB_N = 10, OSB_P = 300000, OSB_CAP = 30;
 const osbLot = i => ({ x: 3 + i * 9.7, y: 219.5, w: 8.8, h: 11.5 });
 const ftBase = t => Object.entries(FTY[t].rec).reduce((s, [k, q]) => s + RAW[k].p * q, 0) * 1.6 + 200;
 const ftPrice = t => Math.max(1, Math.round(ftBase(t) * dayF('ft_' + t)));
@@ -10148,6 +10150,141 @@ async function adReport() {
   el.querySelector('#adRB').onclick = adminAds;
 }
 
+// ================= v70 EKONOMİ: zamlar, enerji, faturalar, haciz, konut kredisi, piyango, haber bandı =================
+(() => {   // zamlar (maaşlar aynı)
+  FOOD.enerji = FOOD.enerji || { n: 'Enerji içeceği', e: '⚡', p: 40, en: 55 };
+  for (const v of Object.values(FOOD)) if (v && !v.z70) { v.p = Math.round(v.p * 3); if (v.en) v.en = Math.max(3, Math.round(v.en * 0.7)); v.z70 = 1; }
+  DPASTA.p *= 3; DPASTA.en = Math.round(DPASTA.en * 0.7);
+  for (const o of [ACC, CLOTH, TECH, PETS]) for (const v of Object.values(o)) if (v && typeof v.p === 'number') v.p = Math.round(v.p * 3);
+  for (const v of Object.values(VEH)) { v.p0 = v.p; v.p *= 5; }
+  for (const v of Object.values(YAT)) v.p *= 3;
+})();
+const FATURA = { ev: { Aidat: 25, Elektrik: 15, Su: 10 }, dukkan: { Kira: 60, Elektrik: 30, Su: 15 } };
+const fSum = o => Object.values(o).reduce((a, b) => a + b, 0);
+const KK_PES = 0.2, KK_FAIZ = 0.15, KK_GUN = 60, KESIK_GUN = 3, HACIZ_GUN = 7;
+const ekoDay = (t = now()) => new Date(t + 3 * 3600e3).toISOString().slice(0, 10);
+const ekoDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+function ekoSet(o) { if (!ME) return; ME.eko = Object.assign(ME.eko || {}, o); if (db && myId) update(ref(db, 'players/' + myId + '/eko'), o).catch(() => { }); }
+const ekoKK = () => !!(ME && ME.eko && ME.eko.kk);
+const shopWait = () => { const sh = (ME && ME.eko && ME.eko.sh) || 0; return Math.max(0, sh + 30 * 864e5 - now()); };
+const myPlotKs = f => Object.entries(plots).filter(([, o]) => o && o.id === myId && f(o)).map(([k]) => k);
+function ekoBill() {
+  const ev = myPlotKs(o => o.type === 'ev').length, dk = myPlotKs(o => o.type !== 'ev' && o.type !== 'apt').length, kk = ME.eko && ME.eko.kk;
+  return { ev, dk, fat: ev * fSum(FATURA.ev) + dk * fSum(FATURA.dukkan), tak: kk ? Math.min(kk.kal, kk.g) : 0 };
+}
+function ekoKesik(on) { for (const k of myPlotKs(o => o.type !== 'apt')) if (!!plots[k].kesik !== !!on) { plots[k].kesik = on ? 1 : null; update(ref(db, 'plots2/' + k), { kesik: on ? 1 : null }).catch(() => { }); } }
+async function ekoDaily() {
+  if (!ME || !db) return;
+  const day = ekoDay(), E = ME.eko || {};
+  if (!E.fd) { ekoSet({ fd: day }); return; }
+  if (E.fd >= day) { ekoKesik((E.bg || 0) >= KESIK_GUN); return; }
+  const days = Math.max(1, Math.min(3, ekoDiff(E.fd, day))), b = ekoBill(), kk = E.kk;
+  const tak = kk ? Math.min(kk.kal, kk.g * days) : 0, fat = b.fat * days, total = (E.borc || 0) + fat + tak;
+  const paid = Math.min(total, Math.max(0, Math.floor(ME.money)));
+  if (paid > 0) { ME.money -= paid; stat('spent', paid); const bk = total ? Math.round(paid * tak / total) : 0; if (bk > 0) bankKasa(bk); cbkAdd(paid - bk); hud(); saveMe(); }
+  const borc = total - paid, bg = borc > 0 ? (E.bg || 0) + days : 0, o = { fd: day, borc, bg };
+  if (kk) { const kal = kk.kal - tak; o.kk = kal > 0 ? Object.assign({}, kk, { kal }) : null; if (kal <= 0) setTimeout(() => toast('🏦 Konut kredin bitti! Ev artık tamamen senin 🎉', 6000), 5000); }
+  ekoSet(o);
+  if (total > 0) setTimeout(() => toast(`🧾 Faturalar${days > 1 ? ` (${days} gün)` : ''}: ${paid.toLocaleString('tr')} 💰 ödendi${borc > 0 ? ` • ⚠️ ${borc.toLocaleString('tr')} 💰 borcun kaldı` : ''}`, 6000), 4500);
+  if (bg >= HACIZ_GUN) return ekoHaciz();
+  ekoKesik(bg >= KESIK_GUN);
+  if (bg >= KESIK_GUN) setTimeout(() => toast(`🔌 Faturan ${bg} gündür ödenmedi, elektriğin kesildi! ${HACIZ_GUN} günü geçerse mülkün haczedilir. Bankadan borcunu öde.`, 8000), 11000);
+}
+async function ekoHaciz() {
+  const ks = myPlotKs(o => o.type === 'ev' || (o.type !== 'apt')), upd = {};
+  for (const k of ks) { upd['plots2/' + k] = null; delete plots[k]; if (KIRA[k]) upd['kira/' + k] = null; }
+  if (ks.length) await update(ref(db), upd).catch(() => { });
+  ME.home = null; ME.shop = null; saveMe(); refreshPlots(); ekoSet({ borc: 0, bg: 0, kk: null });
+  modal('⚖️ Haciz!', [{ label: 'Tamam 😢', fn: closeModal }], `<p>Faturaların ${HACIZ_GUN} gündür ödenmediği için ${ks.length} mülkün haczedildi ve satılığa çıktı.</p>`);
+  if (ks.length) say(`⚖️ <b>${esc(ME.name)}</b> faturalarını ödemedi, ${ks.length} mülkü haczedildi!`, true);
+}
+async function ekoBorcOde() {
+  const E = ME.eko || {}; if (!(E.borc > 0)) return;
+  const v = Math.min(E.borc, Math.floor(ME.money)); if (v <= 0) return toast('Cebinde para yok 😅');
+  ME.money -= v; cbkAdd(v); hud(); saveMe(); const borc = E.borc - v; ekoSet({ borc, bg: borc > 0 ? E.bg : 0 }); if (borc <= 0) ekoKesik(false);
+  toast(borc > 0 ? `🧾 ${v.toLocaleString('tr')} 💰 ödendi, ${borc.toLocaleString('tr')} 💰 kaldı` : '✅ Fatura borcun bitti, elektriğin geldi!', 5000); closeModal();
+}
+async function kkBuy(p) {
+  const pes = Math.ceil(HOUSE_PRICE * KK_PES), kal = Math.round((HOUSE_PRICE - pes) * (1 + KK_FAIZ)), g = Math.ceil(kal / KK_GUN);
+  if (!confirm(`🏦 Konut kredisi\n\nPeşinat: ${pes.toLocaleString('tr')} 💰\nKalan: ${kal.toLocaleString('tr')} 💰 (%15 faiz dahil)\nTaksit: ${KK_GUN} gün boyunca günde ${g} 💰 (faturalarla birlikte kesilir)\n\nÖdenmezse ${HACIZ_GUN} gün sonra ev haczedilir. Onaylıyor musun?`)) return;
+  if (ME.home || ekoKK() || ME.money < pes) return toast('Şu an kredi alamazsın');
+  const val = { id: myId, name: ME.name, color: ME.color, type: 'ev', pp: HOUSE_PRICE, kk: 1 };
+  const res = await runTransaction(ref(db, 'plots2/' + p.k), cur => cur ? undefined : val).catch(() => null);
+  if (!res || !res.committed) { toast('Biri senden önce aldı 😬'); return; }
+  plots[p.k] = val; refreshPlots(); ME.money -= pes; ME.home = p.k; hud(); saveMe(); closeModal();
+  ekoSet({ kk: { k: p.k, kal, g, t: now() }, fd: (ME.eko && ME.eko.fd) || ekoDay() });
+  payJob(['Emlakçı'], Math.round(HOUSE_PRICE * 0.05), `🏡 ${ME.name} kredili ev aldı, emlak komisyonun`); payJob(['İnşaatçı'], 60, `🏗 ${ME.name}'in evini inşa ettin`);
+  say(`🏡 <b>${esc(ME.name)}</b> konut kredisiyle ev sahibi oldu!`, true);
+}
+// dinlenme: süre 3 kat, kazanılan enerji yarı (en fazla +50), evde/parkta 15 dk bekleme, elektrik kesikse evde dinlenme yok
+const REST_CD = {};
+startTask = (f => function (kind, ms, where, done, label) {
+  if (kind === 'rest' && ME) {
+    const lb = String(label || ''), home = /^😴/.test(lb), cdk = home ? 'home' : /^🌳/.test(lb) ? 'park' : null;
+    if (home && (ME.eko && ME.eko.bg || 0) >= KESIK_GUN) return toast('🔌 Elektriğin kesik! Önce faturanı öde (Banka)', 5000);
+    if (cdk && REST_CD[cdk] > now()) return toast(`😴 Biraz önce dinlendin, ${Math.ceil((REST_CD[cdk] - now()) / 60000)} dk sonra tekrar`);
+    ms = Math.min(180000, Math.max(60000, ms * 3));
+    const d0 = done; done = function () { const e0 = ME.energy, r = d0.apply(this, arguments), g = ME.energy - e0; if (g > 0) ME.energy = Math.min(100, e0 + Math.min(50, Math.round(g * 0.5))); if (cdk) REST_CD[cdk] = now() + 15 * 60000; hud(); return r; };
+  }
+  return f.call(this, kind, ms, where, done, label);
+})(startTask);
+buyAtShop = (f => async function (k) { const o = plots[k]; if (o && o.kesik && o.id !== myId) return toast('🔌 Bu dükkanın elektriği kesik, şu an satış yapamıyor'); return f.apply(this, arguments); })(buyAtShop);
+// piyango (haftalık, bankada)
+const LOTO_P = 100, LOTO_MAX = 10;
+const lotoWeek = (t = now()) => Math.floor((t + 3 * 3600e3 - 4 * 864e5) / (7 * 864e5));
+async function lotoMenu() {
+  const w = lotoWeek(), T = (await get(ref(db, 'loto/' + w + '/t')).catch(() => null))?.val() || {};
+  const mine = T[myId] || 0, tot = Object.values(T).reduce((a, b) => a + (+b || 0), 0), pool = Math.round(tot * LOTO_P * 0.8);
+  const end = (w + 1) * 7 * 864e5 + 4 * 864e5 - 3 * 3600e3, left = Math.max(0, end - now());
+  modal('🎟 Haftalık Piyango', [
+    { label: `🎟 Bilet al (${LOTO_P} 💰)`, cls: 'blue', disabled: mine >= LOTO_MAX || ME.money < LOTO_P, fn: async () => {
+      if (!spend(LOTO_P)) return; saveMe();
+      const r = await runTransaction(ref(db, 'loto/' + w + '/t/' + myId), c => (c || 0) < LOTO_MAX ? (c || 0) + 1 : undefined).catch(() => null);
+      if (!r || !r.committed) { ME.money += LOTO_P; hud(); saveMe(); return toast('Bilet alınamadı'); }
+      toast('🎟 Biletin alındı, bol şans! 🍀'); lotoMenu();
+    } },
+  ], `<p>💰 Bu haftanın ikramiyesi: <b>${pool.toLocaleString('tr')} 💰</b><br>🎟 Satılan bilet: ${tot} • Senin biletin: <b>${mine}</b>/${LOTO_MAX}<br>⏳ Çekiliş: ${Math.floor(left / 864e5)} gün ${Math.floor(left % 864e5 / 3600e3)} saat sonra (Pazartesi 00:00)</p><p style="font-size:12px;opacity:.85">Satışın %80'i ikramiye, %20'si devlet kasasına. Ne kadar çok bilet, o kadar çok şans.</p>`);
+}
+async function lotoDraw() {
+  if (!db || !ME) return; const w = lotoWeek() - 1;
+  const L = (await get(ref(db, 'loto/' + w)).catch(() => null))?.val(); if (!L || !L.t || L.w) return;
+  const ent = Object.entries(L.t).filter(([, n]) => +n > 0), tot = ent.reduce((a, [, n]) => a + +n, 0); if (!tot) return;
+  let r = Math.random() * tot, win = ent[0][0]; for (const [id, n] of ent) { r -= +n; if (r < 0) { win = id; break; } }
+  const prize = Math.round(tot * LOTO_P * 0.8), nm = (await get(ref(db, 'players/' + win + '/name')).catch(() => null))?.val() || 'Biri';
+  const res = await runTransaction(ref(db, 'loto/' + w + '/w'), c => c ? undefined : { id: win, n: nm, p: prize, t: now() }).catch(() => null);
+  if (!res || !res.committed) return;
+  payBig(win, prize); cbkAdd(tot * LOTO_P - prize); notify(win, `🎉 PİYANGO SANA ÇIKTI! +${prize.toLocaleString('tr')} 💰`);
+  say(`🎟 Haftanın piyangosu <b>${esc(nm)}</b>'e çıktı: <b>${prize.toLocaleString('tr')} 💰</b> 🎉`, true);
+}
+// banka menüsüne: fatura borcu, günlük fatura bilgisi, piyango
+bankMenu = (f => async function () {
+  await f.apply(this, arguments);
+  if (!ME || modalEl.style.display === 'none') return;
+  const E = ME.eko || {}, b = ekoBill(), box = mcard.querySelector('#mclose') || mcard.lastElementChild;
+  const add = (html, fn, cls) => { const bt = document.createElement('button'); bt.className = 'mi' + (cls ? ' ' + cls : ''); bt.innerHTML = html; bt.onclick = fn; box && box.parentNode ? box.parentNode.insertBefore(bt, box) : mcard.appendChild(bt); };
+  if (E.borc > 0) add(`🧾 Fatura borcunu öde: ${E.borc.toLocaleString('tr')} 💰${(E.bg || 0) >= KESIK_GUN ? ' 🔌' : ''}`, ekoBorcOde, 'blue');
+  add(`🧾 Günlük faturaların: ${(b.fat + b.tak).toLocaleString('tr')} 💰${E.kk ? ` (konut taksiti ${b.tak} • kalan ${E.kk.kal.toLocaleString('tr')})` : ''}`, () => modal('🧾 Günlük faturaların', [{ label: 'Tamam', fn: bankMenu }], `<p>${b.ev ? `🏠 Ev: ${Object.entries(FATURA.ev).map(([k, v]) => `${k} ${v}`).join(' • ')} 💰<br>` : ''}${b.dk ? `🏪 ${b.dk} dükkan: ${Object.entries(FATURA.dukkan).map(([k, v]) => `${k} ${v * b.dk}`).join(' • ')} 💰<br>` : ''}${E.kk ? `🏦 Konut taksiti: ${b.tak} 💰/gün<br>` : ''}${!b.ev && !b.dk ? 'Mülkün yok, faturan yok 🙂' : ''}</p><p style="font-size:12px;opacity:.85">Oyuna girdiğin gün otomatik kesilir. ${KESIK_GUN} gün ödenmezse elektrik kesilir, ${HACIZ_GUN} gün ödenmezse mülk haczedilir.</p>`));
+  add('🎟 Haftalık piyango', lotoMenu);
+})(bankMenu);
+// zam duyurusu (bir kere)
+function zamNotice() {
+  if (!ME || (ME.eko && ME.eko.zam === 70) || modalEl.style.display !== 'none') { if (ME && !(ME.eko && ME.eko.zam === 70)) setTimeout(zamNotice, 15000); return; }
+  ekoSet({ zam: 70 });
+  modal('📢 Zam geldi!', [{ label: 'Anladım 😅', fn: closeModal }], `<p>🏠 Ev: <b>${HOUSE_PRICE.toLocaleString('tr')} 💰</b> • 🏪 Dükkan: <b>${SHOP_PRICE.toLocaleString('tr')} 💰</b><br>🍞 Yemekler, 🚗 araçlar ve market ürünleri zamlandı.<br>🧾 Ev ve dükkan sahiplerine günlük <b>aidat, elektrik, su</b> faturası geldi.<br>🏦 Bankada <b>konut kredisi</b>: %20 peşinle ev sahibi ol.<br>🏪 Ayda en fazla <b>1 dükkan</b> açılabilir.<br>⚡ Enerji artık daha yavaş doluyor. ☕ Kahve ve ⚡ enerji içeceği markette.<br>🎟 Haftalık piyango bankada!</p><p style="font-size:12px;opacity:.85">Mevcut evin ve dükkanın aynen duruyor.</p>`);
+}
+afterLogin = (f => function () { const r = f.apply(this, arguments); setTimeout(ekoDaily, 5000); setTimeout(lotoDraw, 15000); setTimeout(zamNotice, 14000); return r; })(afterLogin);
+setInterval(() => { if (ME && ME.eko && ME.eko.fd && ME.eko.fd < ekoDay()) ekoDaily(); }, 10 * 60000);
+// yorgunluk uyarısı
+let tiredT = 0; setInterval(() => { if (ME && !ME.sleep && ME.energy < 1 && now() - tiredT > 10 * 60000) { tiredT = now(); toast('😴 Yorgunsun, yavaş yürüyorsun. Dinlen, bir şeyler ye ya da ☕ kahve iç', 6000); } }, 30000);
+// haber bandı
+(() => {
+  const el = document.createElement('div'); el.id = 'news70'; el.className = 'ui';
+  el.style.cssText = 'position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 40px);max-width:min(72vw,520px);background:rgba(20,28,48,.82);color:#ffd23f;font:600 11px system-ui,sans-serif;padding:4px 10px;border-radius:12px;z-index:5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .4s';
+  document.body.appendChild(el); let i = 0, off = 0; el.onclick = () => { off = now() + 10 * 60000; el.style.display = 'none'; };
+  const N = () => [`📰 Ekmeğe zam! Ekmek artık ${FOOD.ekmek.p} 💰`, `🏠 Ev fiyatları uçtu: ${HOUSE_PRICE.toLocaleString('tr')} 💰`, '🧾 Aidat, elektrik ve su faturaları kapıda', '🏦 Konut kredisi başladı: %20 peşinle ev sahibi ol', '🎟 Haftalık piyango bankada, çekiliş Pazartesi', `☕ Uykusuzlara müjde: kahve ${FOOD.kahve ? FOOD.kahve.p : 45} 💰`, '🏪 Dükkan açmak isteyene kötü haber: ayda sadece 1 dükkan', `🚗 Araba fiyatları ${VEH.araba.p.toLocaleString('tr')} 💰'a çıktı`, '⚖️ Faturasını ödemeyenin mülkü haczediliyor!', `🔌 ${KESIK_GUN} gün fatura ödemeyenin elektriği kesiliyor`];
+  setInterval(() => { if (!ME || off > now()) { el.style.display = 'none'; return; } const L = N(); el.style.display = ''; el.style.opacity = 0; setTimeout(() => { el.textContent = L[i++ % L.length]; el.style.opacity = 1; }, 400); }, 9000);
+})();
+
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
@@ -10201,7 +10338,7 @@ setInterval(async () => {   // the owner's own game applies the damage of a fire
 // ---- shops: many per player, owner sets the price
 const myShops = () => Object.values(plots).filter(o => o && o.id === myId && o.type !== 'ev').length;
 const shopPrice = () => SHOP_PRICE * Math.pow(2, myShops());
-const shopP = o => Math.max(5, Math.min(500, Math.round(+o.price || 20)));
+const shopP = o => Math.max(5, Math.min(1500, Math.round(+o.price || 60)));
 function priceMenu(k) {
   const o = plots[k]; if (!o) return;
   modal(`💰 ${esc(o.shop)} fiyatı`, [{ label: '✅ Kaydet', fn: () => {
@@ -10657,7 +10794,7 @@ function frame(t) {
       const [jx, jy, jm] = inputVec();
       if (jm > 0.08) {
         if (ME.sit != null || ME.trib) kkStand();
-        const sp = (ME.job === 'Taksici' ? 0.32 : ME.drive && ME.veh[ME.drive] ? vehSp(ME.veh[ME.drive]) : ME.sick ? 0.12 : 0.18) * dt * jm * (cityOn('road') ? 1.15 : 1) * (ME.sw ? (ME.job === 'Cankurtaran' ? 0.8 : 0.55) : 1) * (ME.boat > now() ? 0.9 : 1);
+        const sp = (ME.job === 'Taksici' ? 0.32 : ME.drive && ME.veh[ME.drive] ? vehSp(ME.veh[ME.drive]) : ME.sick ? 0.12 : ME.energy < 1 ? 0.11 : 0.18) * dt * jm * (cityOn('road') ? 1.15 : 1) * (ME.sw ? (ME.job === 'Cankurtaran' ? 0.8 : 0.55) : 1) * (ME.boat > now() ? 0.9 : 1);
         const nx = Math.max(CO * T + 10, Math.min(XMAX, ME.x + jx * sp)), ny = Math.max(CO * T + 10, Math.min(YMAX, ME.y + jy * sp));
         const bl = (x, y) => blocked(x, y) || carOff(x, y);
         if (bl(ME.x, ME.y) || !bl(nx, ny)) { ME.x = nx; ME.y = ny; ME._mv = true; }
