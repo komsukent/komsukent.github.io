@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112273';
+const APP_V = '2026112274';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -9154,6 +9154,7 @@ function scnAds() {
 }
 function scnPost() {
   const tt = SCN.tt, pt = performance.now(); let i = 0;
+  if (SCN.pilot && S52.planes && S52.planes.yolcu) { const y = S52.planes.yolcu; SCN.pilot.visible = y.visible !== false; SCN.pilot.position.set(y.position.x, y.position.y + 2.6, y.position.z); }
   for (const id in SCN.actors) {
     const a = SCN.actors[id], m = peopleMesh[id]; i++; if (!m || !m.g.visible) continue;
     if (!a._mv && a.sit == null && a.face != null) { m.ry = a.face; m.g.rotation.y = a.face; }
@@ -9218,10 +9219,11 @@ function scnParse(txt) {
       out.dur = Math.min(60, Math.max(3, t - fly + 0.6)); out.showAds = true; out.tour = 1; return;
     }
     if (K === 'RENK') { if (P[1] && /^#[0-9a-f]{6}$/i.test(P[2] || '')) out.colors[P[1].replace(/^@/, '')] = P[2]; else err.push(`${ln}. satır: RENK <isim> #rrggbb`); return; }
-    if (K === 'FİGÜRAN' || K === 'FIGURAN') {
-      const m = L.match(/^\S+\s+(\S+)(?:\s+([\d.]+))?\s*:\s*(.+)$/); if (!m) return err.push(`${ln}. satır: FİGÜRAN <yer> [yarıçap]: isim1, isim2`);
+    if (K === 'PİLOT' || K === 'PILOT') { const n = (P[1] || '').replace(/^@/, ''); if (!n) return err.push(`${ln}. satır: PİLOT @isim`); out.pilot = n; return; }   // uçağın üstünde pilot ismi
+    if (K === 'FİGÜRAN' || K === 'FIGURAN' || K === 'KALABALIK') {
+      const m = L.match(/^\S+\s+(\S+)(?:\s+([\d.]+))?\s*:\s*(.+)$/); if (!m) return err.push(`${ln}. satır: KALABALIK <yer> [yarıçap]: isim1, isim2`);
       const pl = scnPlace(m[1]); if (!pl) return err.push(`${ln}. satır: "${m[1]}" diye bir yer yok`);
-      out.extras.push({ pl, r: Math.min(12, +(m[2] || 4)), names: m[3].split(',').map(s => s.trim().replace(/^@/, '')).filter(Boolean).slice(0, 20) }); return;
+      out.extras.push({ pl, r: Math.min(12, +(m[2] || 4)), names: m[3].split(',').map(s => s.trim().replace(/^@/, '')).filter(Boolean).slice(0, 40) }); return;
     }
     const t = +P[0]; if (isNaN(t)) return err.push(`${ln}. satır anlaşılmadı: ${raw.trim().slice(0, 40)}`);
     const w1 = (P[1] || '').toLocaleLowerCase('tr');
@@ -9250,7 +9252,7 @@ function scnParse(txt) {
     out.acts.push(A);
   });
   if (out.cam.some(c => /^pano\d+$/i.test(c.tg))) out.showAds = true;
-  if (!out.acts.length && !out.extras.length && !out.cam.length) err.push('Senaryoda hiç hareket yok');
+  if (!out.acts.length && !out.extras.length && !out.cam.length && !out.pilot) err.push('Senaryoda hiç hareket yok');
   out.acts.sort((a, b) => a.t - b.t); out.cam.sort((a, b) => a.t - b.t);
   return { sc: out, err };
 }
@@ -9312,7 +9314,11 @@ function scnBuild(txt) {
   const cams = sc.cam.length ? sc.cam : [{ t: 0, tg: null, z: 1 }];
   SCN.air = cams.some(c => /^u[cç]ak$/i.test(c.tg || '')); SCN.cam = cams.map(c => { const pl = c.tg && !/^u[cç]ak$/i.test(c.tg) ? scnPlace(c.tg) : null; return { t: c.t, zm: c.z, pl: pl || (c.tg ? null : focus0()), who: pl ? null : (c.tg || '').replace(/^@/, '') }; });
   for (const c of SCN.cam) if (!c.pl && !/^u[cç]ak$/i.test(c.who) && !sc.acts.some(A => A.who === c.who) && !sc.extras.some(E => E.names.includes(c.who))) return `KAMERA: "${c.who}" diye bir yer ya da kişi yok`;
-  SCN.ids = ids; SCN.txt = txt;
+  SCN.ids = ids; SCN.txt = txt; SCN.pilot = null;
+  if (sc.pilot && S52.planes && S52.planes.yolcu) {   // pilot etiketi: uçağın üstünde gezer
+    const tex = signTex('✈️ Pilot @' + sc.pilot, '#ffc400', '#141414', 768, 128), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    sp.scale.set(6, 1, 1); sp.renderOrder = 999; scnProp(sp); SCN.pilot = sp; SCN.air = true;
+  }
   return null;
 }
 function scnCamAt(c) {
