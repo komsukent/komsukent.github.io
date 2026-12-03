@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112272';
+const APP_V = '2026112273';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -361,7 +361,7 @@ async function enter2(mode) {
     if (!auth.currentUser) throw { message: 'Giriş yapılamadı' };
     myId = auth.currentUser.uid;
     if ((await get(ref(db, 'bans/' + myId))).exists()) throw { message: 'Bu hesap şehirden uzaklaştırıldı ⛔' };
-    const isAdm = (await get(ref(db, 'admins/' + myId))).val() === true;
+    const isAdm = (await get(ref(db, 'admins/' + myId))).val() === true; window.AMADM = isAdm;
     let unArch = null; try { unArch = await archRestore(myId); } catch (e) { }
     if (unArch) setTimeout(() => toast('👋 Uzun zaman oldu, tekrar hoş geldin! Paran ve eşyaların duruyor. Evin boşa çıktıysa yeniden arsa alabilirsin 🏡', 8000), 3000);
     const U = auth.currentUser, isG = !U.isAnonymous;
@@ -1257,14 +1257,16 @@ function shopNameMenu(p) {
     `<input id="shopname" maxlength="20" placeholder="ör. Azra Market"><p style="margin-top:10px">Dükkan türünü seç:</p>`);
 }
 async function buyPlot(p, type, shop, shopType) {
-  const price = type === 'ev' ? HOUSE_PRICE : shopPrice();
-  if (type !== 'ev' && shopWait() > 0) { toast(`⏳ Ayda 1 dükkan açabilirsin. ${Math.ceil(shopWait() / 864e5)} gün sonra`); return; }
+  const free = HAK70 === type && hakN(type) > 0; HAK70 = null;
+  const price = free ? 0 : type === 'ev' ? HOUSE_PRICE : shopPrice();
+  if (!free && type !== 'ev' && shopWait() > 0) { toast(`⏳ Ayda 1 dükkan açabilirsin. ${Math.ceil(shopWait() / 864e5)} gün sonra`); return; }
   if (ME.money < price) { toast(`Para yetmiyor 😅 ${price - Math.floor(ME.money)} 💰 daha lazım`); return; }
   const val = { id: myId, name: ME.name, color: ME.color, type, pp: price }; if (shop) Object.assign(val, { shop, shopType, price: 20 });
   const res = await runTransaction(ref(db, 'plots2/' + p.k), cur => cur ? undefined : val);
   if (!res.committed) { toast('Biri senden önce aldı 😬'); get(ref(db, 'plots2/' + p.k)).then(x => { plots[p.k] = x.val(); refreshPlots(); }).catch(() => { }); return; }
   plots[p.k] = val; refreshPlots();
-  ME.money -= price; if (type === 'ev') ME.home = p.k; else { ME.shop = ME.shop || p.k; stat('shop'); ekoSet({ sh: now() }); } hud(); saveMe();
+  ME.money -= price; if (type === 'ev') ME.home = p.k; else { ME.shop = ME.shop || p.k; stat('shop'); if (!free) ekoSet({ sh: now() }); } hud(); saveMe();
+  if (free) { const h = Object.assign({}, ME.eko.hak || {}); h[type] = Math.max(0, (h[type] || 1) - 1); ekoSet({ hak: h }); toast('🎁 Çekiliş hakkınla bedava yaptın! 🎉', 5000); }
   payJob(['Emlakçı'], Math.round(price * 0.05), `🏡 ${ME.name} arsa aldı, emlak komisyonun`); payJob(['İnşaatçı'], 60, `🏗 ${ME.name}'in ${type === 'ev' ? 'evini' : 'dükkanını'} inşa ettin`);
   say(type === 'ev' ? `🏡 <b>${esc(ME.name)}</b> ev sahibi oldu!` : `🏪 <b>${esc(ME.name)}</b> dükkan açtı: <b>${esc(shop)}</b> ${SHOPTYPES[shopType]}`, true);
 }
@@ -7559,7 +7561,7 @@ function mapActs(L, t) {
 })();
 
 // ================= v21: CUMHURBAŞKANI MESAİSİ • MOTOR / EGZOZ SESİ =================
-const CB_PAY = 300;
+const CB_PAY = 400;
 function cbShiftActs(L, b) {
   if (!ME || !isCB() || !b || b.id !== 'cumhur' || task) return;
   const pay = Math.round(CB_PAY * kidemBonus() * (1 + 0.1 * (ME.lvl || 0)) * (ME.sick ? 0.5 : 1));
@@ -10289,6 +10291,139 @@ let tiredT = 0; setInterval(() => { if (ME && !ME.sleep && ME.energy < 1 && now(
   const N = () => [`📰 Ekmeğe zam! Ekmek artık ${FOOD.ekmek.p} 💰`, `🏠 Ev fiyatları uçtu: ${HOUSE_PRICE.toLocaleString('tr')} 💰`, '🧾 Aidat, elektrik ve su faturaları kapıda', '🏦 Konut kredisi başladı: %20 peşinle ev sahibi ol', '🎟 Haftalık piyango bankada, çekiliş Pazartesi', `☕ Uykusuzlara müjde: kahve ${FOOD.kahve ? FOOD.kahve.p : 45} 💰`, '🏪 Dükkan açmak isteyene kötü haber: ayda sadece 1 dükkan', `🚗 Araba fiyatları ${VEH.araba.p.toLocaleString('tr')} 💰'a çıktı`, '⚖️ Faturasını ödemeyenin mülkü haczediliyor!', `🔌 ${KESIK_GUN} gün fatura ödemeyenin elektriği kesiliyor`];
   setInterval(() => { if (!ME || off > now()) { el.style.display = 'none'; return; } const L = N(); el.style.display = ''; el.style.opacity = 0; setTimeout(() => { el.textContent = L[i++ % L.length]; el.style.opacity = 1; }, 400); }, 9000);
 })();
+
+// ================= v73: Cumhurbaşkanı payı • Bakanlar • Çekiliş =================
+// Kasaya giren paranın %2'si Cumhurbaşkanına (city/cbpay'de birikir, maaş gününde ve makam odasından alınır)
+cbkAdd = function (v) {
+  if (!(v > 0)) return; const p = Math.round(v * 0.02 * 100) / 100;
+  runTransaction(ref(db, 'city/cbk'), x => (x || 0) + (v - p)).catch(() => { });
+  if (p > 0) runTransaction(ref(db, 'city/cbpay'), x => Math.round(((x || 0) + p) * 100) / 100).catch(() => { });
+};
+async function cbPayTake(silent) {
+  if (!isCB() || cbPayTake.busy) return 0; cbPayTake.busy = 1; let got = 0;
+  try {
+    await runTransaction(ref(db, 'city/cbpay'), x => { got = Math.floor(x || 0); return got > 0 ? Math.round(((x || 0) - got) * 100) / 100 : undefined; });
+    if (got > 0) { ME.money += got; syncMoney(); hud(); if (!silent) toast(`🏛 Kasadan Cumhurbaşkanı payın: +${got.toLocaleString('tr')} 💰`, 5000); }
+  } catch (e) { got = 0; } finally { cbPayTake.busy = 0; }
+  return got;
+}
+cbPayday = (f => async function () { const r = await f.apply(this, arguments); setTimeout(() => cbPayTake(), 3000); return r; })(cbPayday);
+// ---- Bakanlar
+const BAKAN = { eko: { n: 'Ekonomi Bakanı', e: '💼' }, ic: { n: 'İçişleri Bakanı', e: '🛡' }, saglik: { n: 'Sağlık Bakanı', e: '🩺' } }, BAKAN_PAY = 150;
+let BAKANLAR = {};
+const bakanOf = id => Object.keys(BAKAN).find(k => BAKANLAR[k] && BAKANLAR[k].id === id) || null;
+function bakanMenu() {
+  if (!isCB()) return;
+  modal('🏛 Bakanlar Kurulu', Object.entries(BAKAN).map(([k, b]) => {
+    const o = BAKANLAR[k];
+    return o ? { label: `${b.e} ${b.n}: <b>${esc(o.name)}</b> • görevden al`, fn: async () => {
+      if (!confirm(`${o.name} görevden alınsın mı?`)) return;
+      await set(ref(db, 'city/bakan/' + k), null).catch(() => { }); say(`🏛 Cumhurbaşkanı <b>${esc(ME.name)}</b>, ${b.n} <b>${esc(o.name)}</b>'i görevden aldı`, true, 'ann'); notify(o.id, `🏛 ${b.n}lığından alındın`);
+    } } : { label: `${b.e} ${b.n} ata (boş)`, cls: 'blue', fn: () => bakanAta(k) };
+  }), `<p>Bakanlar her gün oyuna girdiklerinde Cumhurbaşkanlığı kasasından <b>${BAKAN_PAY} 💰</b> maaş alır. Atamaları tüm ülke görür.</p>`);
+}
+function bakanAta(k) {
+  const cand = Object.entries(others).filter(([id, o]) => o.name && live(o) && !isCB(id) && !bakanOf(id));
+  if (!cand.length) return toast('Şu an şehirde atanabilecek kimse yok (oyuncu çevrimiçi olmalı)');
+  modal(`${BAKAN[k].e} ${BAKAN[k].n} ata`, cand.slice(0, 40).map(([id, o]) => ({ label: `${esc(o.name)} • ${esc(o.job || '')}`, fn: async () => {
+    try { await set(ref(db, 'city/bakan/' + k), { id, name: o.name, t: now(), by: myId }); } catch (e) { return toast('Atama yapılamadı'); }
+    say(`🏛 Cumhurbaşkanı <b>${esc(ME.name)}</b>, <b>${esc(o.name)}</b>'i <b>${BAKAN[k].n}</b> olarak atadı!`, true, 'ann'); notify(id, `${BAKAN[k].e} Cumhurbaşkanı seni ${BAKAN[k].n} olarak atadı! Günlük maaşın ${BAKAN_PAY} 💰`);
+  } })));
+}
+async function bakanPayday() {
+  const k = bakanOf(myId); if (!k || !ME || bakanPayday.busy) return; const d = today(); if (ME.eko && ME.eko.bpd === d) return; bakanPayday.busy = 1;
+  try { if (!(await cbkTake(BAKAN_PAY))) { ekoSet({ bpd: d }); ME.money += BAKAN_PAY; syncMoney(); hud(); toast(`${BAKAN[k].e} ${BAKAN[k].n} maaşın: +${BAKAN_PAY} 💰`, 5000); } else ekoSet({ bpd: d }); }
+  finally { bakanPayday.busy = 0; }
+}
+cbMenu = (f => function () {
+  f.apply(this, arguments); if (!isCB() || modalEl.style.display === 'none') return;
+  const box = mcard.querySelector('#mitems'); if (!box) return;
+  const add = (html, fn) => { const bt = document.createElement('button'); bt.className = 'mi'; bt.innerHTML = html; bt.onclick = fn; box.insertBefore(bt, box.children[1] || null); };
+  add('🎁 Çekiliş başlat', ckNew); add('🏛 Bakanlar Kurulu', bakanMenu);
+  get(ref(db, 'city/cbpay')).then(s => { const v = Math.floor(s.val() || 0); if (v > 0) add(`💰 Kasa payını al (%2): ${v.toLocaleString('tr')} 💰`, () => { cbPayTake(); closeModal(); }); }).catch(() => { });
+})(cbMenu);
+cumhurInfo = (f => function () {
+  f.apply(this, arguments); const p = mcard.querySelector('p'); if (!p) return;
+  const L = Object.entries(BAKAN).map(([k, b]) => `${b.e} ${b.n}: <b>${BAKANLAR[k] ? esc(BAKANLAR[k].name) : 'boş'}</b>`).join('<br>');
+  p.insertAdjacentHTML('beforeend', '<br>' + L);
+})(cumhurInfo);
+// ---- Çekiliş (ödül: bedava arsa hakkı)
+let CKS = {}, HAK70 = null; const CK_DUR = 24 * 3600e3, CK_MAX = 5;
+const hakN = t => ((ME && ME.eko && ME.eko.hak) || {})[t] || 0;
+const ckActive = () => Object.entries(CKS).filter(([, c]) => c && !c.w && c.end > now());
+function ckNew() {
+  const adm = !!window.AMADM; if (!isCB() && !adm) return;
+  const P = []; const cost = () => P.reduce((a, t) => a + (t === 'ev' ? HOUSE_PRICE : SHOP_PRICE), 0);
+  const show = () => modal('🎁 Çekiliş başlat', [
+    { label: '➕ 🏪 Dükkan ödülü ekle', disabled: P.length >= CK_MAX, keep: true, fn: () => { P.push('dukkan'); show(); } },
+    { label: '➕ 🏠 Ev ödülü ekle', disabled: P.length >= CK_MAX, keep: true, fn: () => { P.push('ev'); show(); } },
+    ...(P.length ? [{ label: '↩️ Son ödülü sil', keep: true, fn: () => { P.pop(); show(); } }] : []),
+    { label: `🎉 Çekilişi başlat (24 saat)${adm ? '' : ` • kasadan ${cost().toLocaleString('tr')} 💰`}`, cls: 'blue', disabled: !P.length || (!adm && cbk() < cost()), fn: async () => {
+      if (!adm) { const e = await cbkTake(cost()); if (e) return toast(e || 'Kasada yeterli para yok'); }
+      const r = push(ref(db, 'cekilis'));
+      try { await set(r, { by: myId, byName: ME.name, adm, p: P, end: now() + CK_DUR, t: now() }); }
+      catch (e) { if (!adm) cbkAdd(cost()); return toast('Çekiliş açılamadı'); }
+      say(`🎁 <b>${esc(ME.name)}</b> çekiliş başlattı! Ödüller: ${P.map((t, i) => `${i + 1}. ${t === 'ev' ? '🏠 Ev' : '🏪 Dükkan'}`).join(', ')}. Katılmak için sol üstteki 🎁'ye dokun!`, true, 'ann');
+    } },
+  ], `<p>Ödüller (sırayla 1., 2., 3.…):<br><b>${P.length ? P.map((t, i) => `${i + 1}. ${t === 'ev' ? '🏠 Ev' : '🏪 Dükkan'}`).join('<br>') : 'henüz yok'}</b></p><p style="font-size:12px;opacity:.85">Kazanan, boş bir arsaya bedava ev/dükkan yapma hakkı kazanır. ${adm ? 'Yönetici çekilişi ücretsizdir.' : 'Ödüllerin bedeli Cumhurbaşkanlığı kasasından düşer.'} En fazla ${CK_MAX} ödül.</p>`);
+  show();
+}
+function ckMenu() {
+  const A = ckActive(), R = Object.entries(CKS).filter(([, c]) => c && c.w).sort((a, b) => b[1].end - a[1].end).slice(0, 3);
+  const items = A.map(([id, c]) => {
+    const j = c.j || {}, inN = Object.keys(j).length, me = !!j[myId], left = c.end - now();
+    return { label: `${me ? '✅ Katıldın' : '🎁 KATIL'} • ${esc(c.byName)} • ${c.p.map(t => t === 'ev' ? '🏠' : '🏪').join('')} • ${inN} kişi • ⏳ ${Math.floor(left / 3600e3)} sa ${Math.floor(left % 3600e3 / 60000)} dk`, cls: me ? 'gray' : 'blue', disabled: me, fn: async () => {
+      try { await set(ref(db, 'cekilis/' + id + '/j/' + myId), ME.name); toast('🎁 Çekilişe katıldın, bol şans! 🍀', 4000); } catch (e) { toast('Katılınamadı'); }
+    } };
+  });
+  const res = R.map(([, c]) => `🏆 ${esc(c.byName)}'in çekilişi: ${(c.w || []).map((w, i) => `${i + 1}. ${esc(w.n)} ${w.t === 'ev' ? '🏠' : '🏪'}`).join(' • ') || 'katılan olmadı'}`).join('<br>');
+  modal('🎁 Çekilişler', items, `${!A.length ? '<p>Şu an açık çekiliş yok.</p>' : ''}${res ? `<p style="font-size:13px">${res}</p>` : ''}${hakN('ev') || hakN('dukkan') ? `<p>🎉 Senin hakların: ${hakN('ev') ? `🏠 ${hakN('ev')} ev ` : ''}${hakN('dukkan') ? `🏪 ${hakN('dukkan')} dükkan` : ''} • Boş bir arsaya git, bedava yap!</p>` : ''}`);
+}
+async function ckDraw(id, c) {
+  const ent = Object.entries(c.j || {}), P = c.p || [];
+  for (let i = ent.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [ent[i], ent[k]] = [ent[k], ent[i]]; }
+  const W = P.slice(0, ent.length).map((t, i) => ({ id: ent[i][0], n: ent[i][1], t }));
+  const res = await runTransaction(ref(db, 'cekilis/' + id + '/w'), x => x ? undefined : (W.length ? W : [{ id: '-', n: '-', t: '-' }])).catch(() => null);
+  if (!res || !res.committed) return;
+  if (!W.length) { if (!c.adm) cbkAdd(P.reduce((a, t) => a + (t === 'ev' ? HOUSE_PRICE : SHOP_PRICE), 0)); return say(`🎁 ${esc(c.byName)}'in çekilişine kimse katılmadı`, true); }
+  if (!c.adm && P.length > W.length) cbkAdd(P.slice(W.length).reduce((a, t) => a + (t === 'ev' ? HOUSE_PRICE : SHOP_PRICE), 0));
+  say(`🎉 ÇEKİLİŞ SONUCU (${esc(c.byName)}): ${W.map((w, i) => `${i + 1}. <b>${esc(w.n)}</b> ${w.t === 'ev' ? '🏠 Ev' : '🏪 Dükkan'}`).join(' • ')}`, true, 'ann');
+  for (const w of W) notify(w.id, `🎉 ÇEKİLİŞTEN ${w.t === 'ev' ? '🏠 EV' : '🏪 DÜKKAN'} KAZANDIN! Boş bir arsaya git, bedava yap`);
+}
+async function ckClaim() {
+  for (const [id, c] of Object.entries(CKS)) {
+    if (!c || !Array.isArray(c.w) || (c.cl && c.cl[myId])) continue;
+    const mine = c.w.filter(w => w.id === myId); if (!mine.length) continue;
+    try { await set(ref(db, 'cekilis/' + id + '/cl/' + myId), now()); } catch (e) { continue; }
+    const h = Object.assign({}, (ME.eko && ME.eko.hak) || {}); for (const w of mine) h[w.t] = (h[w.t] || 0) + 1; ekoSet({ hak: h });
+    modal('🎉 Çekilişi kazandın!', [{ label: 'Harika! 🏃', fn: closeModal }], `<p>${mine.map(w => w.t === 'ev' ? '🏠 Bedava ev hakkı' : '🏪 Bedava dükkan hakkı').join('<br>')}</p><p>Boş (SATILIK) bir arsaya git ve "🎁 Çekiliş hakkınla bedava…" seçeneğine bas.</p>`);
+  }
+}
+// arsa menüsüne bedava hak seçeneği
+plotMenu = (f => function (p) {
+  f.apply(this, arguments); if (modalEl.style.display === 'none' || plots[p.k]) return;
+  const box = mcard.querySelector('#mitems'); if (!box) return;
+  const add = (html, fn) => { const bt = document.createElement('button'); bt.className = 'mi'; bt.style.background = '#1f8f4e'; bt.innerHTML = html; bt.onclick = () => { closeModal(); fn(); }; box.insertBefore(bt, box.firstChild); };
+  if (hakN('dukkan')) add(`🎁 Çekiliş hakkınla BEDAVA dükkan aç (${hakN('dukkan')})`, () => { HAK70 = 'dukkan'; shopNameMenu(p); });
+  if (hakN('ev') && !ME.home) add(`🎁 Çekiliş hakkınla BEDAVA ev yap (${hakN('ev')})`, () => { HAK70 = 'ev'; buyPlot(p, 'ev'); });
+})(plotMenu);
+// çekiliş butonu (sol üst, haber bandının altında)
+const ckBtn = document.createElement('div'); ckBtn.className = 'ui'; ckBtn.textContent = '🎁 Çekiliş';
+ckBtn.style.cssText = 'position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 66px);background:linear-gradient(90deg,#ff4d6d,#ffb703);color:#fff;font:800 12px system-ui,sans-serif;padding:5px 12px;border-radius:14px;z-index:5;display:none;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer';
+ckBtn.onclick = ckMenu; document.body.appendChild(ckBtn);
+function ckTick() {
+  if (!ME) return; const A = ckActive(); ckBtn.style.display = A.length ? '' : 'none';
+  if (A.length) ckBtn.textContent = A.some(([, c]) => c.j && c.j[myId]) ? '🎁 Çekiliş ✅' : '🎁 Çekilişe katıl!';
+  for (const [id, c] of Object.entries(CKS)) if (c && !c.w && c.end <= now() && (!ckTick.d[id] || now() - ckTick.d[id] > 60000)) { ckTick.d[id] = now(); ckDraw(id, c); }
+}
+ckTick.d = {};
+setInterval(ckTick, 5000);
+afterLogin = (f => function () {
+  const r = f.apply(this, arguments);
+  onValue(ref(db, 'city/bakan'), s => { BAKANLAR = s.val() || {}; setTimeout(bakanPayday, 4000); });
+  onValue(query(ref(db, 'cekilis'), orderByChild('t'), limitToLast(10)), s => { CKS = s.val() || {}; ckTick(); setTimeout(ckClaim, 2000); });
+  return r;
+})(afterLogin);
 
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
