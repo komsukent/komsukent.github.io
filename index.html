@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112274';
+const APP_V = '2026112275';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -608,7 +608,7 @@ function saveMe() {
 setInterval(() => {
   if (!ME || ME.sleep) return;
   const d = new Date().toISOString().slice(0, 10); ME.play += 30000; { const pd = { [d]: ((ME.pd || {})[d] || 0) + 30000 }, lim = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10); for (const k in ME.pd || {}) if (k > lim && k !== d) pd[k] = ME.pd[k]; ME.pd = pd; }
-  if (ME.sick) ME.energy = Math.max(0, ME.energy - 1); else ME.energy = Math.min(100, ME.energy + (ME.inv.saat ? 0.5 : 0.25));   // v70: 2 dk'da +1 (saatle 1 dk)
+  if (ME.sick) ME.energy = Math.max(0, ME.energy - 1); else if (ROOM.on || ME.sit != null || (task && task.kind === 'rest' && /^(😴|🌳)/.test(task.label || ''))) ME.energy = Math.min(100, ME.energy + (ME.inv.saat ? 0.5 : 0.25)); else ME.energy = Math.max(0, ME.energy - 0.1);   // v75: gezerken 5 dk'da -1, evde/otururken dolar
   if (!ME.sick && Math.random() < (ME.energy < 30 ? 0.025 : 0.012)) { ME.sick = 1; pub({ sick: 1 }); toast('🤒 Hastalandın! Enerjin düşüyor, hastaneye git', 5000); }
   if (ME.drive) vehWear();
   if (ME.drive && Math.random() < vehBrk()) { const v = ME.veh[ME.drive]; if (v) { v.br = Math.random() < 0.5 ? 'motor' : 'lastik'; toast(`💥 ${VEH[v.t].n} bozuldu! (${v.br === 'motor' ? 'motor arızası → Tamirci' : 'lastik patladı → Lastikçi'}) Sanayiye götür`, 5500); ME.drive = null; pub({ drive: null }); } }
@@ -1261,7 +1261,7 @@ async function buyPlot(p, type, shop, shopType) {
   const price = free ? 0 : type === 'ev' ? HOUSE_PRICE : shopPrice();
   if (!free && type !== 'ev' && shopWait() > 0) { toast(`⏳ Ayda 1 dükkan açabilirsin. ${Math.ceil(shopWait() / 864e5)} gün sonra`); return; }
   if (ME.money < price) { toast(`Para yetmiyor 😅 ${price - Math.floor(ME.money)} 💰 daha lazım`); return; }
-  const val = { id: myId, name: ME.name, color: ME.color, type, pp: price }; if (shop) Object.assign(val, { shop, shopType, price: 20 });
+  const val = { id: myId, name: ME.name, color: ME.color, type, pp: price, bs: now(), bt: type === 'ev' ? INSA.ev : INSA.dukkan }; if (shop) Object.assign(val, { shop, shopType, price: 20 });
   const res = await runTransaction(ref(db, 'plots2/' + p.k), cur => cur ? undefined : val);
   if (!res.committed) { toast('Biri senden önce aldı 😬'); get(ref(db, 'plots2/' + p.k)).then(x => { plots[p.k] = x.val(); refreshPlots(); }).catch(() => { }); return; }
   plots[p.k] = val; refreshPlots();
@@ -5145,7 +5145,7 @@ async function mulkOutTick() {
 async function kkAptBuild(p) {
   if (ME.job !== 'Müteahhit') return toast('Apartmanı sadece müteahhitler dikebilir');
   if (ME.money < APT_PRICE) return toast('Para yetmiyor');
-  const val = { id: myId, name: ME.name, color: ME.color, type: 'apt', fl: ME.name };
+  const val = { id: myId, name: ME.name, color: ME.color, type: 'apt', fl: ME.name, bs: now(), bt: INSA.apt };
   await update(ref(db, 'apt/' + p.k), { d1: { id: myId, n: ME.name }, d2: { id: myId, n: ME.name }, d3: { id: myId, n: ME.name }, d4: { id: myId, n: ME.name } }).catch(() => { });
   const res = await runTransaction(ref(db, 'plots2/' + p.k), cur => cur ? undefined : val);
   if (!res.committed) return toast('Biri senden önce aldı 😬');
@@ -5384,7 +5384,7 @@ function fishGo() {
   if (!(B.y > 0)) return toast('🪱 Yemin bitti! Barınaktan yem al');
   if (ME.energy < 3) return toast('Çok yorgunsun 😴');
   const s = now(), b = Math.round(((B.o >= 2 ? 3200 : 4800) + Math.random() * 3500) * (kkRain() ? 0.7 : 1)), w = B.o >= 2 ? 2600 : 2000;
-  B.y--; ME.energy -= 3; hud(); balSave();
+  B.y--; ME.energy = Math.max(0, ME.energy - 5); hud(); balSave();   // v75: balık tutmak yorar
   ME.fishing = { s, b, w, spot }; ME.fish = s + b + w; ME.fs = s; ME.fb = b; ME.fsp = spot;
   pub({ fish: ME.fish, fs: s, fb: b, fsp: spot }); target = null;
 }
@@ -5475,28 +5475,28 @@ function tourLeave() {
 const STG = { x: 109, z: 131.8 };
 const nearStage = () => ME && onFalez() && Math.hypot(ME.x / T - STG.x, ME.y / T - STG.z) < 4.5;
 // ---------- KİRA ----------
-let KIRA = {}, EMLAK = {};
+let KIRA = {}, EMLAK = {}; const KIRA_AY = 30 * 864e5;   // v75: kira aylık (30 gerçek gün)
 const kiraKey = (k, d) => d ? k + '_' + d : k;
 function kiraMine() { return Object.entries(KIRA).filter(([, v]) => v && v.u === myId); }
 function kiraTick() {
   for (const [key, v] of kiraMine()) {
     if (!(v.nx < now())) continue;
-    if (ME.money >= v.p) { ME.money -= v.p; hud(); saveMe(); payBig(v.o, v.p); update(ref(db, 'kira/' + key), { nx: v.nx + 864e5 }).catch(() => { }); notify(v.o, `🔑 ${ME.name} günlük kirasını ödedi +${v.p} 💰`); toast(`🔑 Günlük kira ödendi: ${v.p} 💰`); }
+    if (ME.money >= v.p) { const vg = Math.round(v.p * 0.1); ME.money -= v.p; hud(); saveMe(); payBig(v.o, v.p - vg); cbkAdd(vg); update(ref(db, 'kira/' + key), { nx: v.nx + KIRA_AY }).catch(() => { }); notify(v.o, `🔑 ${ME.name} aylık kirasını ödedi +${(v.p - vg).toLocaleString('tr')} 💰 (%10 kira vergisi düşüldü)`); toast(`🔑 Aylık kira ödendi: ${v.p.toLocaleString('tr')} 💰`); }
     else { update(ref(db, 'kira/' + key), { u: null, un: null, nx: null }).catch(() => { }); notify(v.o, `🔑 ${ME.name} kirayı ödeyemedi, ev boşaldı`); toast('🔑 Kirayı ödeyemedin, evden çıkarıldın 😢', 5000); if (ME.home === key.split('_').slice(0, 2).join('_')) { ME.home = null; kkFixMine(); } }
   }
 }
 async function kiraRent(key, v) {
   if (ME.money < v.p) return toast('Para yetmiyor');
-  const r = await runTransaction(ref(db, 'kira/' + key), c => c && !c.u && c.o !== myId ? Object.assign(c, { u: myId, un: ME.name, nx: now() + 864e5 }) : undefined).catch(() => null);
+  const r = await runTransaction(ref(db, 'kira/' + key), c => c && !c.u && c.o !== myId ? Object.assign(c, { u: myId, un: ME.name, nx: now() + KIRA_AY }) : undefined).catch(() => null);
   if (!r || !r.committed) return toast('Bu ev artık kiralık değil');
-  ME.money -= v.p; hud(); saveMe(); payBig(v.o, v.p); notify(v.o, `🔑 ${ME.name} evini kiraladı! +${v.p} 💰 (her gün ödenecek)`);
+  const vg = Math.round(v.p * 0.1); ME.money -= v.p; hud(); saveMe(); payBig(v.o, v.p - vg); cbkAdd(vg); notify(v.o, `🔑 ${ME.name} evini kiraladı! +${(v.p - vg).toLocaleString('tr')} 💰 (ilk ay, %10 vergi düşüldü • her 30 günde bir ödenecek)`);
   if (!ME.home) { ME.home = v.k; saveMe(); }
-  say(`🔑 <b>${esc(ME.name)}</b>, <b>${esc(v.on)}</b>'in evine kiracı oldu`, true); toast('🔑 Hayırlı olsun! Kira her gün otomatik ödenir', 4500);
+  say(`🔑 <b>${esc(ME.name)}</b>, <b>${esc(v.on)}</b>'in evine kiracı oldu`, true); toast('🔑 Hayırlı olsun! Kira her 30 günde bir otomatik ödenir', 4500);
 }
 function kiraOwnerItems(L, k, d, label) {
   const key = kiraKey(k, d), v = KIRA[key];
-  if (!v) L.push({ label: `🔑 ${label} kiraya ver`, fn: () => priceAsk(`🔑 ${label} için günlük kira`, 100, p => { set(ref(db, 'kira/' + key), { o: myId, on: ME.name, p: Math.min(1000, p), k, d: d || null, t: now() }).then(() => { closeModal(); toast('🔑 Kiraya verildi! Kiracı çıkınca haber veririz'); }); }) });
-  else L.push({ label: `🔑 ${label}: ${v.u ? `kiracı ${esc(v.un)} • ${v.p} 💰/gün` : `kiralık • ${v.p} 💰/gün`}`, right: 'kaldır', fn: () => { if (confirm('Kira ilanı / kiracı kaldırılsın mı?')) { remove(ref(db, 'kira/' + key)); if (v.u) notify(v.u, `🔑 ${ME.name} kira sözleşmesini bitirdi`); } } });
+  if (!v) L.push({ label: `🔑 ${label} kiraya ver`, fn: () => priceAsk(`🔑 ${label} için AYLIK kira (serbest piyasa, istediğin fiyat)`, 3000, p => { set(ref(db, 'kira/' + key), { o: myId, on: ME.name, p: Math.max(1, Math.round(p)), k, d: d || null, t: now(), ay: 1 }).then(() => { closeModal(); toast('🔑 Kiraya verildi! Kiracı çıkınca haber veririz'); }); }) });
+  else L.push({ label: `🔑 ${label}: ${v.u ? `kiracı ${esc(v.un)} • ${v.p} 💰/ay` : `kiralık • ${v.p} 💰/ay`}`, right: 'kaldır', fn: () => { if (confirm('Kira ilanı / kiracı kaldırılsın mı?')) { remove(ref(db, 'kira/' + key)); if (v.u) notify(v.u, `🔑 ${ME.name} kira sözleşmesini bitirdi`); } } });
 }
 // ---------- EMLAK İLANLARI ----------
 function emlakValid(key, v) { if (!v) return false; if (v.d) { const f = (APT[v.k] || {})[v.d]; return f && f.id === v.o; } return plots[v.k] && plots[v.k].id === v.o; }
@@ -5576,7 +5576,7 @@ function kk10Acts(L, b, t) {
     for (const key of keys) {
       const v = KIRA[key]; if (!v || v.o === myId) continue;
       if (v.u === myId) L.push({ label: '😴 Kiraladığın evde dinlen', disabled: ME.energy >= 100, fn: () => startTask('rest', REST_MS, () => nearPlot(p, 30), () => { ME.energy = 100; hud(); saveMe(); toast('😴 Dinlendin!'); }, '😴 Dinleniyor') }, { label: '🔑 Kirayı bırak', fn: () => { if (confirm('Evden çıkılsın mı?')) { update(ref(db, 'kira/' + key), { u: null, un: null, nx: null }); notify(v.o, `🔑 ${ME.name} evinden çıktı`); } } });
-      else if (!v.u) L.push({ label: `🔑 Kirala${v.d ? ` (${v.d.slice(1)}. daire)` : ''} • ${v.p} 💰/gün`, cls: 'blue', disabled: ME.money < v.p, fn: () => kiraRent(key, v) });
+      else if (!v.u) L.push({ label: `🔑 Kirala${v.d ? ` (${v.d.slice(1)}. daire)` : ''} • ${v.p} 💰/ay`, cls: 'blue', disabled: ME.money < v.p, fn: () => kiraRent(key, v) });
     }
     const ev = Object.entries(EMLAK).find(([key, v]) => v.k === p.k && v.o !== myId && emlakValid(key, v));
     if (ev) L.push({ label: `🏷 Satılık: ${ev[1].d ? ev[1].d.slice(1) + '. daire ' : ''}${ev[1].p.toLocaleString('tr')} 💰`, cls: 'blue', fn: emlakMenu });
@@ -6315,6 +6315,7 @@ function rHit(x, z) {
 }
 function roomEnter(type, key, meta = {}) {
   if (ME.wanted > now()) { toast('🚨 Aranıyorsun, içeri giremezsin!'); return; }
+  { const pk = String(key || '').split('_').slice(0, 2).join('_'), o = plots[pk] || plots[key]; if (o && insaStage(o) >= 0) { toast(`🏗 Bina daha inşaat halinde • ${insaLeft(o)} sonra bitecek`); return; } }
   if (!renderer || !THREE || !RTYPE[type]) return;
   if (ROOM.on) roomClose();
   if (ME.sit != null || ME.trib) kkStand();
@@ -10221,7 +10222,7 @@ async function kkBuy(p) {
   const pes = Math.ceil(HOUSE_PRICE * KK_PES), kal = Math.round((HOUSE_PRICE - pes) * (1 + KK_FAIZ)), g = Math.ceil(kal / KK_GUN);
   if (!confirm(`🏦 Konut kredisi\n\nPeşinat: ${pes.toLocaleString('tr')} 💰\nKalan: ${kal.toLocaleString('tr')} 💰 (%15 faiz dahil)\nTaksit: ${KK_GUN} gün boyunca günde ${g} 💰 (faturalarla birlikte kesilir)\n\nÖdenmezse ${HACIZ_GUN} gün sonra ev haczedilir. Onaylıyor musun?`)) return;
   if (ME.home || ekoKK() || ME.money < pes) return toast('Şu an kredi alamazsın');
-  const val = { id: myId, name: ME.name, color: ME.color, type: 'ev', pp: HOUSE_PRICE, kk: 1 };
+  const val = { id: myId, name: ME.name, color: ME.color, type: 'ev', pp: HOUSE_PRICE, kk: 1, bs: now(), bt: INSA.ev };
   const res = await runTransaction(ref(db, 'plots2/' + p.k), cur => cur ? undefined : val).catch(() => null);
   if (!res || !res.committed) { toast('Biri senden önce aldı 😬'); return; }
   plots[p.k] = val; refreshPlots(); ME.money -= pes; ME.home = p.k; hud(); saveMe(); closeModal();
@@ -10430,6 +10431,46 @@ afterLogin = (f => function () {
   onValue(query(ref(db, 'cekilis'), orderByChild('t'), limitToLast(10)), s => { CKS = s.val() || {}; ckTick(); setTimeout(ckClaim, 2000); });
   return r;
 })(afterLogin);
+
+
+// ================= v75: İNŞAAT SÜRELERİ (gerçek zaman, kademeli) • EĞLENCE ENERJİ YER =================
+const INSA = { ev: 10 * 60e3, dukkan: 15 * 60e3, apt: 40 * 60e3, villa: 30 * 60e3, mvilla: 45 * 60e3, market: 40 * 60e3, kat: 5 * 60e3 };
+function insaStage(o) { if (!o || !o.bs || !o.bt) return -1; const k = (now() - o.bs) / o.bt; return k >= 1 ? -1 : Math.max(0, Math.min(3, Math.floor(k * 4))); }
+function insaLeft(o) { const ms = Math.max(0, o.bs + o.bt - now()), m = Math.ceil(ms / 60e3); return m >= 60 ? `${Math.floor(m / 60)} sa ${m % 60} dk` : `${m} dk`; }
+const INSA_ST = ['🧱 Temel atılıyor', '🏗 Kaba inşaat', '🏗 Çatı yapılıyor', '🎨 Boya & bitiş'];
+function insaDraw(o, p, g, cx, cz, st) {
+  const w = Math.min(p.w, p.h) * 0.8, full = o.type === 'apt' ? 5.5 : o.type === 'ev' ? 2.4 : 2.2;
+  box(p.w * 0.92, 0.12, p.h * 0.92, '#9e9e9e', cx, 0.06, cz, g);                                  // temel
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.08, 0.5, 0.08, '#f39c12', cx + sx * w / 2, 0.3, cz + sz * w / 2, g);   // kazık
+  if (st >= 1) { const h = st === 1 ? full * 0.5 : full; box(w * 0.9, h, w * 0.9, '#b0b4b8', cx, 0.12 + h / 2, cz, g); }   // kaba beton
+  if (st >= 2) { const r = box(w * 1.02, 0.35, w * 1.02, '#8d6e63', cx, 0.12 + full + 0.17, cz, g); }
+  if (st === 3) { box(w * 0.92, full * 0.98, w * 0.92, o.color || '#e0c9a6', cx, 0.12 + full / 2, cz, g); }
+  if (st >= 1) {   // iskele
+    const sh = full + 0.4;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.06, sh, 0.06, '#d35400', cx + sx * (w / 2 + 0.25), sh / 2, cz + sz * (w / 2 + 0.25), g, false);
+    for (let y = 0.6; y < sh; y += 0.7) { box(w + 0.5, 0.04, 0.06, '#d35400', cx, y, cz + w / 2 + 0.25, g, false); box(0.06, 0.04, w + 0.5, '#d35400', cx + w / 2 + 0.25, y, cz, g, false); }
+  }
+  if (st >= 1 && st <= 2) {   // vinç
+    const vx = cx - w / 2 - 0.9, vz = cz - w / 2, vh = full + 2.2;
+    box(0.22, vh, 0.22, '#f1c40f', vx, vh / 2, vz, g); box(3.2, 0.16, 0.16, '#f1c40f', vx + 1.2, vh, vz, g); box(0.03, 1.2, 0.03, '#333', vx + 2.4, vh - 0.6, vz, g, false);
+  }
+  const lb = makeLabel(); lb.innerHTML = `<span class="nm${o.id === myId ? ' me' : ''}">${INSA_ST[st]} • ${esc(o.shop || o.name)} • ⏳ ${insaLeft(o)}</span>`; lb._p = [cx, full + 1.2, cz]; return lb;
+}
+setInterval(() => { if (THREE && Object.values(plots).some(o => o && o.bs && o.bt && now() < o.bs + o.bt + 3000)) refreshPlotsSafe(); }, 15000);
+function refreshPlotsSafe() { try { for (const k in plotObjs) { const o = plots[k]; if (o && o.bs && plotObjs[k].label && plotObjs[k].key.endsWith('|' + insaStage(o))) { const st = insaStage(o); if (st >= 0) plotObjs[k].label.innerHTML = `<span class="nm${o.id === myId ? ' me' : ''}">${INSA_ST[st]} • ${esc(o.shop || o.name)} • ⏳ ${insaLeft(o)}</span>`; } } refreshPlots(); } catch (e) { } }
+buyAtShop = (f => async function (k) { const o = plots[k]; if (o && insaStage(o) >= 0) return toast(`🏗 Dükkan daha inşaat halinde • ${insaLeft(o)} sonra açılacak`); return f.apply(this, arguments); })(buyAtShop);
+// eğlence enerji yer: plaj, maç izleme, halı saha artık enerji kazandırmaz, harcatır
+const FUN_E = { '🏖': 12, '🎟': 10, '⚽': 15 };
+startTask = (f => function (kind, ms, where, done, label) {
+  const lb = String(label || ''), fk = Object.keys(FUN_E).find(k => lb.startsWith(k));
+  if (kind === 'rest' && fk && ME) {
+    if (ME.energy < FUN_E[fk]) return toast(`😴 Çok yorgunsun (${FUN_E[fk]}⚡ lazım). Önce bir şeyler ye ya da dinlen`);
+    const d0 = done; done = function () { const e0 = ME.energy, r = d0.apply(this, arguments); ME.energy = Math.max(0, Math.min(e0, ME.energy) - FUN_E[fk]); hud(); toast(`🎉 Eğlendin! -${FUN_E[fk]}⚡`); return r; };
+    return f.call(this, 'fun', ms, where, done, label);
+  }
+  if (kind === 'rest' && /^😴/.test(lb) && ME && ME.home && insaStage(plots[ME.home]) >= 0) return toast(`🏗 Evin daha inşaat halinde • ${insaLeft(plots[ME.home])} sonra bitecek`);
+  return f.call(this, kind, ms, where, done, label);
+})(startTask);
 
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
@@ -10770,11 +10811,12 @@ const SATILIK_TEX = () => SATILIK_TEX.t || (SATILIK_TEX.t = (() => {
 function refreshPlots() {
   if (!THREE) return;
   PLOTS.forEach(p => {
-    const own = plots[p.k]; const key = own ? JSON.stringify(own) : '-';
+    const own = plots[p.k]; const ist = own ? insaStage(own) : -1; const key = own ? JSON.stringify(own) + '|' + ist : '-';
     const cur = plotObjs[p.k]; if (cur && cur.key === key) return;
     if (cur) { plotGroup.remove(cur.obj); if (cur.label) cur.label.remove(); }
     const g = new THREE.Group(); const cxP = p.x + p.w / 2, czP = p.y + p.h / 2; let label = null;
-    if (!own) {
+    if (own && ist >= 0) { label = insaDraw(own, p, g, cxP, czP, ist); }
+    else if (!own) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), new THREE.MeshLambertMaterial({ map: SATILIK_TEX() }));
       m.rotation.x = -Math.PI / 2; m.position.set(cxP, 0.03, czP); m.receiveShadow = true; g.add(m);
     } else if (own.type === 'ev') {
