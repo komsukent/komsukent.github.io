@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112275';
+const APP_V = '2026112276';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -5475,7 +5475,7 @@ function tourLeave() {
 const STG = { x: 109, z: 131.8 };
 const nearStage = () => ME && onFalez() && Math.hypot(ME.x / T - STG.x, ME.y / T - STG.z) < 4.5;
 // ---------- KİRA ----------
-let KIRA = {}, EMLAK = {}; const KIRA_AY = 30 * 864e5;   // v75: kira aylık (30 gerçek gün)
+let KIRA = {}, EMLAK = {}; const KIRA_AY = 30 * DAY_MS;   // v76: kira oyun ayına göre (30 oyun günü = 30 gerçek saat)
 const kiraKey = (k, d) => d ? k + '_' + d : k;
 function kiraMine() { return Object.entries(KIRA).filter(([, v]) => v && v.u === myId); }
 function kiraTick() {
@@ -5489,13 +5489,13 @@ async function kiraRent(key, v) {
   if (ME.money < v.p) return toast('Para yetmiyor');
   const r = await runTransaction(ref(db, 'kira/' + key), c => c && !c.u && c.o !== myId ? Object.assign(c, { u: myId, un: ME.name, nx: now() + KIRA_AY }) : undefined).catch(() => null);
   if (!r || !r.committed) return toast('Bu ev artık kiralık değil');
-  const vg = Math.round(v.p * 0.1); ME.money -= v.p; hud(); saveMe(); payBig(v.o, v.p - vg); cbkAdd(vg); notify(v.o, `🔑 ${ME.name} evini kiraladı! +${(v.p - vg).toLocaleString('tr')} 💰 (ilk ay, %10 vergi düşüldü • her 30 günde bir ödenecek)`);
+  const vg = Math.round(v.p * 0.1); ME.money -= v.p; hud(); saveMe(); payBig(v.o, v.p - vg); cbkAdd(vg); notify(v.o, `🔑 ${ME.name} evini kiraladı! +${(v.p - vg).toLocaleString('tr')} 💰 (ilk ay, %10 vergi düşüldü • her oyun ayında ödenecek)`);
   if (!ME.home) { ME.home = v.k; saveMe(); }
-  say(`🔑 <b>${esc(ME.name)}</b>, <b>${esc(v.on)}</b>'in evine kiracı oldu`, true); toast('🔑 Hayırlı olsun! Kira her 30 günde bir otomatik ödenir', 4500);
+  say(`🔑 <b>${esc(ME.name)}</b>, <b>${esc(v.on)}</b>'in evine kiracı oldu`, true); toast('🔑 Hayırlı olsun! Kira her oyun ayında (30 oyun günü ≈ 30 saat) otomatik ödenir', 4500);
 }
 function kiraOwnerItems(L, k, d, label) {
   const key = kiraKey(k, d), v = KIRA[key];
-  if (!v) L.push({ label: `🔑 ${label} kiraya ver`, fn: () => priceAsk(`🔑 ${label} için AYLIK kira (serbest piyasa, istediğin fiyat)`, 3000, p => { set(ref(db, 'kira/' + key), { o: myId, on: ME.name, p: Math.max(1, Math.round(p)), k, d: d || null, t: now(), ay: 1 }).then(() => { closeModal(); toast('🔑 Kiraya verildi! Kiracı çıkınca haber veririz'); }); }) });
+  if (!v) L.push({ label: `🔑 ${label} kiraya ver`, fn: () => priceAsk(`🔑 ${label} için AYLIK kira (1 oyun ayı ≈ 30 saat • serbest fiyat)`, 3000, p => { set(ref(db, 'kira/' + key), { o: myId, on: ME.name, p: Math.max(1, Math.round(p)), k, d: d || null, t: now(), ay: 1 }).then(() => { closeModal(); toast('🔑 Kiraya verildi! Kiracı çıkınca haber veririz'); }); }) });
   else L.push({ label: `🔑 ${label}: ${v.u ? `kiracı ${esc(v.un)} • ${v.p} 💰/ay` : `kiralık • ${v.p} 💰/ay`}`, right: 'kaldır', fn: () => { if (confirm('Kira ilanı / kiracı kaldırılsın mı?')) { remove(ref(db, 'kira/' + key)); if (v.u) notify(v.u, `🔑 ${ME.name} kira sözleşmesini bitirdi`); } } });
 }
 // ---------- EMLAK İLANLARI ----------
