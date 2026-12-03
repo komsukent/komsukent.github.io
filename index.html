@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112278';
+const APP_V = '2026112279';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -9415,7 +9415,7 @@ adSlots = function () {
   S.push({ n: 'AVM dev ekran', k: 'wall', lit: 1, x: A.x + A.w / 2, z: A.y + A.h + 0.08, y: 4.9, w: 6, h: 2.5, ry: 0 });
   L('Şehre giriş • Hastane', H.x - 1.75, bb(H) - 1.3, 4.2, 2.0, 3.6);
   L('Sahil', 117.6, 47, 4.8, 2.3, 3.9);
-  L('Lunapark girişi', 15.5, 237.2, 5.2, 2.4, 3.9);   // v78: Falez Kafe panosu villaların arkasında kalmasın diye lunapark kapısına taşındı
+  L('Lunapark girişi', 16, 235.9, 5.2, 2.4, 3.9);   // v78: Falez Kafe panosu villaların arkasında kalmasın diye lunapark kapısına taşındı
   const nz = STZ - SPZ - SOUT - 0.6, sz = STZ + SPZ + SOUT + 0.6, hy = SROWS * SRH + 3;
   const rz = SOUT - 1.2, ry2 = SROWS * SRH + 4.55 + 0.5 + 1.6;   // çatının dış kenarına oturan dev panolar
   S.push({ n: 'Stadyum kuzey (dev)', k: 'big', lit: 1, x: STX - 9, z: STZ - SPZ - rz, y: ry2, w: 8, h: 3.2, ry: 0 }, { n: 'Stadyum güney (dev)', k: 'big', lit: 1, x: STX - 13, z: STZ + SPZ + rz, y: ry2, w: 8, h: 3.2, ry: 0 });
@@ -10579,100 +10579,252 @@ ekoBill = (f => function () { const b = f.apply(this, arguments), vl = myVilla()
 afterLogin = (f => function () { const r = f.apply(this, arguments); onValue(ref(db, 'villa'), s => { VILLAS = s.val() || {}; villaRefresh(); }); return r; })(afterLogin);
 setInterval(() => { if (THREE && scene) villaRefresh(); }, 15000);
 
-// ================= v78: LUNAPARK (devletin) • gelirin %5'i banka kasasına (yönetici) • eğlence enerji yer =================
-const LP = { x0: -20, x1: 36, z0: 238, z1: 262 };
+// ================= v79: LUNAPARK 2 • gerçekçi oyuncaklar • gerçekten binme • birinci şahıs kamera • pist tel örgüsü =================
+const LP = { x0: -22, x1: 40, z0: 236.6, z1: 252.6 };
 const LPR = {
-  dolap: { n: 'Dönme dolap', e: '🎡', p: 120, en: 15, ms: 25000, x: -9, z: 250, r: 7 },
-  tren: { n: 'Hız treni', e: '🎢', p: 200, en: 25, ms: 20000, x: 23, z: 250, r: 10 },
-  carp: { n: 'Çarpışan arabalar', e: '🚗', p: 150, en: 20, ms: 20000, x: 4, z: 255.5, r: 6 },
-  karinca: { n: 'Atlı karınca', e: '🎠', p: 80, en: 10, ms: 20000, x: 4, z: 243.5, r: 4 },
-  balon: { n: 'Balon patlatma', e: '🎯', p: 60, en: 8, ms: 12000, x: -17, z: 241, r: 2.5 },
+  dolap: { n: 'Dönme dolap', e: '🎡', p: 120, en: 15, ms: 60000, x: -11, z: 244.6, r: 7.5, seats: 12 },
+  tren: { n: 'Hız treni', e: '🎢', p: 200, en: 25, ms: 45000, x: 25, z: 244.6, r: 13, seats: 8 },
+  carp: { n: 'Çarpışan arabalar', e: '🚗', p: 150, en: 20, ms: 45000, x: 2.5, z: 241, r: 5.5, seats: 6 },
+  karinca: { n: 'Atlı karınca', e: '🎠', p: 80, en: 10, ms: 45000, x: 3, z: 248.6, r: 3.6, seats: 8 },
+  balon: { n: 'Balon patlatma', e: '🎯', p: 60, en: 8, ms: 12000, x: -19.5, z: 239.5, r: 2.5, seats: 0 },
 };
 const LPF = { pamuk: { n: 'Pamuk şeker', e: '🍭', p: 45, en: 12 }, misir: { n: 'Patlamış mısır', e: '🍿', p: 40, en: 10 }, elma: { n: 'Elma şekeri', e: '🍎', p: 50, en: 12 } };
-const LPS = { x: -17, z: 247.5 };   // yiyecek standı
+const LPS = { x: -19.5, z: 249.5 };
+const RWF = { x0: 1.5, x1: 98.5, z0: 254.4, z1: 264 };   // pist tel örgüsü
 STOPS.push({ n: 'Lunapark', x: 8, y: 235.4, r: 0 });
-const LPA = { done: 0, wheel: null, gond: [], kar: null, horses: [], cars: [], cart: [], curve: null };
+blocked = (f => function (x, y) { const gx = x / T, gy = y / T; if (gx > RWF.x0 && gx < RWF.x1 && gy > RWF.z0 && gy < RWF.z1) return true; return f.apply(this, arguments); })(blocked);
+const LPA = { done: 0, wheel: null, gond: [], kar: null, horses: [], cars: [], cart: [], curve: null, tab: null, P: 1, L: 1 };
+const LPC = ['#e74c3c', '#f1c40f', '#2ecc71', '#3498db', '#9b59b6', '#e67e22'];
+const sstep = k => k * k * (3 - 2 * k);
+function cHeight(s) {   // hız treni yükseklik profili (0..1)
+  const K = [[0, 1.3], [0.07, 1.3], [0.27, 9.2], [0.3, 9.2], [0.39, 1.2], [0.49, 5.6], [0.58, 1.4], [0.67, 4.3], [0.75, 1.3], [0.83, 3.1], [0.92, 1.3], [1, 1.3]];
+  for (let i = 1; i < K.length; i++) if (s <= K[i][0]) { const a = K[i - 1], b = K[i]; return a[1] + (b[1] - a[1]) * sstep((s - a[0]) / (b[0] - a[0])); }
+  return 1.3;
+}
+function lpChain(g, x, z, len, h) { }
 function lp3D() {
   if (LPA.done || !THREE || !scene) return; LPA.done = 1;
-  const g = new THREE.Group(); scene.add(g);
+  const g = new THREE.Group(); scene.add(g); LPA.g = g;
   const cx = (LP.x0 + LP.x1) / 2, cz = (LP.z0 + LP.z1) / 2;
-  box(LP.x1 - LP.x0, 0.06, LP.z1 - LP.z0, '#f6ddcc', cx, 0.035, cz, g, false);
-  for (let x = LP.x0 + 2; x < LP.x1; x += 4) box(0.06, 0.07, LP.z1 - LP.z0 - 1, '#f5b7b1', x, 0.04, cz, g, false);
-  // çit + kapı
-  for (const z of [LP.z0, LP.z1]) for (let x = LP.x0; x <= LP.x1; x += 1.5) box(0.08, 0.6, 0.08, '#ffffff', x, 0.3, z, g, false);
-  for (const x of [LP.x0, LP.x1]) for (let z = LP.z0; z <= LP.z1; z += 1.5) box(0.08, 0.6, 0.08, '#ffffff', x, 0.3, z, g, false);
-  const GX = 8; box(0.5, 4.2, 0.5, '#e74c3c', GX - 3, 2.1, LP.z0, g); box(0.5, 4.2, 0.5, '#e74c3c', GX + 3, 2.1, LP.z0, g);
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 1.3), new THREE.MeshBasicMaterial({ map: signTex('🎡 KOMŞUKENT LUNAPARK', '#ffd23f', '#c0392b', 1024, 196) })); sg.position.set(GX, 4.6, LP.z0 + 0.06); g.add(sg);
-  const sg2 = sg.clone(); sg2.rotation.y = Math.PI; sg2.position.z = LP.z0 - 0.06; g.add(sg2);
-  // dönme dolap
-  const D = LPR.dolap, HY = 7.6, R = 6;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = box(0.25, HY + 0.6, 0.25, '#bdc3c7', D.x + sx * 2.4, HY / 2, D.z + sz * 0.9, g); l.rotation.z = sx * 0.3; l.rotation.x = -sz * 0.1; }
+  box(LP.x1 - LP.x0, 0.06, LP.z1 - LP.z0, '#f2d7b6', cx, 0.035, cz, g, false);
+  for (let x = LP.x0 + 1; x < LP.x1; x += 2) for (let z = LP.z0 + 1; z < LP.z1; z += 2) if (((x + z) | 0) % 4 === 0) box(1.9, 0.07, 1.9, '#f5c6a5', x, 0.04, z, g, false);
+  // çit + kapı + ışıklı kemer
+  const fen = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.5); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; if (z0 === LP.z0 && z1 === LP.z0 && Math.abs(x - 8) < 3.2) continue; box(0.1, 1.0, 0.1, '#ecf0f1', x, 0.5, z, g, false); } const r = box(Math.hypot(x1 - x0, z1 - z0), 0.06, 0.06, '#e74c3c', (x0 + x1) / 2, 0.95, (z0 + z1) / 2, g, false); r.rotation.y = -Math.atan2(z1 - z0, x1 - x0); };
+  fen(LP.x0, LP.z0, LP.x1, LP.z0); fen(LP.x0, LP.z1, LP.x1, LP.z1); fen(LP.x0, LP.z0, LP.x0, LP.z1); fen(LP.x1, LP.z0, LP.x1, LP.z1);
+  const GX = 8; for (const sx of [-1, 1]) { cyl(0.35, 0.4, 5, '#c0392b', GX + sx * 3, 2.5, LP.z0, g, 12); const tp = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8), mat('#f1c40f')); tp.position.set(GX + sx * 3, 5.3, LP.z0); g.add(tp); }
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(3, 0.22, 8, 24, Math.PI), mat('#e74c3c')); arch.position.set(GX, 4.4, LP.z0); g.add(arch);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.15), new THREE.MeshBasicMaterial({ map: signTex('🎡 KOMŞUKENT LUNAPARK', '#ffd23f', '#c0392b', 1024, 184) })); sg.position.set(GX, 4.3, LP.z0 + 0.12); g.add(sg);
+  const sg2 = sg.clone(); sg2.rotation.y = Math.PI; sg2.position.z = LP.z0 - 0.12; g.add(sg2);
+  LPA.bulbs = []; const bm = new THREE.MeshBasicMaterial({ color: '#fff3b0' });
+  for (let i = 0; i <= 16; i++) { const a = Math.PI * i / 16, b = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), bm); b.position.set(GX + Math.cos(a) * 3.3, 4.4 + Math.sin(a) * 3.3, LP.z0 + 0.15); g.add(b); }
+  // ---------- DÖNME DOLAP ----------
+  const D = LPR.dolap, HY = 8.4, R = 6.6; LPA.HY = HY; LPA.R = R;
+  box(5.5, 0.35, 4.2, '#95a5a6', D.x, 0.18, D.z, g); for (let k = 0; k < 3; k++) box(1.6, 0.18, 0.4, '#7f8c8d', D.x, 0.09 + k * 0.12, D.z + 2.2 + k * 0.35, g, false);
+  const steel = mat('#dfe6e9');
+  for (const sz of [-1, 1]) for (const sx of [-1, 1]) { const l = box(0.3, HY + 0.9, 0.3, '', D.x + sx * 2.1, HY / 2, D.z + sz * 1.5, g, true, steel); l.rotation.z = sx * 0.26; l.rotation.x = -sz * 0.1; }
+  for (const sz of [-1, 1]) { box(4.6, 0.16, 0.16, '', D.x, HY * 0.4, D.z + sz * 1.45, g, false, steel); box(3.0, 0.16, 0.16, '', D.x, HY * 0.7, D.z + sz * 1.3, g, false, steel); }
   const wheel = new THREE.Group(); wheel.position.set(D.x, HY, D.z); g.add(wheel); LPA.wheel = wheel;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.12, 6, 40), mat('#ecf0f1')); wheel.add(ring);
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(R * 0.55, 0.08, 6, 30), mat('#f39c12')); wheel.add(ring2);
-  const cols = ['#e74c3c', '#f1c40f', '#2ecc71', '#3498db', '#9b59b6', '#e67e22'];
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, sp = box(0.08, R, 0.08, '#ecf0f1', Math.cos(a) * R / 2, Math.sin(a) * R / 2, 0, wheel, false); sp.rotation.z = a - Math.PI / 2; }
-  for (let i = 0; i < 12; i++) { const gd = new THREE.Group(); box(0.9, 0.75, 0.8, cols[i % 6], 0, -0.55, 0, gd); box(1.0, 0.1, 0.9, '#ffffff', 0, -0.13, 0, gd, false); g.add(gd); LPA.gond.push(gd); }
-  box(0.5, 0.5, 2.2, '#7f8c8d', D.x, HY, D.z, g);
-  // atlı karınca
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 3.4, 14), mat('#7f8c8d')); axle.rotation.x = Math.PI / 2; wheel.add(axle);
+  const lm = new THREE.MeshBasicMaterial({ color: '#ffe066' });
+  for (const oz of [-0.75, 0.75]) {
+    for (const rr of [R, R * 0.62]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.1, 6, 48), steel); ring.position.z = oz; wheel.add(ring); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, sp = box(0.09, R, 0.09, '', Math.cos(a) * R / 2, Math.sin(a) * R / 2, oz, wheel, false, steel); sp.rotation.z = a - Math.PI / 2;
+      const a2 = (i + 0.5) / 12 * Math.PI * 2, tr = box(0.06, R * 0.62, 0.06, '', Math.cos(a2) * R * 0.81, Math.sin(a2) * R * 0.81, oz, wheel, false, steel); tr.rotation.z = a2; }
+    for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2, b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 5, 4), lm); b.position.set(Math.cos(a) * (R + 0.12), Math.sin(a) * (R + 0.12), oz); wheel.add(b); }
+  }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, c = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), steel); c.rotation.x = Math.PI / 2; c.position.set(Math.cos(a) * R, Math.sin(a) * R, 0); wheel.add(c); }
+  const glass = new THREE.MeshLambertMaterial({ color: '#aed6f1', transparent: true, opacity: 0.45 });
+  for (let i = 0; i < 12; i++) {
+    const gd = new THREE.Group(), cc = LPC[i % 6];
+    box(0.04, 0.7, 0.04, '#7f8c8d', 0, -0.35, 0, gd, false);
+    const rf = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.45, 4), mat(cc)); rf.rotation.y = Math.PI / 4; rf.position.y = -0.75; gd.add(rf);
+    box(1.15, 0.45, 1.15, cc, 0, -1.95, 0, gd); box(1.12, 0.62, 1.12, '', 0, -1.42, 0, gd, false, glass);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.06, 0.62, 0.06, '#ffffff', sx * 0.55, -1.42, sz * 0.55, gd, false);
+    box(1.2, 0.06, 1.2, '#ffffff', 0, -1.1, 0, gd, false);
+    g.add(gd); LPA.gond.push(gd);
+  }
+  // ---------- ATLI KARINCA ----------
   const K = LPR.karinca, kar = new THREE.Group(); kar.position.set(K.x, 0, K.z); g.add(kar); LPA.kar = kar;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.7, 0.3, 24), mat('#f9e79f')); base.position.y = 0.15; kar.add(base);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.2, 12), mat('#e74c3c')); roof.position.y = 3.2; kar.add(roof);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 2.8, 10), mat('#f5cba7')); pole.position.y = 1.6; kar.add(pole);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, h = new THREE.Group(); h.position.set(Math.cos(a) * 1.9, 0, Math.sin(a) * 1.9); h.rotation.y = -a;
-    box(0.05, 2.6, 0.05, '#f1c40f', 0, 1.6, 0, h, false); box(0.28, 0.4, 0.9, cols[i % 6], 0, 0.9, 0, h); box(0.22, 0.35, 0.25, cols[i % 6], 0, 1.2, 0.42, h); kar.add(h); LPA.horses.push(h); }
-  // çarpışan arabalar
-  const C = LPR.carp; box(10, 0.1, 6.5, '#34495e', C.x, 0.06, C.z, g, false);
-  for (const sz of [-1, 1]) box(10.2, 0.45, 0.15, '#f1c40f', C.x, 0.25, C.z + sz * 3.25, g); for (const sx of [-1, 1]) box(0.15, 0.45, 6.5, '#f1c40f', C.x + sx * 5.05, 0.25, C.z, g);
-  box(10.2, 0.15, 6.8, '#e74c3c', C.x, 3.2, C.z, g); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.15, 3.2, 0.15, '#bdc3c7', C.x + sx * 5, 1.6, C.z + sz * 3.3, g, false);
-  for (let i = 0; i < 6; i++) { const c = new THREE.Group(); box(0.9, 0.35, 1.2, cols[i], 0, 0.3, 0, c); box(1.0, 0.12, 1.3, '#2c3e50', 0, 0.12, 0, c, false); box(0.05, 1.6, 0.05, '#7f8c8d', 0, 1.2, -0.4, c, false);
-    c.position.set(C.x - 3.5 + i * 1.4, 0, C.z + (i % 2 ? 1.2 : -1.2)); g.add(c); LPA.cars.push({ m: c, vx: (Math.random() - 0.5) * 2.4, vz: (Math.random() - 0.5) * 2.4 }); }
-  // hız treni
-  const Tn = LPR.tren, pts = [];
-  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; pts.push(new THREE.Vector3(Tn.x + Math.cos(a) * 10.5, 1.3 + 2.6 * (1 + Math.sin(a * 2 + 0.6)) + (i === 6 ? 2.5 : 0), Tn.z + Math.sin(a) * 9.5)); }
-  const curve = new THREE.CatmullRomCurve3(pts, true); LPA.curve = curve;
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 200, 0.12, 6, true), mat('#e74c3c')));
-  const c2 = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p.x, p.y - 0.25, p.z)), true); g.add(new THREE.Mesh(new THREE.TubeGeometry(c2, 200, 0.08, 6, true), mat('#c0392b')));
-  for (let i = 0; i < 48; i++) { const p = curve.getPointAt(i / 48); box(0.1, p.y, 0.1, '#95a5a6', p.x, p.y / 2, p.z, g, false); }
-  for (let i = 0; i < 4; i++) { const m = new THREE.Group(); box(0.9, 0.5, 1.2, i === 0 ? '#2c3e50' : '#f1c40f', 0, 0.35, 0, m); g.add(m); LPA.cart.push(m); }
-  // balon standı + yiyecek standı
-  const B = LPR.balon; box(3, 2.2, 1.6, '#ffffff', B.x, 1.1, B.z, g); box(3.3, 0.2, 1.9, '#e74c3c', B.x, 2.3, B.z, g);
-  for (let i = 0; i < 10; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), mat(cols[i % 6])); b.position.set(B.x - 1.2 + (i % 5) * 0.6, 1.3 + Math.floor(i / 5) * 0.5, B.z + 0.82); g.add(b); }
-  box(2.6, 2.0, 1.5, '#fadbd8', LPS.x, 1.0, LPS.z, g); box(2.9, 0.2, 1.8, '#ff6fb5', LPS.x, 2.1, LPS.z, g);
-  const fs = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.55), new THREE.MeshBasicMaterial({ map: signTex('🍭 Pamuk şeker • 🍿', '#ffffff', '#c0392b', 512, 110) })); fs.position.set(LPS.x, 1.75, LPS.z + 0.77); g.add(fs);
-  // ışık zinciri / ağaçlar
-  for (let x = LP.x0 + 3; x < LP.x1; x += 7) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.6, 7), mat('#239b56')); t.position.set(x, 0.85, LP.z1 - 1); g.add(t); }
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.2, 0.4, 32), mat('#d4ac0d')); base.position.y = 0.2; kar.add(base);
+  const flr = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.0, 0.05, 32), mat('#a04000')); flr.position.y = 0.42; kar.add(flr);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 3.4, 16), mat('#fdebd0')); col.position.y = 2.1; kar.add(col);
+  for (const y of [1.0, 2.0, 3.0]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.63, 0.63, 0.18, 16), mat('#d4ac0d')); b.position.y = y; kar.add(b); }
+  for (let i = 0; i < 12; i++) { const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 3.4, 1.3, 2, 1, false, i / 12 * Math.PI * 2, Math.PI * 2 / 12), mat(i % 2 ? '#ffffff' : '#e74c3c')); seg.position.y = 4.4; kar.add(seg); }
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), mat('#f1c40f')); top.position.y = 5.15; kar.add(top);
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, v = box(0.6, 0.35, 0.08, i % 2 ? '#f1c40f' : '#e74c3c', Math.cos(a) * 3.38, 3.6, Math.sin(a) * 3.38, kar, false); v.rotation.y = -a + Math.PI / 2;
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), lm); b.position.set(Math.cos(a) * 3.42, 3.82, Math.sin(a) * 3.42); kar.add(b); }
+  const hc = ['#fdfefe', '#7e5109', '#1c2833', '#fdfefe', '#a04000', '#fdfefe', '#784212', '#212f3d'];
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2, h = new THREE.Group(), hb = new THREE.Group(); h.position.set(Math.cos(a) * 2.2, 0, Math.sin(a) * 2.2); h.rotation.y = -a; kar.add(h); h.add(hb);
+    const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.4, 6), mat('#d4ac0d')); pl.position.y = 2.1; h.add(pl);
+    const c = hc[i]; box(0.34, 0.36, 0.95, c, 0, 1.35, 0, hb); const nk = box(0.22, 0.5, 0.25, c, 0, 1.68, 0.42, hb); nk.rotation.x = -0.5; box(0.2, 0.22, 0.42, c, 0, 1.92, 0.64, hb);
+    box(0.36, 0.08, 0.45, '#c0392b', 0, 1.56, -0.05, hb, false); box(0.04, 0.3, 0.3, '#2c3e50', 0, 1.62, -0.45, hb, false);
+    for (const lx of [-0.12, 0.12]) for (const lz of [-0.33, 0.33]) { const lg = box(0.08, 0.5, 0.08, c, lx, 1.0, lz, hb, false); lg.rotation.x = lz > 0 ? -0.6 : 0.6; }
+    LPA.horses.push({ h, hb });
+  }
+  // ---------- ÇARPIŞAN ARABALAR ----------
+  const C = LPR.carp; LPA.CW = 9.5; LPA.CD = 6;
+  box(LPA.CW + 0.6, 0.12, LPA.CD + 0.6, '#2c3e50', C.x, 0.06, C.z, g, false);
+  for (let x = -LPA.CW / 2; x <= LPA.CW / 2; x += 1) box(0.03, 0.13, LPA.CD, '#566573', C.x + x, 0.07, C.z, g, false);
+  for (const sz of [-1, 1]) box(LPA.CW + 0.6, 0.5, 0.3, '#f39c12', C.x, 0.3, C.z + sz * (LPA.CD / 2 + 0.15), g); for (const sx of [-1, 1]) box(0.3, 0.5, LPA.CD + 0.6, '#f39c12', C.x + sx * (LPA.CW / 2 + 0.15), 0.3, C.z, g);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.2, 3.6, 0.2, '#bdc3c7', C.x + sx * (LPA.CW / 2 + 0.2), 1.8, C.z + sz * (LPA.CD / 2 + 0.2), g);
+  box(LPA.CW + 1, 0.25, LPA.CD + 1, '#c0392b', C.x, 3.7, C.z, g);
+  for (let x = -LPA.CW / 2; x <= LPA.CW / 2; x += 0.8) box(0.03, 0.03, LPA.CD, '#95a5a6', C.x + x, 3.5, C.z, g, false);
+  const cs = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.8), new THREE.MeshBasicMaterial({ map: signTex('🚗 ÇARPIŞAN ARABALAR', '#c0392b', '#ffffff', 768, 120) })); cs.position.set(C.x, 3.7, C.z + LPA.CD / 2 + 0.52); g.add(cs);
+  for (let i = 0; i < 6; i++) {
+    const c = new THREE.Group(), cc = LPC[i];
+    box(0.95, 0.4, 1.3, cc, 0, 0.42, 0, c); const nose = box(0.9, 0.25, 0.4, cc, 0, 0.55, 0.55, c); nose.rotation.x = -0.4;
+    const bump = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.12, 6, 18), mat('#1c2833')); bump.rotation.x = Math.PI / 2; bump.scale.set(0.85, 1.15, 1); bump.position.y = 0.25; c.add(bump);
+    box(0.7, 0.45, 0.12, '#1c2833', 0, 0.75, -0.4, c); box(0.6, 0.08, 0.5, '#1c2833', 0, 0.62, -0.15, c, false);
+    const sw = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 4, 12), mat('#111')); sw.position.set(0, 0.85, 0.22); sw.rotation.x = -0.9; c.add(sw);
+    cyl(0.025, 0.025, 2.9, '#95a5a6', 0, 2.05, -0.5, c, 4);
+    c.position.set(C.x - 3.5 + i * 1.4, 0.05, C.z + (i % 2 ? 1.3 : -1.3)); g.add(c);
+    LPA.cars.push({ m: c, x: c.position.x, z: c.position.z, vx: (Math.random() - 0.5) * 2.6, vz: (Math.random() - 0.5) * 2.6, h: 0 });
+  }
+  // ---------- HIZ TRENİ ----------
+  const Tn = LPR.tren, A = 13.2, B = 6.3, pts = [];
+  for (let i = 0; i < 64; i++) { const s = i / 64, a = s * Math.PI * 2; pts.push(new THREE.Vector3(Tn.x + Math.cos(a) * A, cHeight(s), Tn.z + Math.sin(a) * B)); }
+  const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal'); LPA.curve = curve; const L = curve.getLength(); LPA.L = L;
+  const N = 900, up = new THREE.Vector3(0, 1, 0), railL = [], railR = [], railMat = mat('#c0392b');
+  for (let i = 0; i < 300; i++) { const u = i / 300, p = curve.getPointAt(u), tg = curve.getTangentAt(u), n = new THREE.Vector3().crossVectors(tg, up).normalize().multiplyScalar(0.38); railL.push(p.clone().add(n)); railR.push(p.clone().sub(n)); }
+  for (const rl of [railL, railR]) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rl, true), 600, 0.075, 6, true), railMat));
+  const spine = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p.x, p.y - 0.22, p.z)), true, 'centripetal'); g.add(new THREE.Mesh(new THREE.TubeGeometry(spine, 400, 0.11, 6, true), mat('#922b21')));
+  const tieM = mat('#5d6d7e'), o3 = new THREE.Object3D();
+  for (let i = 0; i < Math.floor(L / 0.55); i++) { const u = i * 0.55 / L, p = curve.getPointAt(u), q = curve.getPointAt((u + 0.002) % 1); const t = box(0.95, 0.06, 0.12, '', p.x, p.y - 0.08, p.z, g, false, tieM); t.lookAt(q.x, q.y - 0.08, q.z); }
+  const supM = mat('#d5d8dc');
+  for (let i = 0; i < Math.floor(L / 1.8); i++) { const u = i * 1.8 / L, p = curve.getPointAt(u); if (p.y < 1.6) { cyl(0.07, 0.07, p.y - 0.2, '', p.x, (p.y - 0.2) / 2, p.z, g, 6, supM); continue; }
+    const tg = curve.getTangentAt(u), n = new THREE.Vector3().crossVectors(tg, up).normalize();
+    for (const sd of [-1, 1]) { const bx = p.x + n.x * sd * 0.9, bz = p.z + n.z * sd * 0.9, len = Math.hypot(0.9, p.y - 0.3), l = cyl(0.07, 0.07, len, '', (bx + p.x) / 2, (p.y - 0.3) / 2, (bz + p.z) / 2, g, 6, supM); l.lookAt(p.x, p.y - 0.3, p.z); l.rotateX(Math.PI / 2); }
+    for (let y = 1.6; y < p.y - 0.4; y += 1.6) box(1.5, 0.05, 0.05, '', p.x, y, p.z, g, false, supM).lookAt(p.x + n.x, y, p.z + n.z); }
+  // zincirli yokuş
+  for (let u = 0.08; u < 0.27; u += 0.004) { const p = curve.getPointAt(u); box(0.12, 0.05, 0.12, '#1c2833', p.x, p.y - 0.02, p.z, g, false); }
+  // istasyon
+  { const u = 0.035, p = curve.getPointAt(u), q = curve.getPointAt(u + 0.01), st = new THREE.Group(); st.position.set(p.x, 0, p.z); st.lookAt(q.x, 0, q.z); g.add(st);
+    box(2.2, 1.0, 5.5, '#bfc9ca', 1.6, 0.5, 0, st); box(4.6, 0.2, 6.2, '#c0392b', 0.4, 3.2, 0, st); for (const sz of [-1, 1]) for (const sx of [-1, 1]) cyl(0.08, 0.08, 3.1, '#ecf0f1', 0.4 + sx * 2.1, 1.6, sz * 2.9, st, 6);
+    const ss = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.5), new THREE.MeshBasicMaterial({ map: signTex('🎢 HIZ TRENİ', '#ffd23f', '#c0392b', 512, 64) })); ss.position.set(0.4, 3.0, 3.12); st.add(ss); }
+  // tren (4 vagon, 8 koltuk)
+  const nameT = new THREE.MeshBasicMaterial({ map: signTex('KOMŞUKENT EXPRESS', '#c0392b', '#ffffff', 512, 80) });
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Group(), cc = i === 0 ? '#c0392b' : '#f1c40f';
+    box(1.0, 0.32, 1.25, cc, 0, 0.22, 0, m); for (const sx of [-1, 1]) box(0.08, 0.5, 1.25, cc, sx * 0.5, 0.45, 0, m, false);
+    for (const sz of [-0.28, 0.32]) { box(0.86, 0.45, 0.1, '#1c2833', 0, 0.55, sz - 0.18, m, false); box(0.86, 0.06, 0.06, '#bdc3c7', 0, 0.72, sz + 0.12, m, false); }
+    for (const sx of [-1, 1]) for (const sz of [-0.45, 0.45]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 10), mat('#2c3e50')); w.rotation.z = Math.PI / 2; w.position.set(sx * 0.38, 0.02, sz); m.add(w); }
+    if (i === 0) { const ns = box(1.0, 0.3, 0.5, cc, 0, 0.35, 0.8, m); ns.rotation.x = -0.45; const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.15), nameT); pl.position.set(0, 0.5, 1.02); pl.rotation.x = -0.45; m.add(pl); }
+    g.add(m); LPA.cart.push(m);
+  }
+  // hız tablosu: ivme fiziği (deterministik, herkes aynı treni görür)
+  const ys = [], dt = []; let H0 = 0; for (let i = 0; i <= N; i++) { ys.push(curve.getPointAt(i / N).y); H0 = Math.max(H0, ys[i]); }
+  const tt = [0]; for (let i = 1; i <= N; i++) { const s = (i - 0.5) / N, lift = s > 0.07 && s < 0.29, st = s < 0.07 || s > 0.93; const v = lift ? 1.6 : st ? 2.2 : Math.max(2.4, Math.sqrt(2 * 9.8 * Math.max(0, H0 + 0.6 - ys[i])) * 0.85); tt.push(tt[i - 1] + (L / N) / v); }
+  LPA.tab = tt; LPA.P = tt[N];
+  // balon + yiyecek standı
+  const Bb = LPR.balon; box(3.2, 2.3, 1.7, '#ffffff', Bb.x, 1.15, Bb.z, g); box(3.5, 0.25, 2.0, '#e74c3c', Bb.x, 2.4, Bb.z, g);
+  for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), mat(LPC[i % 6])); b.position.set(Bb.x - 1.3 + (i % 7) * 0.43, 1.25 + Math.floor(i / 7) * 0.45, Bb.z + 0.88); g.add(b); }
+  box(2.8, 2.1, 1.6, '#fadbd8', LPS.x, 1.05, LPS.z, g); box(3.1, 0.25, 1.9, '#ff6fb5', LPS.x, 2.2, LPS.z, g);
+  const fs = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.55), new THREE.MeshBasicMaterial({ map: signTex('🍭 Pamuk şeker • 🍿 • 🍎', '#ffffff', '#c0392b', 512, 104) })); fs.position.set(LPS.x, 1.8, LPS.z + 0.82); g.add(fs);
+  for (let x = LP.x0 + 2; x < LP.x1; x += 6) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 7), mat('#239b56')); t.position.set(x, 0.8, LP.z1 - 0.8); g.add(t); }
+  // ---------- PİST TEL ÖRGÜSÜ ----------
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx2 = cv.getContext('2d'); cx2.strokeStyle = 'rgba(210,215,220,0.95)'; cx2.lineWidth = 3;
+  for (let k = -64; k < 128; k += 16) { cx2.beginPath(); cx2.moveTo(k, 0); cx2.lineTo(k + 64, 64); cx2.stroke(); cx2.beginPath(); cx2.moveTo(k + 64, 0); cx2.lineTo(k, 64); cx2.stroke(); }
+  const wt = new THREE.CanvasTexture(cv); wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
+  const wire = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), tx = wt.clone(); tx.needsUpdate = true; tx.repeat.set(len / 1.2, 2);
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(len, 2.2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, side: THREE.DoubleSide, depthWrite: false })); pm.position.set((x0 + x1) / 2, 1.1, (z0 + z1) / 2); pm.rotation.y = -Math.atan2(z1 - z0, x1 - x0); g.add(pm);
+    const n = Math.ceil(len / 3); for (let i = 0; i <= n; i++) cyl(0.06, 0.06, 2.4, '#95a5a6', x0 + (x1 - x0) * i / n, 1.2, z0 + (z1 - z0) * i / n, g, 6);
+    const tb = box(len, 0.05, 0.05, '#95a5a6', (x0 + x1) / 2, 2.35, (z0 + z1) / 2, g, false); tb.rotation.y = pm.rotation.y; };
+  wire(RWF.x0, RWF.z0, RWF.x1, RWF.z0); wire(RWF.x0, RWF.z0, RWF.x0, RWF.z1 - 0.2); wire(RWF.x1, RWF.z0, RWF.x1, RWF.z1 - 0.2);
 }
+function trainU(ms) { if (!LPA.tab) return 0; const P = LPA.P, t = (ms / 1000) % P, T2 = LPA.tab; let lo = 0, hi = T2.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T2[m] <= t) lo = m; else hi = m; } return (lo + (t - T2[lo]) / Math.max(1e-6, T2[hi] - T2[lo])) / (T2.length - 1); }
+const wheelA = ms => ms / 1000 * Math.PI * 2 / 60;
+const karA = ms => ms / 1000 * 0.55;
+// koltuk konumu (herkes için aynı): {p, f (ileri), up}
+const _lv = () => new THREE.Vector3();
+function lpSeat(k, i, ms) {
+  if (!LPA.done || !THREE) return null; const out = { p: _lv(), f: _lv(), y: 0 };
+  if (k === 'tren' && LPA.curve) { const car = Math.floor(i / 2), u = ((trainU(ms) - car * 1.35 / LPA.L) % 1 + 1) % 1, p = LPA.curve.getPointAt(u), q = LPA.curve.getPointAt((u + 0.004) % 1); out.p.copy(p); out.f.subVectors(q, p).normalize(); out.p.y += 0.3; out.side = i % 2 ? 0.22 : -0.22; out.car = car; return out; }
+  if (k === 'dolap') { const a = wheelA(ms) + i / 12 * Math.PI * 2, D = LPR.dolap; out.p.set(D.x + Math.cos(a) * LPA.R, LPA.HY + Math.sin(a) * LPA.R - 2.15, D.z); out.f.set(0, 0, -1); return out; }
+  if (k === 'karinca') { const a = karA(ms) + i / 8 * Math.PI * 2, K = LPR.karinca; out.p.set(K.x + Math.cos(-a) * 2.2, 1.35 + 0.28 * Math.sin(ms / 330 + i), K.z + Math.sin(-a) * 2.2); out.f.set(Math.sin(-a), 0, -Math.cos(-a)).multiplyScalar(-1); return out; }
+  if (k === 'carp' && LPA.cars[i]) { const c = LPA.cars[i]; out.p.set(c.m.position.x, 0.45, c.m.position.z); out.f.set(Math.sin(c.h), 0, Math.cos(c.h)); return out; }
+  return null;
+}
+// ---------- animasyon ----------
 function lpTick() {
   requestAnimationFrame(lpTick);
   if (!LPA.done) { try { if (scene && THREE && typeof S52 !== 'undefined' && S52.done) lp3D(); } catch (e) { console.warn('lp3D', e); LPA.done = 1; } return; }
-  if (!LPA.wheel) return; const t = performance.now() / 1000, D = LPR.dolap;
-  const wa = t * 0.12; LPA.wheel.rotation.z = wa;
-  LPA.gond.forEach((gd, i) => { const a = wa + i / 12 * Math.PI * 2; gd.position.set(D.x + Math.cos(a) * 6, 7.6 + Math.sin(a) * 6, D.z); });
-  if (LPA.kar) { LPA.kar.rotation.y = t * 0.6; LPA.horses.forEach((h, i) => { h.position.y = 0.25 * Math.sin(t * 3 + i); }); }
-  const C = LPR.carp, dt = 1 / 60;
-  LPA.cars.forEach(o => { const m = o.m; m.position.x += o.vx * dt; m.position.z += o.vz * dt; if (Math.abs(m.position.x - C.x) > 4.4) { o.vx *= -1; m.position.x = C.x + Math.sign(m.position.x - C.x) * 4.4; } if (Math.abs(m.position.z - C.z) > 2.7) { o.vz *= -1; m.position.z = C.z + Math.sign(m.position.z - C.z) * 2.7; } if (Math.random() < 0.01) { o.vx += (Math.random() - 0.5); o.vz += (Math.random() - 0.5); } m.rotation.y = Math.atan2(o.vx, o.vz); });
-  if (LPA.curve) LPA.cart.forEach((m, i) => { const u = ((t * 0.07) - i * 0.012 + 10) % 1, p = LPA.curve.getPointAt(u), q = LPA.curve.getPointAt((u + 0.003) % 1); m.position.set(p.x, p.y, p.z); m.lookAt(q.x, q.y, q.z); });
+  if (!LPA.wheel) return; const ms = Date.now(), D = LPR.dolap;
+  const wa = wheelA(ms); LPA.wheel.rotation.z = wa;
+  LPA.gond.forEach((gd, i) => { const a = wa + i / 12 * Math.PI * 2; gd.position.set(D.x + Math.cos(a) * LPA.R, LPA.HY + Math.sin(a) * LPA.R, D.z); });
+  if (LPA.kar) { LPA.kar.rotation.y = karA(ms); LPA.horses.forEach((o, i) => { o.hb.position.y = 0.28 * Math.sin(ms / 330 + i); }); }
+  const C = LPR.carp, dt = 1 / 60, W2 = LPA.CW / 2 - 0.75, D2 = LPA.CD / 2 - 0.75;
+  for (const o of LPA.cars) { o.x += o.vx * dt; o.z += o.vz * dt; if (Math.abs(o.x - C.x) > W2) { o.vx = -o.vx; o.x = C.x + Math.sign(o.x - C.x) * W2; } if (Math.abs(o.z - C.z) > D2) { o.vz = -o.vz; o.z = C.z + Math.sign(o.z - C.z) * D2; } if (Math.random() < 0.012) { o.vx += (Math.random() - 0.5) * 1.2; o.vz += (Math.random() - 0.5) * 1.2; } const sp = Math.hypot(o.vx, o.vz); if (sp > 3) { o.vx *= 3 / sp; o.vz *= 3 / sp; } if (sp < 1) { o.vx *= 1.4; o.vz *= 1.4; } }
+  for (let a = 0; a < LPA.cars.length; a++) for (let b = a + 1; b < LPA.cars.length; b++) {   // çarpışma: iç içe geçmez, seker
+    const A = LPA.cars[a], B = LPA.cars[b], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz), md = 1.45;
+    if (d < md && d > 1e-4) { const nx = dx / d, nz = dz / d, ov = (md - d) / 2; A.x -= nx * ov; A.z -= nz * ov; B.x += nx * ov; B.z += nz * ov; const rv = (B.vx - A.vx) * nx + (B.vz - A.vz) * nz; if (rv < 0) { A.vx += rv * nx; A.vz += rv * nz; B.vx -= rv * nx; B.vz -= rv * nz; } }
+  }
+  for (const o of LPA.cars) { o.m.position.set(o.x, 0.05, o.z); const th = Math.atan2(o.vx, o.vz); o.h += Math.atan2(Math.sin(th - o.h), Math.cos(th - o.h)) * 0.12; o.m.rotation.y = o.h; }
+  if (LPA.curve) LPA.cart.forEach((m, i) => { const u = ((trainU(ms) - i * 1.35 / LPA.L) % 1 + 1) % 1, p = LPA.curve.getPointAt(u), q = LPA.curve.getPointAt((u + 0.004) % 1); m.position.copy(p); m.lookAt(q); });
 }
 requestAnimationFrame(lpTick);
+// ---------- binme • birinci şahıs kamera ----------
+const RIDE = { on: false, k: null, i: 0, t0: 0, fp: true, yaw: 0, pitch: 0, drag: null };
 const inLP = () => ME && ME.x / T > LP.x0 && ME.x / T < LP.x1 && ME.y / T > LP.z0 - 1 && ME.y / T < LP.z1;
+function rideStart(k) {
+  const R = LPR[k]; const i = Math.floor(Math.random() * R.seats);
+  RIDE.on = true; RIDE.k = k; RIDE.i = i; RIDE.t0 = now(); RIDE.fp = true; RIDE.yaw = k === 'dolap' ? 0 : 0; RIDE.pitch = k === 'dolap' ? -0.18 : 0;
+  ME.lpr = k + ':' + i; pub({ lpr: ME.lpr }); if (camera3) { camera3.near = 0.08; camera3.updateProjectionMatrix(); }
+  if (scene && scene.fog) { RIDE.fog = scene.fog.far; scene.fog.far = 170; }
+}
+function rideEnd() {
+  if (!RIDE.on) return; const R = LPR[RIDE.k]; RIDE.on = false; ME.lpr = null; pub({ lpr: null });
+  ME.x = (R.x + (RIDE.k === 'tren' ? -LP.x0 * 0 : 0)) * T; ME.y = Math.min(LP.z1 - 0.8, R.z + R.r * 0.8 + 0.8) * T; if (RIDE.k === 'tren') { ME.x = (LPR.tren.x - 13) * T; ME.y = (LP.z0 + 1.2) * T; } sendPos(true);
+  if (camera3) { camera3.near = 0.5; camera3.updateProjectionMatrix(); } if (scene && scene.fog && RIDE.fog) scene.fog.far = RIDE.fog;
+  if (task && task.kind === 'fun' && /^(🎡|🎢|🚗|🎠)/.test(task.label || '')) task = null;
+}
+function rideCam() {
+  if (!RIDE.on || !ME) return;
+  if (!task || task.kind !== 'fun') return rideEnd();
+  const s = lpSeat(RIDE.k, RIDE.i, Date.now()); if (!s) return;
+  ME.x = s.p.x / S3; ME.y = s.p.z / S3;
+  const f = s.f.clone(); const yaw = RIDE.yaw, cs = Math.cos(yaw), sn = Math.sin(yaw); const fx2 = f.x * cs - f.z * sn, fz2 = f.x * sn + f.z * cs; f.x = fx2; f.z = fz2;
+  const fl = Math.hypot(f.x, f.z) || 1, py = Math.atan2(f.y, fl) + RIDE.pitch;
+  const dir = new THREE.Vector3(f.x / fl * Math.cos(py), Math.sin(py), f.z / fl * Math.cos(py));
+  if (RIDE.fp) { const e = s.p.clone(); e.y += RIDE.k === 'carp' ? 0.75 : 1.05; if (s.side) { const sx = new THREE.Vector3(-s.f.z, 0, s.f.x).normalize().multiplyScalar(s.side); e.add(sx); } camera3.position.copy(e); camera3.lookAt(e.x + dir.x * 10, e.y + dir.y * 10, e.z + dir.z * 10); }
+  else { const e = s.p.clone(); camera3.position.set(e.x - dir.x * 5.5, e.y + 3.2, e.z - dir.z * 5.5); camera3.lookAt(e.x + dir.x * 2, e.y + 0.6, e.z + dir.z * 2); }
+}
+// sürükleyerek etrafa bakma (binerken harita kaydırma/yakınlaştırma kapalı)
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchmove', 'wheel']) addEventListener(ev, e => {
+  if (!RIDE.on || !renderer || e.target !== renderer.domElement) return;
+  if (ev === 'pointerdown') RIDE.drag = { x: e.clientX, y: e.clientY, yaw: RIDE.yaw, pitch: RIDE.pitch };
+  else if (ev === 'pointermove' && RIDE.drag) { RIDE.yaw = RIDE.drag.yaw - (e.clientX - RIDE.drag.x) * 0.006; RIDE.pitch = Math.max(-1.1, Math.min(0.9, RIDE.drag.pitch + (e.clientY - RIDE.drag.y) * 0.005)); }
+  else if (ev === 'pointerup' || ev === 'pointercancel') RIDE.drag = null;
+  e.stopImmediatePropagation(); if (ev !== 'pointerdown' && e.cancelable) e.preventDefault();
+}, { capture: true, passive: false });
+// diğer oyuncuları da koltukta göster
+syncPerson = (f => function (id, p, me, t) {
+  f.apply(this, arguments); const lpr = me ? ME.lpr : p.lpr; if (!lpr) return;
+  const m = peopleMesh[id]; if (!m) return; const [k, si] = String(lpr).split(':'), s = lpSeat(k, +si, Date.now()); if (!s) return;
+  m.g.visible = !(me && RIDE.on && RIDE.fp); if (m.car) m.car.visible = false;
+  m.g.position.set(s.p.x + (s.side ? -s.f.z * s.side : 0), s.p.y - 0.62, s.p.z + (s.side ? s.f.x * s.side : 0)); m.g.rotation.y = Math.atan2(s.f.x, s.f.z);
+  m.legL.rotation.x = m.legR.rotation.x = -1.45; m.armL.rotation.x = m.armR.rotation.x = -1.1;
+  if (m.label && m.label.style.display !== 'none' && !(me && RIDE.on)) placeLabel(m.label, m.g.position.x, s.p.y + 1.7, m.g.position.z); else if (m.label) m.label.style.display = 'none';
+})(syncPerson);
 function lpRide(k) {
   const R = LPR[k]; if (task) return toast('Önce şu anki işini bitir');
   if (ME.energy < R.en) return toast(`😴 Çok yorgunsun! ${R.n} için ${R.en}⚡ lazım. Önce bir şeyler ye 🍭`);
   if (!spend(R.p)) return; saveMe();
   const st = Math.round(R.p * 0.05); bankKasa(st); cbkAdd(R.p - st);
-  toast(`${R.e} ${R.n}'a bindin! İyi eğlenceler`, 2500);
-  startTask('fun', R.ms, () => inLP(), () => {
+  if (R.seats) rideStart(k);
+  toast(`${R.e} ${R.n}'a bindin! ${R.seats ? 'Ekranı kaydırıp etrafa bakabilirsin 👀' : ''}`, 3500);
+  startTask('fun', R.ms, () => true, () => {
     ME.energy = Math.max(0, ME.energy - R.en); stat('lunapark');
     if (k === 'balon') { const w = Math.random() < 0.3; if (w) { ME.inv.pelus = (ME.inv.pelus || 0) + 1; toast(`🎯 Tebrikler! 🧸 Peluş ayı kazandın! -${R.en}⚡`, 4000); } else toast(`🎯 Iska! Bir dahaki sefere 😄 -${R.en}⚡`, 3000); }
     else toast(`${R.e} Wuhuuu! Çok eğlenceliydi 🤩 -${R.en}⚡`, 3500);
-    hud(); saveMe();
+    hud(); saveMe(); setTimeout(rideEnd, 30);
   }, `${R.e} ${R.n}`);
 }
 computeActs = (f => function () {
+  if (RIDE.on) return [{ label: RIDE.fp ? '🎥 Dışarıdan izle' : '👁 Gözümden izle', cls: 'blue', fn: () => { RIDE.fp = !RIDE.fp; } }, { label: '🚪 İn', fn: () => { rideEnd(); } }];
   const L = f.apply(this, arguments); if (!ME || !inLP() || ME.inside) return L;
   const mx = ME.x / T, mz = ME.y / T;
-  for (const [k, R] of Object.entries(LPR)) if (Math.hypot(mx - R.x, mz - R.z) < R.r + 2) L.unshift({ label: `${R.e} ${R.n}'a bin • -${R.en}⚡`, right: R.p + ' 💰', cls: 'blue', disabled: ME.money < R.p || !!task, fn: () => lpRide(k) });
+  for (const [k, R] of Object.entries(LPR)) if (Math.hypot(mx - R.x, mz - R.z) < R.r + 2) L.unshift({ label: `${R.e} ${R.n}'a bin • ${Math.round(R.ms / 1000)} sn • -${R.en}⚡`, right: R.p + ' 💰', cls: 'blue', disabled: ME.money < R.p || !!task, fn: () => lpRide(k) });
   if (Math.hypot(mx - LPS.x, mz - LPS.z) < 3.5) for (const [k, F] of Object.entries(LPF)) L.unshift({ label: `${F.e} ${F.n} ye (+${F.en}⚡)`, right: F.p + ' 💰', disabled: ME.money < F.p || ME.energy >= 100, fn: () => { if (!spend(F.p)) return; const st = Math.round(F.p * 0.05); bankKasa(st); cbkAdd(F.p - st); ME.energy = Math.min(100, ME.energy + F.en); hud(); saveMe(); toast(`${F.e} Mmm! +${F.en}⚡`); } });
   return L;
 })(computeActs);
@@ -11216,6 +11368,7 @@ function frame(t) {
     camera3.position.set(nx + (tx - nx) * k, ny + (ty - ny) * k, nz + (tz - nz) * k);
     camera3.lookAt(fx + (s.x - fx) * k, 0.8 + 1.2 * k, fz + (STZ + 4 - fz) * k);
   } else { TRIBCAM = 0; camera3.position.set(fx, dist3 * 1.05, fz + dist3 * 0.95); camera3.lookAt(fx, 0.8, fz); }
+  if (RIDE.on) rideCam();
   sun.position.set(fx + 12, 25, fz + 8); sun.target.position.set(fx, 0, fz);
   // day / night
   const nk = SCN.on ? 0 : nightK() * (cityOn('lamp') ? 0.6 : 1);
