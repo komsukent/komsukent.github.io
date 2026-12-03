@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112277';
+const APP_V = '2026112278';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -1003,7 +1003,7 @@ async function playersMenu() {
   const HB = (await get(ref(db, 'hb')).catch(() => null))?.val() || {}, hbNow = Math.max(0, ...Object.values(HB).filter(x => typeof x === 'number'));
   const isOn = id => id === myId || (!!others[id] && (hbNow ? (HB[id] || 0) > hbNow - 300000 : live(others[id])));   // gerçekten oynuyor mu: son 5 dk içinde nabız atmış olmalı
   const movedN = Object.values(all).filter(p => p && p.name && p.moved).length;
-  const rows = Object.entries(all).filter(([id, p]) => p && p.name && !p.moved).map(([id, p]) => ({ id, p, on: isOn(id), today: ((p.pd || {})[day] || 0) / 60000, tot: (p.play || 0) / 3600000 }))
+  const rows = Object.entries(all).filter(([id, p]) => p && p.name && !p.moved && !admins[id]).map(([id, p]) => ({ id, p, on: isOn(id), today: ((p.pd || {})[day] || 0) / 60000, tot: (p.play || 0) / 3600000 }))
     .sort((a, b) => (b.on - a.on) || (b.today - a.today) || (b.tot - a.tot));
   const TOTAL = rows.length;
   const devN = {}; Object.values(all).forEach(p => { if (p && p.dev) devN[p.dev] = (devN[p.dev] || 0) + 1; });
@@ -8292,7 +8292,7 @@ async function moneyInspect(id, p) {
 }
 async function richList() {
   const all = (await get(ref(db, 'players'))).val() || {};
-  const rows = Object.entries(all).filter(([, p]) => p && p.name && !p.moved).map(([id, p]) => ({ id, p, F: moneyFacts(p) })).sort((a, b) => b.F.money - a.F.money).slice(0, 25);
+  const rows = Object.entries(all).filter(([id, p]) => p && p.name && !p.moved && !admins[id]).map(([id, p]) => ({ id, p, F: moneyFacts(p) })).sort((a, b) => b.F.money - a.F.money).slice(0, 25);
   modal('🚨 En zenginler • para kontrolü', rows.map(r => { const sus = r.F.money > 20000 && r.F.money > r.F.earned * 1.5; return { label: `${sus ? '⚠️' : '✅'} ${esc(r.p.name)} • ${r.F.money.toLocaleString('tr')} 💰`, right: `kazandı ${r.F.earned.toLocaleString('tr')}`, fn: () => moneyInspect(r.id, r.p) }; }),
     '<p>⚠️ = parası kazandığından çok fazla (hile ya da hata şüphesi). Dokun → incele / düzelt.</p>');
 }
@@ -9415,7 +9415,7 @@ adSlots = function () {
   S.push({ n: 'AVM dev ekran', k: 'wall', lit: 1, x: A.x + A.w / 2, z: A.y + A.h + 0.08, y: 4.9, w: 6, h: 2.5, ry: 0 });
   L('Şehre giriş • Hastane', H.x - 1.75, bb(H) - 1.3, 4.2, 2.0, 3.6);
   L('Sahil', 117.6, 47, 4.8, 2.3, 3.9);
-  L('Falez Kafe', 109, 161.7, 4.6, 2.2, 2.3);   // falez duvarının dibinde, masaları kapatmasın
+  L('Lunapark girişi', 15.5, 237.2, 5.2, 2.4, 3.9);   // v78: Falez Kafe panosu villaların arkasında kalmasın diye lunapark kapısına taşındı
   const nz = STZ - SPZ - SOUT - 0.6, sz = STZ + SPZ + SOUT + 0.6, hy = SROWS * SRH + 3;
   const rz = SOUT - 1.2, ry2 = SROWS * SRH + 4.55 + 0.5 + 1.6;   // çatının dış kenarına oturan dev panolar
   S.push({ n: 'Stadyum kuzey (dev)', k: 'big', lit: 1, x: STX - 9, z: STZ - SPZ - rz, y: ry2, w: 8, h: 3.2, ry: 0 }, { n: 'Stadyum güney (dev)', k: 'big', lit: 1, x: STX - 13, z: STZ + SPZ + rz, y: ry2, w: 8, h: 3.2, ry: 0 });
@@ -10578,6 +10578,104 @@ computeActs = (f => function () {
 ekoBill = (f => function () { const b = f.apply(this, arguments), vl = myVilla() && myVilla()[1].m ? 1 : 0; b.vl = vl; b.fat += vl * VILLA_FAT; return b; })(ekoBill);
 afterLogin = (f => function () { const r = f.apply(this, arguments); onValue(ref(db, 'villa'), s => { VILLAS = s.val() || {}; villaRefresh(); }); return r; })(afterLogin);
 setInterval(() => { if (THREE && scene) villaRefresh(); }, 15000);
+
+// ================= v78: LUNAPARK (devletin) • gelirin %5'i banka kasasına (yönetici) • eğlence enerji yer =================
+const LP = { x0: -20, x1: 36, z0: 238, z1: 262 };
+const LPR = {
+  dolap: { n: 'Dönme dolap', e: '🎡', p: 120, en: 15, ms: 25000, x: -9, z: 250, r: 7 },
+  tren: { n: 'Hız treni', e: '🎢', p: 200, en: 25, ms: 20000, x: 23, z: 250, r: 10 },
+  carp: { n: 'Çarpışan arabalar', e: '🚗', p: 150, en: 20, ms: 20000, x: 4, z: 255.5, r: 6 },
+  karinca: { n: 'Atlı karınca', e: '🎠', p: 80, en: 10, ms: 20000, x: 4, z: 243.5, r: 4 },
+  balon: { n: 'Balon patlatma', e: '🎯', p: 60, en: 8, ms: 12000, x: -17, z: 241, r: 2.5 },
+};
+const LPF = { pamuk: { n: 'Pamuk şeker', e: '🍭', p: 45, en: 12 }, misir: { n: 'Patlamış mısır', e: '🍿', p: 40, en: 10 }, elma: { n: 'Elma şekeri', e: '🍎', p: 50, en: 12 } };
+const LPS = { x: -17, z: 247.5 };   // yiyecek standı
+STOPS.push({ n: 'Lunapark', x: 8, y: 235.4, r: 0 });
+const LPA = { done: 0, wheel: null, gond: [], kar: null, horses: [], cars: [], cart: [], curve: null };
+function lp3D() {
+  if (LPA.done || !THREE || !scene) return; LPA.done = 1;
+  const g = new THREE.Group(); scene.add(g);
+  const cx = (LP.x0 + LP.x1) / 2, cz = (LP.z0 + LP.z1) / 2;
+  box(LP.x1 - LP.x0, 0.06, LP.z1 - LP.z0, '#f6ddcc', cx, 0.035, cz, g, false);
+  for (let x = LP.x0 + 2; x < LP.x1; x += 4) box(0.06, 0.07, LP.z1 - LP.z0 - 1, '#f5b7b1', x, 0.04, cz, g, false);
+  // çit + kapı
+  for (const z of [LP.z0, LP.z1]) for (let x = LP.x0; x <= LP.x1; x += 1.5) box(0.08, 0.6, 0.08, '#ffffff', x, 0.3, z, g, false);
+  for (const x of [LP.x0, LP.x1]) for (let z = LP.z0; z <= LP.z1; z += 1.5) box(0.08, 0.6, 0.08, '#ffffff', x, 0.3, z, g, false);
+  const GX = 8; box(0.5, 4.2, 0.5, '#e74c3c', GX - 3, 2.1, LP.z0, g); box(0.5, 4.2, 0.5, '#e74c3c', GX + 3, 2.1, LP.z0, g);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 1.3), new THREE.MeshBasicMaterial({ map: signTex('🎡 KOMŞUKENT LUNAPARK', '#ffd23f', '#c0392b', 1024, 196) })); sg.position.set(GX, 4.6, LP.z0 + 0.06); g.add(sg);
+  const sg2 = sg.clone(); sg2.rotation.y = Math.PI; sg2.position.z = LP.z0 - 0.06; g.add(sg2);
+  // dönme dolap
+  const D = LPR.dolap, HY = 7.6, R = 6;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = box(0.25, HY + 0.6, 0.25, '#bdc3c7', D.x + sx * 2.4, HY / 2, D.z + sz * 0.9, g); l.rotation.z = sx * 0.3; l.rotation.x = -sz * 0.1; }
+  const wheel = new THREE.Group(); wheel.position.set(D.x, HY, D.z); g.add(wheel); LPA.wheel = wheel;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.12, 6, 40), mat('#ecf0f1')); wheel.add(ring);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(R * 0.55, 0.08, 6, 30), mat('#f39c12')); wheel.add(ring2);
+  const cols = ['#e74c3c', '#f1c40f', '#2ecc71', '#3498db', '#9b59b6', '#e67e22'];
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, sp = box(0.08, R, 0.08, '#ecf0f1', Math.cos(a) * R / 2, Math.sin(a) * R / 2, 0, wheel, false); sp.rotation.z = a - Math.PI / 2; }
+  for (let i = 0; i < 12; i++) { const gd = new THREE.Group(); box(0.9, 0.75, 0.8, cols[i % 6], 0, -0.55, 0, gd); box(1.0, 0.1, 0.9, '#ffffff', 0, -0.13, 0, gd, false); g.add(gd); LPA.gond.push(gd); }
+  box(0.5, 0.5, 2.2, '#7f8c8d', D.x, HY, D.z, g);
+  // atlı karınca
+  const K = LPR.karinca, kar = new THREE.Group(); kar.position.set(K.x, 0, K.z); g.add(kar); LPA.kar = kar;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.7, 0.3, 24), mat('#f9e79f')); base.position.y = 0.15; kar.add(base);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.2, 12), mat('#e74c3c')); roof.position.y = 3.2; kar.add(roof);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 2.8, 10), mat('#f5cba7')); pole.position.y = 1.6; kar.add(pole);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, h = new THREE.Group(); h.position.set(Math.cos(a) * 1.9, 0, Math.sin(a) * 1.9); h.rotation.y = -a;
+    box(0.05, 2.6, 0.05, '#f1c40f', 0, 1.6, 0, h, false); box(0.28, 0.4, 0.9, cols[i % 6], 0, 0.9, 0, h); box(0.22, 0.35, 0.25, cols[i % 6], 0, 1.2, 0.42, h); kar.add(h); LPA.horses.push(h); }
+  // çarpışan arabalar
+  const C = LPR.carp; box(10, 0.1, 6.5, '#34495e', C.x, 0.06, C.z, g, false);
+  for (const sz of [-1, 1]) box(10.2, 0.45, 0.15, '#f1c40f', C.x, 0.25, C.z + sz * 3.25, g); for (const sx of [-1, 1]) box(0.15, 0.45, 6.5, '#f1c40f', C.x + sx * 5.05, 0.25, C.z, g);
+  box(10.2, 0.15, 6.8, '#e74c3c', C.x, 3.2, C.z, g); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.15, 3.2, 0.15, '#bdc3c7', C.x + sx * 5, 1.6, C.z + sz * 3.3, g, false);
+  for (let i = 0; i < 6; i++) { const c = new THREE.Group(); box(0.9, 0.35, 1.2, cols[i], 0, 0.3, 0, c); box(1.0, 0.12, 1.3, '#2c3e50', 0, 0.12, 0, c, false); box(0.05, 1.6, 0.05, '#7f8c8d', 0, 1.2, -0.4, c, false);
+    c.position.set(C.x - 3.5 + i * 1.4, 0, C.z + (i % 2 ? 1.2 : -1.2)); g.add(c); LPA.cars.push({ m: c, vx: (Math.random() - 0.5) * 2.4, vz: (Math.random() - 0.5) * 2.4 }); }
+  // hız treni
+  const Tn = LPR.tren, pts = [];
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; pts.push(new THREE.Vector3(Tn.x + Math.cos(a) * 10.5, 1.3 + 2.6 * (1 + Math.sin(a * 2 + 0.6)) + (i === 6 ? 2.5 : 0), Tn.z + Math.sin(a) * 9.5)); }
+  const curve = new THREE.CatmullRomCurve3(pts, true); LPA.curve = curve;
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 200, 0.12, 6, true), mat('#e74c3c')));
+  const c2 = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p.x, p.y - 0.25, p.z)), true); g.add(new THREE.Mesh(new THREE.TubeGeometry(c2, 200, 0.08, 6, true), mat('#c0392b')));
+  for (let i = 0; i < 48; i++) { const p = curve.getPointAt(i / 48); box(0.1, p.y, 0.1, '#95a5a6', p.x, p.y / 2, p.z, g, false); }
+  for (let i = 0; i < 4; i++) { const m = new THREE.Group(); box(0.9, 0.5, 1.2, i === 0 ? '#2c3e50' : '#f1c40f', 0, 0.35, 0, m); g.add(m); LPA.cart.push(m); }
+  // balon standı + yiyecek standı
+  const B = LPR.balon; box(3, 2.2, 1.6, '#ffffff', B.x, 1.1, B.z, g); box(3.3, 0.2, 1.9, '#e74c3c', B.x, 2.3, B.z, g);
+  for (let i = 0; i < 10; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), mat(cols[i % 6])); b.position.set(B.x - 1.2 + (i % 5) * 0.6, 1.3 + Math.floor(i / 5) * 0.5, B.z + 0.82); g.add(b); }
+  box(2.6, 2.0, 1.5, '#fadbd8', LPS.x, 1.0, LPS.z, g); box(2.9, 0.2, 1.8, '#ff6fb5', LPS.x, 2.1, LPS.z, g);
+  const fs = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.55), new THREE.MeshBasicMaterial({ map: signTex('🍭 Pamuk şeker • 🍿', '#ffffff', '#c0392b', 512, 110) })); fs.position.set(LPS.x, 1.75, LPS.z + 0.77); g.add(fs);
+  // ışık zinciri / ağaçlar
+  for (let x = LP.x0 + 3; x < LP.x1; x += 7) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.6, 7), mat('#239b56')); t.position.set(x, 0.85, LP.z1 - 1); g.add(t); }
+}
+function lpTick() {
+  requestAnimationFrame(lpTick);
+  if (!LPA.done) { try { if (scene && THREE && typeof S52 !== 'undefined' && S52.done) lp3D(); } catch (e) { console.warn('lp3D', e); LPA.done = 1; } return; }
+  if (!LPA.wheel) return; const t = performance.now() / 1000, D = LPR.dolap;
+  const wa = t * 0.12; LPA.wheel.rotation.z = wa;
+  LPA.gond.forEach((gd, i) => { const a = wa + i / 12 * Math.PI * 2; gd.position.set(D.x + Math.cos(a) * 6, 7.6 + Math.sin(a) * 6, D.z); });
+  if (LPA.kar) { LPA.kar.rotation.y = t * 0.6; LPA.horses.forEach((h, i) => { h.position.y = 0.25 * Math.sin(t * 3 + i); }); }
+  const C = LPR.carp, dt = 1 / 60;
+  LPA.cars.forEach(o => { const m = o.m; m.position.x += o.vx * dt; m.position.z += o.vz * dt; if (Math.abs(m.position.x - C.x) > 4.4) { o.vx *= -1; m.position.x = C.x + Math.sign(m.position.x - C.x) * 4.4; } if (Math.abs(m.position.z - C.z) > 2.7) { o.vz *= -1; m.position.z = C.z + Math.sign(m.position.z - C.z) * 2.7; } if (Math.random() < 0.01) { o.vx += (Math.random() - 0.5); o.vz += (Math.random() - 0.5); } m.rotation.y = Math.atan2(o.vx, o.vz); });
+  if (LPA.curve) LPA.cart.forEach((m, i) => { const u = ((t * 0.07) - i * 0.012 + 10) % 1, p = LPA.curve.getPointAt(u), q = LPA.curve.getPointAt((u + 0.003) % 1); m.position.set(p.x, p.y, p.z); m.lookAt(q.x, q.y, q.z); });
+}
+requestAnimationFrame(lpTick);
+const inLP = () => ME && ME.x / T > LP.x0 && ME.x / T < LP.x1 && ME.y / T > LP.z0 - 1 && ME.y / T < LP.z1;
+function lpRide(k) {
+  const R = LPR[k]; if (task) return toast('Önce şu anki işini bitir');
+  if (ME.energy < R.en) return toast(`😴 Çok yorgunsun! ${R.n} için ${R.en}⚡ lazım. Önce bir şeyler ye 🍭`);
+  if (!spend(R.p)) return; saveMe();
+  const st = Math.round(R.p * 0.05); bankKasa(st); cbkAdd(R.p - st);
+  toast(`${R.e} ${R.n}'a bindin! İyi eğlenceler`, 2500);
+  startTask('fun', R.ms, () => inLP(), () => {
+    ME.energy = Math.max(0, ME.energy - R.en); stat('lunapark');
+    if (k === 'balon') { const w = Math.random() < 0.3; if (w) { ME.inv.pelus = (ME.inv.pelus || 0) + 1; toast(`🎯 Tebrikler! 🧸 Peluş ayı kazandın! -${R.en}⚡`, 4000); } else toast(`🎯 Iska! Bir dahaki sefere 😄 -${R.en}⚡`, 3000); }
+    else toast(`${R.e} Wuhuuu! Çok eğlenceliydi 🤩 -${R.en}⚡`, 3500);
+    hud(); saveMe();
+  }, `${R.e} ${R.n}`);
+}
+computeActs = (f => function () {
+  const L = f.apply(this, arguments); if (!ME || !inLP() || ME.inside) return L;
+  const mx = ME.x / T, mz = ME.y / T;
+  for (const [k, R] of Object.entries(LPR)) if (Math.hypot(mx - R.x, mz - R.z) < R.r + 2) L.unshift({ label: `${R.e} ${R.n}'a bin • -${R.en}⚡`, right: R.p + ' 💰', cls: 'blue', disabled: ME.money < R.p || !!task, fn: () => lpRide(k) });
+  if (Math.hypot(mx - LPS.x, mz - LPS.z) < 3.5) for (const [k, F] of Object.entries(LPF)) L.unshift({ label: `${F.e} ${F.n} ye (+${F.en}⚡)`, right: F.p + ' 💰', disabled: ME.money < F.p || ME.energy >= 100, fn: () => { if (!spend(F.p)) return; const st = Math.round(F.p * 0.05); bankKasa(st); cbkAdd(F.p - st); ME.energy = Math.min(100, ME.energy + F.en); hud(); saveMe(); toast(`${F.e} Mmm! +${F.en}⚡`); } });
+  return L;
+})(computeActs);
 
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
