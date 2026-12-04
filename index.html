@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112282';
+const APP_V = '2026112283';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -11112,6 +11112,231 @@ rideCam = function () {
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.7), new THREE.MeshBasicMaterial({ map: signTex('🎢 DEV HIZ TRENİ', '#ffd23f', '#c0392b', 512, 112) }));
   sg.position.set(-22.75, 4.3, 221); sg.rotation.y = Math.PI / 2; g.add(sg);
   const sg2 = sg.clone(); sg2.position.x = -23.25; sg2.rotation.y = -Math.PI / 2; g.add(sg2);
+})();
+
+// ================= v83: ÇARPIŞAN ARABA ARENASI (kendin sür) + GO-KART YARIŞI =================
+LPR.carp.ms = 60000;
+LPR.kart = { n: 'Go-kart yarışı', e: '🏎️', p: 200, en: 25, ms: 150000, x: -21, z: 233.2, r: 2.2, seats: 1 };
+const ARN = { x: 37, z: -160, W: 46, D: 32, done: 0 };
+const KRT = { x: 37, z: -260, done: 0, pts: null, N: 480, w: 8.5, L: 1 };
+const DRV = { on: false, mode: null, c: null, bots: [], rc: {}, jx: 0, jy: 0, keys: {}, last: 0, pub: 0, cd: {}, ui: null, cam: null };
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+// ---------- araç modelleri ----------
+function dCarMesh(col, kart) {
+  const g = new THREE.Group();
+  if (!kart) {
+    box(1.3, 0.34, 1.7, col, 0, 0.3, 0, g); const rg = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.13, 6, 22), mat('#2c3e50')); rg.rotation.x = Math.PI / 2; rg.scale.set(0.95, 1.18, 1); rg.position.y = 0.22; g.add(rg);
+    box(1.05, 0.55, 0.14, col, 0, 0.72, -0.6, g); box(1.2, 0.26, 0.5, col, 0, 0.52, 0.55, g);
+    box(0.05, 3.4, 0.05, '#bdc3c7', 0, 2.3, -0.72, g, false); const sp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), new THREE.MeshBasicMaterial({ color: '#fff3a0' })); sp.position.set(0, 4.0, -0.72); g.add(sp);
+  } else {
+    box(1.05, 0.14, 1.9, '#2c3e50', 0, 0.2, 0, g); box(0.85, 0.22, 1.0, col, 0, 0.36, 0.25, g); box(0.95, 0.12, 0.3, col, 0, 0.3, 0.95, g);
+    box(0.7, 0.5, 0.1, '#1c2833', 0, 0.55, -0.45, g, false); box(1.1, 0.1, 0.22, col, 0, 0.62, -0.85, g, false);
+    for (const sx of [-1, 1]) for (const sz of [-0.68, 0.7]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 10), mat('#111')); w.rotation.z = Math.PI / 2; w.position.set(sx * 0.58, 0.2, sz); g.add(w); }
+  }
+  scene.add(g); return g;
+}
+// ---------- arena ----------
+function arn3D() {
+  if (ARN.done || !THREE || !scene) return; ARN.done = 1; const g = new THREE.Group(), A = ARN; scene.add(g);
+  box(A.W + 8, 0.2, A.D + 8, '#5d6d7e', A.x, -0.1, A.z, g, false);
+  for (let i = -A.W / 2; i < A.W / 2; i += 2) for (let j = -A.D / 2; j < A.D / 2; j += 2) box(2, 0.04, 2, ((i + j) / 2) % 2 ? '#34495e' : '#2c3e50', A.x + i + 1, 0.02, A.z + j + 1, g, false);
+  for (const s of [-1, 1]) { box(A.W + 1, 0.6, 0.5, '#f39c12', A.x, 0.3, A.z + s * (A.D / 2 + 0.25), g); box(0.5, 0.6, A.D + 1, '#f39c12', A.x + s * (A.W / 2 + 0.25), 0.3, A.z, g); }
+  const wm = mat('#8e44ad'); for (const s of [-1, 1]) { box(A.W + 8, 6, 0.4, '', A.x, 3, A.z + s * (A.D / 2 + 4), g, false, wm); box(0.4, 6, A.D + 8, '', A.x + s * (A.W / 2 + 4), 3, A.z, g, false, wm); }
+  box(A.W + 8, 0.3, A.D + 8, '#1c1c2e', A.x, 6.1, A.z, g, false);
+  const net = mat('#7f8c8d'); for (let i = -A.W / 2; i <= A.W / 2; i += 3) box(0.05, 0.05, A.D, '', A.x + i, 4.4, A.z, g, false, net); for (let j = -A.D / 2; j <= A.D / 2; j += 3) box(A.W, 0.05, 0.05, '', A.x, 4.4, A.z + j, g, false, net);
+  const lm = new THREE.MeshBasicMaterial({ color: '#fff7d6' }); for (let i = -A.W / 2 + 4; i < A.W / 2; i += 8) for (let j = -A.D / 2 + 4; j < A.D / 2; j += 8) { const l = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.5), lm); l.position.set(A.x + i, 5.9, A.z + j); g.add(l); }
+  for (let k = 0; k < 6; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.2), new THREE.MeshBasicMaterial({ map: signTex(k % 2 ? '🚗 ÇARPIŞAN ARABALAR' : '💥 KOMŞUKENT ARENA', k % 2 ? '#e74c3c' : '#f1c40f', k % 2 ? '#fff' : '#c0392b', 1024, 150) }));
+    const side = k < 3 ? -1 : 1; s.position.set(A.x - 15 + (k % 3) * 15, 4.2, A.z + side * (A.D / 2 + 3.75)); s.rotation.y = side < 0 ? 0 : Math.PI; g.add(s); }
+  for (let i = 0; i < 40; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 5), new THREE.MeshBasicMaterial({ color: LPC[i % 6] })); const t = i / 40, side = i % 4; const x = side < 2 ? A.x - A.W / 2 - 3.7 + t * 0 + (side ? A.W + 7.4 : 0) : A.x - A.W / 2 + t * A.W, z = side < 2 ? A.z - A.D / 2 + (t * 4 % 1) * A.D : A.z + (side === 2 ? -1 : 1) * (A.D / 2 + 3.7); b.position.set(x, 5.2, z); g.add(b); }
+}
+// ---------- go-kart pisti ----------
+function krt3D() {
+  if (KRT.done || !THREE || !scene) return; KRT.done = 1; const g = new THREE.Group(), K = KRT; scene.add(g);
+  const C = [[0, 0], [30, 0], [52, 4], [60, 18], [54, 34], [38, 38], [28, 28], [16, 30], [10, 44], [-6, 50], [-24, 46], [-32, 32], [-22, 22], [-34, 10], [-26, -2], [-14, -2]];
+  const curve = new THREE.CatmullRomCurve3(C.map(([x, z]) => new THREE.Vector3(K.x + x, 0.05, K.z + z)), true, 'centripetal'); K.L = curve.getLength();
+  K.pts = curve.getSpacedPoints(K.N).slice(0, K.N); K.tan = K.pts.map((p, i) => K.pts[(i + 1) % K.N].clone().sub(K.pts[(i - 1 + K.N) % K.N]).normalize());
+  const gr = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), mat('#58a84a')); gr.rotation.x = -Math.PI / 2; gr.position.set(K.x + 13, -0.02, K.z + 24); gr.receiveShadow = true; g.add(gr);
+  const pos = [], idx = [], hw = K.w / 2;
+  K.pts.forEach((p, i) => { const t = K.tan[i], n = { x: t.z, z: -t.x }; pos.push(p.x + n.x * hw, 0.03, p.z + n.z * hw, p.x - n.x * hw, 0.03, p.z - n.z * hw); const a = i * 2, b = ((i + 1) % K.N) * 2; idx.push(a, a + 1, b, b, a + 1, b + 1); });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const road = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#3d4248', side: THREE.DoubleSide })); road.receiveShadow = true; g.add(road);
+  const cg = new THREE.BoxGeometry(0.5, 0.12, 1.4), cm = [mat('#e74c3c'), mat('#ffffff')], cur = [new THREE.InstancedMesh(cg, cm[0], K.N), new THREE.InstancedMesh(cg, cm[1], K.N)], cnt = [0, 0], o = new THREE.Object3D();
+  K.pts.forEach((p, i) => { if (i % 2) return; const t = K.tan[i], n = { x: t.z, z: -t.x }, k = (i / 2) % 2; for (const s of [-1, 1]) { o.position.set(p.x + n.x * (hw + 0.25) * s, 0.06, p.z + n.z * (hw + 0.25) * s); o.rotation.set(0, Math.atan2(t.x, t.z), 0); o.updateMatrix(); cur[k].setMatrixAt(cnt[k]++, o.matrix); } });
+  cur.forEach((c, k) => { c.count = cnt[k]; g.add(c); });
+  const tg = new THREE.CylinderGeometry(0.4, 0.4, 0.5, 10), tm = new THREE.InstancedMesh(tg, mat('#1c1c1c'), K.N), tc = mat('#2e2e2e'); let tn = 0;
+  K.pts.forEach((p, i) => { if (i % 3) return; const t = K.tan[i], n = { x: t.z, z: -t.x }; for (const s of [-1, 1]) { const x = p.x + n.x * (hw + 3.2) * s, z = p.z + n.z * (hw + 3.2) * s; if (K.pts.some(q => Math.hypot(q.x - x, q.z - z) < hw + 2.4)) continue; o.position.set(x, 0.25, z); o.rotation.set(0, 0, 0); o.updateMatrix(); tm.setMatrixAt(tn++, o.matrix); } });
+  tm.count = tn; g.add(tm);
+  // start çizgisi + ışık kulesi + tribün
+  const p0 = K.pts[0], t0 = K.tan[0], ry = Math.atan2(t0.x, t0.z);
+  for (let a = 0; a < 8; a++) for (let b = 0; b < 2; b++) { const q = box(K.w / 8, 0.04, 0.5, (a + b) % 2 ? '#fff' : '#111', 0, 0, 0, g, false); const lx = -hw + K.w / 16 + a * K.w / 8, lz = b * 0.5; q.position.set(p0.x + Math.cos(ry) * lx + Math.sin(ry) * lz, 0.06, p0.z - Math.sin(ry) * lx + Math.cos(ry) * lz); q.rotation.y = ry; }
+  const gt = new THREE.Group(); gt.position.set(p0.x, 0, p0.z); gt.rotation.y = ry; g.add(gt);
+  for (const s of [-1, 1]) box(0.35, 5, 0.35, '#7f8c8d', s * (hw + 0.6), 2.5, 1, gt); box(K.w + 1.6, 1.1, 0.4, '#2c3e50', 0, 5.2, 1, gt);
+  K.lights = []; for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), new THREE.MeshBasicMaterial({ color: '#333' })); l.position.set(-2.1 + k * 1.4, 5.2, 0.7); gt.add(l); K.lights.push(l); }
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(K.w + 1, 0.8), new THREE.MeshBasicMaterial({ map: signTex('🏁 KOMŞUKENT GO-KART', '#c0392b', '#ffffff', 1024, 100) })); sg.position.set(0, 6.25, 1); sg.rotation.y = Math.PI; gt.add(sg);
+  const st = new THREE.Group(); st.position.set(p0.x, 0, p0.z); st.rotation.y = ry; g.add(st);
+  for (let r = 0; r < 4; r++) box(1.2, 0.5, 20, r % 2 ? '#2980b9' : '#3498db', -(hw + 6 + r * 1.2), 0.25 + r * 0.55, -3, st);
+  for (let i = 0; i < 26; i++) { const c = box(0.4, 0.6, 0.35, LPC[i % 6], 0, 0, 0, st, false); const r = i % 4; c.position.set(-(hw + 6 + r * 1.2), 0.8 + r * 0.55, -12 + (i * 7.3) % 18); }
+}
+// ---------- fizik ----------
+const DP = { carp: { acc: 9, max: 6, grip: 2.5, drag: 0.985, turn: 2.6 }, kart: { acc: 11, max: 15, grip: 7, drag: 0.992, turn: 2.1 } };
+function drvStep(c, ti, si, dt, P, slow) {
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), fv = c.vx * fx + c.vz * fz;
+  let tf = Math.max(-1, Math.min(1, fv / 2.5)); if (Math.abs(fv) < 0.4 && ti) tf = 0.5 * Math.sign(ti);
+  c.h -= si * P.turn * dt * tf;
+  c.vx += fx * ti * P.acc * dt; c.vz += fz * ti * P.acc * dt;
+  const lx = Math.cos(c.h), lz = -Math.sin(c.h), lv = c.vx * lx + c.vz * lz, k = Math.min(1, P.grip * dt); c.vx -= lx * lv * k; c.vz -= lz * lv * k;
+  const dr = Math.pow(P.drag, dt * 60); c.vx *= dr; c.vz *= dr;
+  const mx = slow ? Math.min(P.max, 5.5) : P.max, sp = Math.hypot(c.vx, c.vz); if (sp > mx) { const s2 = slow ? Math.max(mx, sp * (1 - 2.5 * dt)) : mx; c.vx *= s2 / sp; c.vz *= s2 / sp; }
+  c.x += c.vx * dt; c.z += c.vz * dt;
+}
+function steerTo(c, x, z) { const d = wrapA(Math.atan2(x - c.x, z - c.z) - c.h); return Math.max(-1, Math.min(1, -d * 2.2)); }
+// ---------- ekran kontrolleri ----------
+function drvUI(on) {
+  if (DRV.ui) { DRV.ui.remove(); DRV.ui = null; } if (!on) return;
+  const u = document.createElement('div'); u.style.cssText = 'position:fixed;inset:0;z-index:60;pointer-events:none;font-family:system-ui'; document.body.appendChild(u); DRV.ui = u;
+  u.innerHTML = `<div id="dHud" style="position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);background:rgba(20,28,48,.85);color:#fff;font:700 18px system-ui;padding:6px 16px;border-radius:14px;white-space:nowrap"></div>
+  <div id="dBig" style="position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);color:#fff;font:900 64px system-ui;text-shadow:0 4px 14px #000"></div>
+  <div id="dJoy" style="position:absolute;left:22px;bottom:calc(env(safe-area-inset-bottom) + 34px);width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.5);pointer-events:auto;touch-action:none">
+   <div id="dKnob" style="position:absolute;left:45px;top:45px;width:60px;height:60px;border-radius:50%;background:rgba(255,210,63,.95);box-shadow:0 3px 10px #0006"></div></div>
+  <div style="position:absolute;left:30px;bottom:calc(env(safe-area-inset-bottom) + 190px);color:#fff;font:600 12px system-ui;text-shadow:0 1px 3px #000">⬆️ gaz • ⬇️ geri • ↔️ direksiyon</div>`;
+  const J = u.querySelector('#dJoy'), Kn = u.querySelector('#dKnob'); let pid = null;
+  const mv = e => { const r = J.getBoundingClientRect(), dx = e.clientX - (r.left + 75), dy = e.clientY - (r.top + 75), d = Math.hypot(dx, dy), m = Math.min(1, d / 60), a = Math.atan2(dy, dx); DRV.jx = d ? Math.cos(a) * m : 0; DRV.jy = d ? Math.sin(a) * m : 0; Kn.style.left = 45 + DRV.jx * 50 + 'px'; Kn.style.top = 45 + DRV.jy * 50 + 'px'; };
+  J.addEventListener('pointerdown', e => { pid = e.pointerId; J.setPointerCapture(pid); mv(e); e.stopPropagation(); e.preventDefault(); });
+  J.addEventListener('pointermove', e => { if (e.pointerId === pid) { mv(e); e.stopPropagation(); e.preventDefault(); } });
+  const up = e => { if (e.pointerId !== pid) return; pid = null; DRV.jx = DRV.jy = 0; Kn.style.left = Kn.style.top = '45px'; };
+  J.addEventListener('pointerup', up); J.addEventListener('pointercancel', up);
+}
+addEventListener('keydown', e => { if (DRV.on) { DRV.keys[e.key.toLowerCase()] = 1; if (e.key.startsWith('Arrow')) e.preventDefault(); } });
+addEventListener('keyup', e => { DRV.keys[e.key.toLowerCase()] = 0; });
+function drvInput() { const K = DRV.keys; let t = -DRV.jy, s = DRV.jx; if (K.arrowup || K.w) t = 1; if (K.arrowdown || K.s) t = -1; if (K.arrowleft || K.a) s = -1; if (K.arrowright || K.d) s = 1; if (Math.abs(t) < 0.15) t = 0; if (Math.abs(s) < 0.12) s = 0; return { t, s }; }
+// ---------- oturum ----------
+const BOTC = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c'];
+function drvStart(k) {
+  arn3D(); krt3D(); const myCol = (ME && ME.color) || (typeof myColor !== 'undefined' && myColor) || '#e91e63';
+  DRV.on = true; DRV.mode = k; DRV.last = performance.now(); DRV.t0 = Date.now(); DRV.cd = {}; DRV.jx = DRV.jy = 0; DRV.res = null; DRV.cam = null;
+  if (k === 'carp') {
+    DRV.c = { x: ARN.x + (Math.random() - 0.5) * 20, z: ARN.z + (Math.random() - 0.5) * 12, h: Math.random() * 6.28, vx: 0, vz: 0, s: 0, m: dCarMesh(myCol, 0) };
+    DRV.bots = BOTC.map((c, i) => ({ x: ARN.x - 18 + (i % 4) * 12, z: ARN.z + (i < 4 ? -8 : 8), h: Math.random() * 6.28, vx: 0, vz: 0, s: 0, m: dCarMesh(c, 0), tx: 0, tz: 0, tt: 0, bk: 0, n: '🤖 ' + (i + 1) }));
+  } else {
+    const g = i => { const j = (KRT.N - 6 - Math.floor(i / 2) * 9) % KRT.N, p = KRT.pts[j], t = KRT.tan[j], sd = i % 2 ? -1.9 : 1.9; return { x: p.x + t.z * sd, z: p.z - t.x * sd, h: Math.atan2(t.x, t.z), idx: j }; };
+    const me = g(5); DRV.c = { ...me, vx: 0, vz: 0, lap: -1, prog: 0, lt: 0, best: 0, laps: [], m: dCarMesh(myCol, 1), fin: 0 };
+    DRV.bots = [0, 1, 2, 3, 4].map(i => ({ ...g(i), vx: 0, vz: 0, lap: -1, prog: 0, m: dCarMesh(BOTC[i], 1), sk: 12.2 + i * 0.35 + Math.random() * 0.5, off: (Math.random() - 0.5) * 3, fin: 0, n: '🤖 ' + (i + 1) }));
+    DRV.go = Date.now() + 4200;
+  }
+  drvUI(true);
+}
+function drvEnd() {
+  if (!DRV.on) return; DRV.on = false; const k = DRV.mode;
+  if (DRV.c && DRV.c.m) scene.remove(DRV.c.m); DRV.bots.forEach(b => scene.remove(b.m)); DRV.bots = []; drvUI(false); pub({ drv: null });
+  if (KRT.lights) KRT.lights.forEach(l => l.material.color.set('#333'));
+  const res = DRV.res; if (res) setTimeout(() => modal(res.t, [], res.h), 400);
+}
+function drvRankCarp() {
+  const L = [{ n: '⭐ Sen', s: DRV.c.s }].concat(DRV.bots.map(b => ({ n: b.n, s: b.s })));
+  for (const id in others) { const o = others[id]; if (o && o.drv && o.drv.m === 'carp' && String(o.lpr || '').startsWith('carp')) L.push({ n: esc(o.name || 'Oyuncu'), s: o.drv.s || 0 }); }
+  return L.sort((a, b) => b.s - a.s);
+}
+// ---------- her kare ----------
+function drvTick() {
+  const t = performance.now(), dt = Math.min(0.05, (t - DRV.last) / 1000); DRV.last = t; const c = DRV.c, k = DRV.mode, P = DP[k], inp = drvInput();
+  if (k === 'carp') {
+    drvStep(c, inp.t, inp.s, dt, P);
+    for (const b of DRV.bots) {
+      b.tt -= dt; if (b.tt <= 0) { b.tt = 2 + Math.random() * 3; const all = [c].concat(DRV.bots.filter(x => x !== b)); if (Math.random() < 0.65) { const q = all[Math.floor(Math.random() * all.length)]; b.tx = q.x; b.tz = q.z; b.ch = q; } else { b.ch = null; b.tx = ARN.x + (Math.random() - 0.5) * (ARN.W - 6); b.tz = ARN.z + (Math.random() - 0.5) * (ARN.D - 6); } }
+      if (b.ch) { b.tx = b.ch.x; b.tz = b.ch.z; }
+      const sp = Math.hypot(b.vx, b.vz); if (sp < 0.4) b.stk = (b.stk || 0) + dt; else b.stk = 0; if (b.stk > 1.2) { b.bk = 0.8; b.stk = 0; }
+      if (b.bk > 0) { b.bk -= dt; drvStep(b, -0.7, 0.6, dt, P); } else drvStep(b, 0.75, steerTo(b, b.tx, b.tz), dt, P);
+    }
+    const remote = []; for (const id in others) { const o = others[id]; if (o && o.drv && o.drv.m === 'carp' && o._dc) remote.push(o._dc); }
+    const B = [c].concat(DRV.bots), now_ = Date.now();
+    const hit = (A, Bb, ia, ib, fixedB) => { const dx = Bb.x - A.x, dz = Bb.z - A.z, d = Math.hypot(dx, dz); if (d >= 1.7 || d < 1e-4) return; const nx = dx / d, nz = dz / d, ov = 1.7 - d;
+      if (fixedB) { A.x -= nx * ov; A.z -= nz * ov; } else { A.x -= nx * ov / 2; A.z -= nz * ov / 2; Bb.x += nx * ov / 2; Bb.z += nz * ov / 2; }
+      const bvx = Bb.vx || 0, bvz = Bb.vz || 0, rv = (bvx - A.vx) * nx + (bvz - A.vz) * nz; if (rv >= 0) return;
+      const j = fixedB ? -rv * 1.6 : -rv * 0.9; A.vx -= nx * j; A.vz -= nz * j; if (!fixedB) { Bb.vx += nx * j; Bb.vz += nz * j; }
+      const key = ia + ':' + ib; if (-rv > 1.2 && !(DRV.cd[key] > now_)) { DRV.cd[key] = now_ + 700; const av = A.vx * nx + A.vz * nz, bv = -(bvx * nx + bvz * nz);
+        if (av >= bv) A.s++; else if (!fixedB) Bb.s++; if (A === c || Bb === c) { if (navigator.vibrate) navigator.vibrate(60); DRV.shake = now_ + 250; } } };
+    for (let a = 0; a < B.length; a++) { for (let b = a + 1; b < B.length; b++) hit(B[a], B[b], a, b); }
+    remote.forEach((r, i) => hit(c, r, 0, 'r' + i, true));
+    const hw = ARN.W / 2 - 0.9, hd = ARN.D / 2 - 0.9;
+    for (const o of B) { if (Math.abs(o.x - ARN.x) > hw) { o.x = ARN.x + Math.sign(o.x - ARN.x) * hw; o.vx *= -0.6; } if (Math.abs(o.z - ARN.z) > hd) { o.z = ARN.z + Math.sign(o.z - ARN.z) * hd; o.vz *= -0.6; } }
+    for (const o of B) { o.m.position.set(o.x, 0, o.z); o.m.rotation.y = o.h; }
+    const left = Math.max(0, Math.ceil((DRV.t0 + LPR.carp.ms - Date.now()) / 1000)), R = drvRankCarp(), my = R.findIndex(x => x.n === '⭐ Sen') + 1;
+    DRV.ui.querySelector('#dHud').textContent = `⏱ ${left}   💥 ${c.s}   🏆 ${my}.`;
+    DRV.res = { t: '🚗 Çarpışan Arabalar', h: `<p style="text-align:center;font-size:18px">💥 <b>${c.s}</b> çarpma • <b>${my}.</b> oldun!</p>` + R.slice(0, 8).map((x, i) => `<div style="padding:4px 10px;${x.n === '⭐ Sen' ? 'background:#ffd23f33;border-radius:8px;font-weight:700' : ''}">${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${x.n} — ${x.s} 💥</div>`).join('') };
+  } else kartTick(dt, inp);
+  // yayın (diğer oyuncular görsün)
+  if (Date.now() - DRV.pub > 220) { DRV.pub = Date.now(); pub({ drv: { m: k, x: +c.x.toFixed(2), z: +c.z.toFixed(2), h: +c.h.toFixed(2), s: c.s || 0, t: Date.now() } }); }
+  // kamera
+  ME.x = c.x / S3; ME.y = c.z / S3; cam.x = ME.x; cam.y = ME.y;
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), back = k === 'kart' ? 6.5 : 6.2, hy = k === 'kart' ? 3.0 : 3.3;
+  const want = new THREE.Vector3(c.x - fx * back, hy, c.z - fz * back); if (!DRV.cam) DRV.cam = want.clone(); else DRV.cam.lerp(want, Math.min(1, dt * 5));
+  if (k === 'carp') { DRV.cam.x = Math.max(ARN.x - ARN.W / 2 - 3, Math.min(ARN.x + ARN.W / 2 + 3, DRV.cam.x)); DRV.cam.z = Math.max(ARN.z - ARN.D / 2 - 3, Math.min(ARN.z + ARN.D / 2 + 3, DRV.cam.z)); }
+  camera3.up.set(0, 1, 0); camera3.position.copy(DRV.cam); if (DRV.shake > Date.now()) camera3.position.x += (Math.random() - 0.5) * 0.3;
+  camera3.lookAt(c.x + fx * 3, 0.8, c.z + fz * 3);
+}
+function kartNear(o) { let bi = o.idx || 0, bd = 1e9; for (let d = -30; d <= 30; d++) { const i = (bi + d + KRT.N) % KRT.N, p = KRT.pts[i], q = (p.x - o.x) ** 2 + (p.z - o.z) ** 2; if (q < bd) { bd = q; o._ni = i; } } const ni = o._ni; if (o.idx !== undefined) { if (o.idx > KRT.N * 0.85 && ni < KRT.N * 0.15) o.lap++; else if (o.idx < KRT.N * 0.15 && ni > KRT.N * 0.85) o.lap--; } o.idx = ni; o.prog = o.lap + ni / KRT.N; return Math.sqrt(bd); }
+function kartTick(dt, inp) {
+  const c = DRV.c, P = DP.kart, now_ = Date.now(), go = now_ >= DRV.go, big = DRV.ui.querySelector('#dBig');
+  const lit = Math.max(0, Math.min(4, Math.floor((now_ - (DRV.go - 4200)) / 1000)));
+  if (KRT.lights) KRT.lights.forEach((l, i) => l.material.color.set(go ? (now_ - DRV.go < 3000 ? '#2ecc71' : '#333') : (i < lit && i < 3 ? '#e74c3c' : '#333')));
+  big.textContent = !go ? (lit >= 1 ? '🔴'.repeat(Math.min(3, lit)) : 'HAZIR OL') : (now_ - DRV.go < 900 ? 'GO! 🟢' : (c.fin ? '' : ''));
+  if (go && !DRV.c.lt) DRV.c.lt = now_;
+  const all = [c].concat(DRV.bots);
+  if (go) {
+    const off = kartNear(c) > KRT.w / 2 + 0.3; if (!c.fin) drvStep(c, inp.t, inp.s, dt, P, off); else drvStep(c, 0, 0, dt, P, off);
+    for (const b of DRV.bots) { const bo = kartNear(b) > KRT.w / 2 + 0.3; const q = KRT.pts[(b.idx + 14) % KRT.N], tn = KRT.tan[(b.idx + 14) % KRT.N]; const tx = q.x + tn.z * b.off, tz = q.z - tn.x * b.off;
+      const P2 = { ...P, max: b.fin ? 6 : b.sk }; const curv = Math.abs(wrapA(Math.atan2(KRT.tan[(b.idx + 25) % KRT.N].x, KRT.tan[(b.idx + 25) % KRT.N].z) - Math.atan2(KRT.tan[b.idx].x, KRT.tan[b.idx].z)));
+      const spd = Math.hypot(b.vx, b.vz), thr = spd > b.sk * (1 - Math.min(0.45, curv * 0.5)) ? 0.1 : 1; drvStep(b, thr, steerTo(b, tx, tz), dt, P2, bo);
+      if (Math.random() < dt * 0.2) b.off = Math.max(-2.5, Math.min(2.5, b.off + (Math.random() - 0.5) * 1.5)); }
+    for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) { const A = all[a], B = all[b], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz); if (d < 1.4 && d > 1e-4) { const nx = dx / d, nz = dz / d, ov = (1.4 - d) / 2; A.x -= nx * ov; A.z -= nz * ov; B.x += nx * ov; B.z += nz * ov; const rv = (B.vx - A.vx) * nx + (B.vz - A.vz) * nz; if (rv < 0) { A.vx += rv * nx * 0.5; A.vz += rv * nz * 0.5; B.vx -= rv * nx * 0.5; B.vz -= rv * nz * 0.5; } } }
+    // tur sayımı
+    if (!c.fin && c.lap > (c.lastLap === undefined ? -1 : c.lastLap)) { if (c.lastLap !== undefined && c.lap >= 1) { const lt = now_ - c.lt; c.laps.push(lt); if (!c.best || lt < c.best) c.best = lt; toast(`🏁 Tur ${c.lap}: ${(lt / 1000).toFixed(2)} sn`, 2200); } c.lt = now_; c.lastLap = c.lap; if (c.lap >= 3) kartFinish(); }
+    for (const b of DRV.bots) if (!b.fin && b.lap >= 3) b.fin = now_;
+  } else { for (const o of all) { o.vx = o.vz = 0; kartNear(o); } }
+  for (const o of all) { o.m.position.set(o.x, 0, o.z); o.m.rotation.y = o.h; }
+  const order = all.slice().sort((a, b) => (a.fin && b.fin) ? a.fin - b.fin : a.fin ? -1 : b.fin ? 1 : b.prog - a.prog), pos = order.indexOf(c) + 1;
+  DRV.ui.querySelector('#dHud').textContent = go ? `🏁 Tur ${Math.max(1, Math.min(3, c.lap + 1))}/3   🏆 ${pos}/${all.length}   ⏱ ${c.lt ? ((now_ - c.lt) / 1000).toFixed(1) : '0.0'}` : '🏎️ Start ışıklarını bekle…';
+  c.pos = pos;
+}
+function kartFinish() {
+  const c = DRV.c, now_ = Date.now(); c.fin = now_; const pos = c.pos || 1; const all = [c].concat(DRV.bots);
+  const order = all.slice().sort((a, b) => (a.fin && b.fin) ? a.fin - b.fin : a.fin ? -1 : b.fin ? 1 : b.prog - a.prog); const p = order.indexOf(c) + 1;
+  const prize = [150, 60, 30][p - 1] || 0; if (prize) earn(prize, `🏎️ ${p}. oldun!`); if (p === 1) { ME.inv.kupa = (ME.inv.kupa || 0) + 1; saveMe(); }
+  if (c.best && db) { const w = lotoWeek(); runTransaction(ref(db, 'kart/' + myId), cur => (cur && cur.w === w && cur.t <= c.best) ? undefined : { n: String(ME.name || '').slice(0, 30), t: c.best, w }).catch(() => { }); }
+  DRV.res = { t: '🏎️ Go-kart sonucu', h: `<p style="text-align:center;font-size:20px"><b>${['🥇', '🥈', '🥉'][p - 1] || ''} ${p}. oldun!</b></p><p style="text-align:center">En hızlı tur: <b>${(c.best / 1000).toFixed(2)} sn</b><br>${c.laps.map((x, i) => `Tur ${i + 1}: ${(x / 1000).toFixed(2)}`).join(' • ')}${prize ? `<br>Ödül: <b>+${prize} 💰</b>${p === 1 ? ' + 🏆 kupa' : ''}` : ''}</p>` };
+  DRV.ui.querySelector('#dBig').textContent = p === 1 ? '🏆 1.!' : p + '.';
+  setTimeout(() => { if (task && task.kind === 'fun' && DRV.on) task.t0 = now() - task.ms; }, 2500);
+}
+async function kartTop() {
+  const w = lotoWeek(), all = (await get(ref(db, 'kart')).catch(() => null))?.val() || {};
+  const L = Object.entries(all).filter(([, o]) => o && o.w === w && o.t > 0).sort((a, b) => a[1].t - b[1].t).slice(0, 10);
+  modal('🏁 Haftanın en hızlı turları', [], L.length ? L.map(([id, o], i) => `<div style="padding:5px 10px;${id === myId ? 'background:#ffd23f33;border-radius:8px;font-weight:700' : ''}">${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${esc(o.n)} — <b>${(o.t / 1000).toFixed(2)} sn</b></div>`).join('') : '<p>Bu hafta henüz kimse tur atmadı. İlk sen ol! 🏎️</p>');
+}
+computeActs = (f => function () { const L = f.apply(this, arguments); if (ME && !task && Math.hypot(ME.x / T - LPR.kart.x, ME.y / T - LPR.kart.z) < 4.5) L.push({ label: '🏁 Haftanın en hızlı turları', cls: 'gray', fn: kartTop }); return L; })(computeActs);
+// ---------- binme akışına bağla ----------
+rideStart = (f => function (k) { f.apply(this, arguments); if (k === 'carp' || k === 'kart') { RIDE.fp = false; try { drvStart(k); } catch (e) { console.warn('drv', e); } } })(rideStart);
+rideEnd = (f => function () { const was = RIDE.on, k = RIDE.k; if (was && DRV.on) drvEnd(); f.apply(this, arguments); if (was && k === 'kart') { ME.x = (LPR.kart.x + 0.5) * T; ME.y = (LPR.kart.z + 1.2) * T; sendPos(true); } if (was && k === 'carp') { ME.x = LPR.carp.x * T; ME.y = (LPR.carp.z - 4.2) * T; sendPos(true); } })(rideEnd);
+rideCam = (f => function () { if (RIDE.on && DRV.on && (RIDE.k === 'carp' || RIDE.k === 'kart')) { if (!task || task.kind !== 'fun') return rideEnd(); return drvTick(); } return f.apply(this, arguments); })(rideCam);
+// sürücüyü/diğer oyuncuları araçta göster
+syncPerson = (f => function (id, p, me, t) {
+  f.apply(this, arguments); const m = peopleMesh[id]; if (!m) return; const lpr = String((me ? ME.lpr : p.lpr) || ''), md = lpr.split(':')[0];
+  if (md !== 'carp' && md !== 'kart') { if (DRV.rc[id]) { scene.remove(DRV.rc[id]); delete DRV.rc[id]; } return; }
+  let x, z, h; if (me) { if (!DRV.on || !DRV.c) return; ({ x, z, h } = DRV.c); }
+  else { const d = p.drv; if (!d || d.m !== md) return; const o = others[id] || p; if (!o._dc) o._dc = { x: d.x, z: d.z, h: d.h, vx: 0, vz: 0 }; const dc = o._dc, px = dc.x, pz = dc.z; dc.x += (d.x - dc.x) * 0.2; dc.z += (d.z - dc.z) * 0.2; dc.h += wrapA(d.h - dc.h) * 0.2; dc.vx = (dc.x - px) * 60; dc.vz = (dc.z - pz) * 60; ({ x, z, h } = dc);
+    if (!DRV.rc[id]) DRV.rc[id] = dCarMesh(p.color || '#95a5a6', md === 'kart'); DRV.rc[id].position.set(x, 0, z); DRV.rc[id].rotation.y = h; }
+  m.g.visible = true; if (m.car) m.car.visible = false; m.g.quaternion.identity(); m.g.rotation.set(0, h, 0); m._tilt = 0;
+  const back = md === 'kart' ? -0.3 : -0.15; m.g.position.set(x + Math.sin(h) * back, md === 'kart' ? -0.28 : -0.1, z + Math.cos(h) * back);
+  m.legL.position.set(-0.14, 0.49, 0.28); m.legR.position.set(0.14, 0.49, 0.28); m.legL.rotation.x = m.legR.rotation.x = -Math.PI / 2; m.armL.rotation.x = m.armR.rotation.x = -1.2; m._seatLeg = 1;
+  if (m.label) { if (me) m.label.style.display = 'none'; else { m.label.style.display = ''; placeLabel(m.label, x, 2.3, z); } }
+})(syncPerson);
+// lunaparkta go-kart girişi (dev tren kapısının yanında)
+(function kartGate() {
+  if (!LPA.done || !LPA.wheel || !THREE || !scene) return setTimeout(kartGate, 1500); const g = new THREE.Group(), K = LPR.kart; scene.add(g);
+  for (const sz of [-1.3, 1.3]) box(0.3, 3.6, 0.3, '#2c3e50', K.x - 1.8, 1.8, K.z + sz, g);
+  box(0.4, 0.5, 3.1, '#e74c3c', K.x - 1.8, 3.7, K.z, g);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.6), new THREE.MeshBasicMaterial({ map: signTex('🏎️ GO-KART', '#111', '#ffd23f', 512, 104) })); sg.position.set(K.x - 1.55, 3.7, K.z); sg.rotation.y = Math.PI / 2; g.add(sg);
+  for (let i = 0; i < 6; i++) box(0.5, 0.42, 0.5, i % 2 ? '#e74c3c' : '#fdfefe', K.x - 0.5 + (i % 3) * 0.55, 0.21 + Math.floor(i / 3) * 0.42, K.z - 2.1, g);
+  const kt = dCarMesh('#f1c40f', 1); kt.position.set(K.x + 0.4, 0, K.z + 1.6); kt.rotation.y = -0.6;
 })();
 
 // ================= EVENTS =================
