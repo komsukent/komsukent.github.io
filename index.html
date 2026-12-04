@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112281';
+const APP_V = '2026112282';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -10583,7 +10583,8 @@ setInterval(() => { if (THREE && scene) villaRefresh(); }, 15000);
 const LP = { x0: -23, x1: 40, z0: 236.6, z1: 252.6 }, LPX = { x0: -23, x1: -3, z0: 212, z1: 236.6 };   // ana alan + kuzeybatı ek alanı
 const LPR = {
   dolap: { n: 'Dönme dolap', e: '🎡', p: 120, en: 15, ms: 60000, x: -12, z: 244.6, r: 7.5, seats: 12 },
-  tren: { n: 'Dev hız treni', e: '🎢', p: 250, en: 30, ms: 90000, x: 25, z: 244.6, r: 13, seats: 8 },
+  tren: { n: 'Mini hız treni', e: '🎢', p: 100, en: 12, ms: 60000, x: 25, z: 244.6, r: 13, seats: 8 },
+  dev: { n: 'Dev hız treni', e: '🎢', p: 250, en: 30, ms: 90000, x: -21, z: 221, r: 2.2, seats: 8 },
   carp: { n: 'Çarpışan arabalar', e: '🚗', p: 150, en: 20, ms: 45000, x: -1.5, z: 247.5, r: 5.5, seats: 6 },
   karinca: { n: 'Atlı karınca', e: '🎠', p: 80, en: 10, ms: 45000, x: -17, z: 219, r: 3.6, seats: 8 },
   gemi: { n: 'Korsan gemisi', e: '🏴‍☠️', p: 150, en: 20, ms: 40000, x: -13, z: 229.5, r: 5, seats: 10 },
@@ -10706,7 +10707,7 @@ function lp3D() {
   for (let i = 0; i < 4; i++) {
     const m = new THREE.Group(), cc = i === 0 ? '#c0392b' : '#f1c40f';
     box(1.0, 0.32, 1.25, cc, 0, 0.22, 0, m); for (const sx of [-1, 1]) box(0.08, 0.5, 1.25, cc, sx * 0.5, 0.45, 0, m, false);
-    for (const sz of [-0.28, 0.32]) { box(0.86, 0.45, 0.1, '#1c2833', 0, 0.55, sz - 0.18, m, false); box(0.86, 0.06, 0.06, '#bdc3c7', 0, 0.72, sz + 0.12, m, false); }
+    box(0.86, 0.45, 0.1, '#1c2833', 0, 0.55, -0.5, m, false); box(0.86, 0.06, 0.06, '#bdc3c7', 0, 0.78, 0.4, m, false);
     for (const sx of [-1, 1]) for (const sz of [-0.45, 0.45]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 10), mat('#2c3e50')); w.rotation.z = Math.PI / 2; w.position.set(sx * 0.38, 0.02, sz); m.add(w); }
     if (i === 0) { const ns = box(1.0, 0.3, 0.5, cc, 0, 0.35, 0.8, m); ns.rotation.x = -0.45; const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.15), nameT); pl.position.set(0, 0.5, 1.02); pl.rotation.x = -0.45; m.add(pl); }
     g.add(m); LPA.cart.push(m);
@@ -10872,7 +10873,7 @@ function lpExtra3D(g) {
   for (const sz of [-1, 1]) box(0.12, 5.2, 0.12, '#7f8c8d', 0, -2.6, sz * 0.9, ship, false);
   box(8, 1.2, 2.6, '#7b3f00', 0, -5.6, 0, ship); box(7.6, 0.1, 2.3, '#c19a6b', 0, -5.0, 0, ship, false);
   for (const sx of [-1, 1]) { const e = box(1.6, 1.4, 2.6, '#7b3f00', sx * 4.3, -5.0, 0, ship); e.rotation.z = sx * 0.55; }
-  for (let i = 0; i < 5; i++) box(0.12, 0.5, 2.1, '#5d4037', -3 + i * 1.5, -4.7, 0, ship, false);
+  for (let i = 0; i < 5; i++) { const bx = -3 + i * 1.5, dr = bx > 0 ? -1 : 1; box(0.5, 0.1, 2.1, '#5d4037', bx, -4.55, 0, ship, false); box(0.08, 0.6, 2.1, '#4e342e', bx - dr * 0.29, -4.2, 0, ship, false); }
   box(0.15, 3, 0.15, '#5d4037', 0, -3.5, 0, ship, false); box(2.2, 1.6, 0.06, '#fdfefe', 0, -3.2, 0.05, ship, false);
   const fl = box(0.9, 0.55, 0.04, '#111', 0.45, -1.9, 0, ship, false);
   for (let i = 0; i < 6; i++) { const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 10), mat(i % 2 ? '#e74c3c' : '#f1c40f')); sh.rotation.x = Math.PI / 2; sh.position.set(-3.2 + i * 1.28, -5.6, 1.33); ship.add(sh); }
@@ -10881,7 +10882,7 @@ function lpExtra3D(g) {
   const top = new THREE.Group(); top.position.set(S.x, 6.8, S.z); g.add(top); LPA2.swTop = top;
   const cn = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.3, 16), mat('#8e44ad')); cn.position.y = 0.65; top.add(cn);
   const rimS = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.3, 24), mat('#f1c40f')); top.add(rimS);
-  for (let i = 0; i < 12; i++) { const ch = new THREE.Group(); box(0.03, 3, 0.03, '#bdc3c7', 0, -1.5, 0, ch, false); box(0.55, 0.08, 0.5, LPC[i % 6], 0, -3, 0, ch); box(0.55, 0.45, 0.06, LPC[i % 6], 0, -2.8, -0.24, ch, false); g.add(ch); LPA2.chairs.push(ch); }
+  for (let i = 0; i < 12; i++) { const ch = new THREE.Group(); for (const cx of [-0.34, 0.34]) box(0.03, 3, 0.03, '#bdc3c7', cx, -1.5, 0, ch, false); box(0.72, 0.08, 0.5, LPC[i % 6], 0, -3, 0, ch); box(0.55, 0.45, 0.06, LPC[i % 6], 0, -2.8, -0.24, ch, false); g.add(ch); LPA2.chairs.push(ch); }
   // serbest düşüş kulesi
   const K = LPR.kule; box(3, 0.3, 3, '#5d6d7e', K.x, 0.15, K.z, g); box(1.0, 17, 1.0, '#e74c3c', K.x, 8.5, K.z, g);
   for (let y = 1; y < 17; y += 1.2) box(1.06, 0.1, 1.06, '#ecf0f1', K.x, y, K.z, g, false);
@@ -10899,7 +10900,7 @@ function lpTick2() {
 }
 requestAnimationFrame(lpTick2);
 // ---------- DEV HIZ TRENİ DÜNYASI (içine binince kocaman pist) ----------
-const BW = { x: -700, z: 110 };
+const BW = { x: -48.5, z: 224 };   // v82: şehrin batısında, lunaparkın hemen yanında (x aynalı)
 const BC = { done: 0, curve: null, tab: null, P: 80, L: 1, cars: [] };
 function bcPts() {
   const P = [[0, 2, 0], [8, 2, 0], [16, 2, 0], [24, 5, 0], [32, 10, 0], [40, 15, 0], [48, 20, 0], [54, 23, 0], [58, 23.6, 0], [62, 23, 0], [68, 16, 0], [73, 8, 0], [78, 3.2, 0], [86, 2.8, 0.5],
@@ -10910,11 +10911,11 @@ function bcPts() {
   P.push([4, 3.6, 27]);
   for (let k = 1; k <= 7; k++) { const a = Math.PI / 2 + k * Math.PI / 8; P.push([-4 + 13.5 * Math.cos(a), 3.6 - 1.4 * k / 7, 13.5 + 13.5 * Math.sin(a)]); }
   P.push([-4, 2.1, 0]);
-  return P.map(([x, y, z]) => new THREE.Vector3(BW.x + x, y, BW.z + z));
+  return P.map(([x, y, z]) => new THREE.Vector3(BW.x - x, y, BW.z + z));
 }
 function bcUp(p, t) {   // ray "yukarı" yönü: halkada merkeze, tirbuşonda eksene, diğer yerde gökyüzüne
-  const lx = p.x - BW.x, lz = p.z - BW.z; let u;
-  if (lx > 61.5 && lx < 78.5 && lz > 26.5 && lz < 31.5 && p.y > 3.5) u = new THREE.Vector3(70 - lx, 11.2 - p.y, 0);
+  const lx = BW.x - p.x, lz = p.z - BW.z; let u;
+  if (lx > 61.5 && lx < 78.5 && lz > 26.5 && lz < 31.5 && p.y > 3.5) u = new THREE.Vector3(lx - 70, 11.2 - p.y, 0);
   else if (lx > 9.5 && lx < 22.5 && lz > 22 && lz < 32.2) u = new THREE.Vector3(0, 8 - p.y, 27 - lz);
   else u = new THREE.Vector3(0, 1, 0);
   u.addScaledVector(t, -u.dot(t)).normalize(); return u;
@@ -10922,38 +10923,37 @@ function bcUp(p, t) {   // ray "yukarı" yönü: halkada merkeze, tirbuşonda ek
 function bc3D() {
   if (BC.done || !THREE || !scene) return; BC.done = 1;
   const g = new THREE.Group(); scene.add(g);
-  const gr = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), mat('#6fbf5f')); gr.rotation.x = -Math.PI / 2; gr.position.set(BW.x + 40, 0, BW.z + 15); gr.receiveShadow = true; g.add(gr);
-  const lake = new THREE.Mesh(new THREE.CircleGeometry(26, 40), mat('#3ea6dd')); lake.rotation.x = -Math.PI / 2; lake.position.set(BW.x + 55, 0.04, BW.z - 38); g.add(lake);
-  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = 170 + (i % 3) * 25, h = 40 + (i * 37) % 35, m = new THREE.Mesh(new THREE.ConeGeometry(h * 0.9, h, 7), mat(i % 2 ? '#7d8c7a' : '#8e9e88')); m.position.set(BW.x + 40 + Math.cos(a) * r, h / 2 - 2, BW.z + 15 + Math.sin(a) * r); g.add(m); }
-  const tc = new THREE.InstancedMesh(new THREE.ConeGeometry(1.4, 4, 7), mat('#1e8449'), 260), o = new THREE.Object3D(); let n = 0;
-  for (let i = 0; i < 2000 && n < 260; i++) { const x = (Math.random() - 0.5) * 300 + 40, z = (Math.random() - 0.5) * 260 + 15; if (x > -25 && x < 108 && z > -10 && z < 40) continue; if (Math.hypot(x - 55, z + 38) < 28) continue; const s = 0.7 + Math.random() * 0.8; o.position.set(BW.x + x, 2 * s, BW.z + z); o.scale.set(s, s, s); o.updateMatrix(); tc.setMatrixAt(n++, o.matrix); }
+  const gr = new THREE.Mesh(new THREE.PlaneGeometry(150, 125), mat('#7cc06a')); gr.rotation.x = -Math.PI / 2; gr.position.set(-105, -0.03, 227.5); gr.receiveShadow = true; g.add(gr);
+  const lake = new THREE.Mesh(new THREE.CircleGeometry(22, 40), mat('#3ea6dd')); lake.rotation.x = -Math.PI / 2; lake.position.set(-110, 0.02, 195); g.add(lake);
+  for (let i = 0; i < 12; i++) { const a = Math.PI * (0.6 + 0.8 * i / 11), r = 170 + (i % 3) * 25, h = 40 + (i * 37) % 35, m = new THREE.Mesh(new THREE.ConeGeometry(h * 0.9, h, 7), mat(i % 2 ? '#7d8c7a' : '#8e9e88')); m.position.set(-88 + Math.cos(a) * r, h / 2 - 2, 224 + Math.sin(a) * r); g.add(m); }
+  const tc = new THREE.InstancedMesh(new THREE.ConeGeometry(1.4, 4, 7), mat('#1e8449'), 200), o = new THREE.Object3D(); let n = 0;
+  for (let i = 0; i < 3000 && n < 200; i++) { const x = -178 + Math.random() * 146, z = 168 + Math.random() * 118; if (x > -153 && x < -27 && z > 218 && z < 259) continue; if (x > -50 && z > 210 && z < 232) continue; if (Math.hypot(x + 110, z - 195) < 24) continue; const s = 0.7 + Math.random() * 0.8; o.position.set(x, 2 * s, z); o.scale.set(s, s, s); o.updateMatrix(); tc.setMatrixAt(n++, o.matrix); }
   tc.count = n; g.add(tc);
   const curve = new THREE.CatmullRomCurve3(bcPts(), true, 'centripetal'); BC.curve = curve; const L = curve.getLength(); BC.L = L;
   const N = 1400, Lp = [], Rp = [], Sp = [];
   for (let i = 0; i < N; i++) { const u = i / N, p = curve.getPointAt(u), t = curve.getTangentAt(u), up = bcUp(p, t), b = new THREE.Vector3().crossVectors(t, up).normalize(); Lp.push(p.clone().addScaledVector(b, 0.55)); Rp.push(p.clone().addScaledVector(b, -0.55)); Sp.push(p.clone().addScaledVector(up, -0.32)); }
   for (const [arr, r, c] of [[Lp, 0.09, '#2e86c1'], [Rp, 0.09, '#2e86c1'], [Sp, 0.16, '#1b4f72']]) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arr, true), N, r, 6, true), mat(c)));
   const tieG = new THREE.BoxGeometry(1.25, 0.08, 0.16), ties = new THREE.InstancedMesh(tieG, mat('#d5d8dc'), Math.floor(L / 0.7)); const m4 = new THREE.Matrix4();
-  for (let i = 0; i < ties.count; i++) { const u = i * 0.7 / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), up = bcUp(p, t), b = new THREE.Vector3().crossVectors(t, up).normalize(); m4.makeBasis(b, up, t); m4.setPosition(p.x - up.x * 0.18, p.y - up.y * 0.18, p.z - up.z * 0.18); ties.setMatrixAt(i, m4); }
+  for (let i = 0; i < ties.count; i++) { const u = i * 0.7 / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), up = bcUp(p, t), b = new THREE.Vector3().crossVectors(up, t).normalize(); m4.makeBasis(b, up, t); m4.setPosition(p.x - up.x * 0.18, p.y - up.y * 0.18, p.z - up.z * 0.18); ties.setMatrixAt(i, m4); }
   g.add(ties);
   const sup = mat('#f0b27a');
-  for (let i = 0; i < Math.floor(L / 3.2); i++) { const u = i * 3.2 / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), up = bcUp(p, t); if (up.y < 0.3 || p.y < 1.2) continue; const h = p.y - 0.45; cyl(0.14, 0.18, h, '', p.x, h / 2, p.z, g, 6, sup); if (h > 6) { const bb = box(1.6, 0.1, 0.1, '', p.x, h * 0.5, p.z, g, false, sup); bb.rotation.y = Math.atan2(t.x, t.z); } }
+  for (let i = 0; i < Math.floor(L / 3.2); i++) { const u = i * 3.2 / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), up = bcUp(p, t); if (up.y < 0.3 || p.y < 1.2) continue; if (Sp.some(q => q.y < p.y - 1.2 && Math.hypot(q.x - p.x, q.z - p.z) < 1.3)) continue; const h = p.y - 0.45; cyl(0.14, 0.18, h, '', p.x, h / 2, p.z, g, 6, sup); if (h > 6) { const bb = box(1.6, 0.1, 0.1, '', p.x, h * 0.5, p.z, g, false, sup); bb.rotation.y = Math.atan2(t.x, t.z); } }
   // istasyon + tünel
-  { const s0 = new THREE.Group(); s0.position.set(BW.x + 8, 0, BW.z); g.add(s0); box(18, 1.4, 3, '#bfc9ca', 0, 0.7, 2.4, s0); box(19, 0.3, 7.5, '#c0392b', 0, 5.2, 0.6, s0); for (const sx of [-8.5, 0, 8.5]) for (const sz of [-2.8, 3.8]) cyl(0.15, 0.15, 5, '#ecf0f1', sx, 2.6, sz, s0, 6);
-    const ss = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.2), new THREE.MeshBasicMaterial({ map: signTex('🎢 KOMŞUKENT DEV HIZ TRENİ', '#ffd23f', '#c0392b', 1024, 120) })); ss.position.set(0, 4.6, -3.0); ss.rotation.y = Math.PI; s0.add(ss); }
-  { const tm = mat('#566573'); box(13, 0.4, 5.5, '', BW.x + 56, 6.6, BW.z + 29, g, true, tm); for (const sz of [-2.6, 2.6]) box(13, 6.4, 0.4, '', BW.x + 56, 3.3, BW.z + 29 + sz, g, true, tm); }
-  for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, f = box(0.6, 0.4, 0.02, LPC[i % 6], BW.x + 8 + Math.cos(a) * 9, 5.6, BW.z + 0.6 + Math.sin(a) * 4, g, false); }
+  { const s0 = new THREE.Group(); s0.position.set(BW.x - 8, 0, BW.z); g.add(s0); box(18, 1.4, 3, '#bfc9ca', 0, 0.7, -2.4, s0); box(19, 0.3, 7.5, '#c0392b', 0, 5.2, -0.6, s0); for (const sx of [-8.5, 0, 8.5]) for (const sz of [2.8, -3.8]) cyl(0.15, 0.15, 5, '#ecf0f1', sx, 2.6, sz, s0, 6);
+    const ss = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.2), new THREE.MeshBasicMaterial({ map: signTex('🎢 KOMŞUKENT DEV HIZ TRENİ', '#ffd23f', '#c0392b', 1024, 120) })); ss.position.set(0, 4.6, 3.0); ss.rotation.y = Math.PI; s0.add(ss); }
+  for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, f = box(0.6, 0.4, 0.02, LPC[i % 6], BW.x - 8 + Math.cos(a) * 9, 5.6, BW.z - 0.6 + Math.sin(a) * 4, g, false); }
   // tren: 4 vagon, büyük
   for (let i = 0; i < 4; i++) { const m = new THREE.Group(), cc = i === 0 ? '#c0392b' : '#2e86c1';
     box(1.45, 0.45, 1.9, cc, 0, 0.3, 0, m); for (const sx of [-1, 1]) box(0.1, 0.7, 1.9, cc, sx * 0.72, 0.62, 0, m, false);
-    box(1.25, 0.7, 0.14, '#1c2833', 0, 0.85, -0.62, m, false); box(1.25, 0.08, 0.08, '#bdc3c7', 0, 1.0, 0.45, m, false);
+    box(1.25, 0.5, 0.14, '#1c2833', 0, 0.75, -0.62, m, false); box(1.25, 0.08, 0.08, '#bdc3c7', 0, 1.0, 0.45, m, false);
     if (i === 0) { const ns = box(1.45, 0.45, 0.7, cc, 0, 0.5, 1.2, m); ns.rotation.x = -0.45; const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.22), new THREE.MeshBasicMaterial({ map: signTex('KOMŞUKENT EXPRESS', '#c0392b', '#ffffff', 512, 80) })); pl.position.set(0, 0.72, 1.53); pl.rotation.x = -0.45; m.add(pl); }
     g.add(m); BC.cars.push(m); }
   // hız tablosu (enerji korunumu, yavaşlatılmış)
   const M = 2000, ys = []; for (let i = 0; i <= M; i++) ys.push(curve.getPointAt(i / M).y);
-  const tt = [0]; for (let i = 1; i <= M; i++) { const s = (i - 0.5) / M, p = curve.getPointAt(s), lx = p.x - BW.x, lz = p.z - BW.z;
+  const tt = [0]; for (let i = 1; i <= M; i++) { const s = (i - 0.5) / M, p = curve.getPointAt(s), lx = BW.x - p.x, lz = p.z - BW.z;
     const lift = lx > 18 && lx < 59 && Math.abs(lz) < 2 && p.y > 2.2 && ys[i] >= ys[i - 1] - 0.001, stn = lx > -6 && lx < 18 && Math.abs(lz) < 3;
     const v = lift ? 3.0 : stn ? 2.6 : Math.max(3.2, Math.sqrt(2 * 9.8 * Math.max(0, 24.4 - ys[i])) * 0.62); tt.push(tt[i - 1] + (L / M) / v); }
-  BC.tab = tt; BC.P = tt[M]; LPR.tren.ms = Math.round(BC.P * 1000);
+  BC.tab = tt; BC.P = tt[M]; LPR.dev.ms = Math.round(BC.P * 1000);
 }
 function bcU(ms) { if (!BC.tab) return 0; const t = (ms / 1000) % BC.P, T2 = BC.tab; let lo = 0, hi = T2.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T2[m] <= t) lo = m; else hi = m; } return (lo + (t - T2[lo]) / Math.max(1e-6, T2[hi] - T2[lo])) / (T2.length - 1); }
 function bcTick() { requestAnimationFrame(bcTick); if (!BC.done) { if (LPA.done && LPA.wheel) try { bc3D(); } catch (e) { console.warn('bc3D', e); BC.done = 1; } return; } if (!BC.curve) return; const u0 = bcU(Date.now());
@@ -10962,7 +10962,7 @@ requestAnimationFrame(bcTick);
 // koltuklar: yeni oyuncaklar + dev tren
 lpSeat = (f => function (k, i, ms) {
   if (!THREE) return null; const out = { p: new THREE.Vector3(), f: new THREE.Vector3(), y: 0 };
-  if (k === 'tren') { if (!BC.curve) return null; const car = Math.floor(i / 2), u = ((bcU(ms) - car * 2.1 / BC.L) % 1 + 1) % 1, p = BC.curve.getPointAt(u), t = BC.curve.getTangentAt(u), up = bcUp(p, t); out.p.copy(p).addScaledVector(up, 0.35); out.f.copy(t); out.up = up; out.side = i % 2 ? 0.34 : -0.34; out.big = 1; return out; }
+  if (k === 'dev') { if (!BC.curve) return null; const car = Math.floor(i / 2), u = ((bcU(ms) - car * 2.1 / BC.L) % 1 + 1) % 1, p = BC.curve.getPointAt(u), t = BC.curve.getTangentAt(u), up = bcUp(p, t); out.p.copy(p).addScaledVector(up, 0.35); out.f.copy(t); out.up = up; out.side = i % 2 ? 0.34 : -0.34; out.big = 1; return out; }
   if (k === 'gemi' && LPA2.ship) { const G = LPR.gemi, a = shipA(ms), lx = -3 + (i % 5) * 1.5, lz = i < 5 ? -0.6 : 0.6, ly = -4.85, c = Math.cos(a), s = Math.sin(a); out.p.set(G.x + lx * c - ly * s, 7.2 + lx * s + ly * c, G.z + lz); out.f.set(0, 0, i < 5 ? -1 : 1); out.up = new THREE.Vector3(-s, c, 0); return out; }
   if (k === 'salincak' && LPA2.chairs.length) { const S = LPR.salincak, a = swingA(ms) + i / 12 * Math.PI * 2, r = 2.6 + 3 * Math.sin(0.55), y = 6.8 - 3 * Math.cos(0.55); out.p.set(S.x + Math.cos(a) * r, y + 0.05, S.z + Math.sin(a) * r); out.f.set(Math.sin(a), 0, -Math.cos(a)); return out; }
   if (k === 'kule' && LPA2.ring) { const K = LPR.kule, a = i / 8 * Math.PI * 2; out.p.set(K.x + Math.cos(a) * 1.6, kuleY(ms) - 0.2, K.z + Math.sin(a) * 1.6); out.f.set(Math.cos(a), 0, Math.sin(a)); return out; }
@@ -11051,13 +11051,14 @@ lpSeat = (f => function (k, i, ms) {
     return { p: V(K.x + Math.cos(a) * 2.2, 1.62 + bob, K.z + Math.sin(a) * 2.2), f: V(Math.sin(a), 0, -Math.cos(a)), y: 0, straddle: 1 }; }
   if (k === 'dolap' && LPA.HY) { const a = wheelA(ms) + i / 12 * Math.PI * 2, D = LPR.dolap;
     return { p: V(D.x + Math.cos(a) * LPA.R, LPA.HY + Math.sin(a) * LPA.R - 2.22, D.z + 0.12), f: V(0, 0, -1), y: 0 }; }
-  if (k === 'gemi' && LPA2.ship) { const G = LPR.gemi, a = shipA(ms), bx = -3 + (i % 5) * 1.5, dir = bx > 0 ? -1 : 1, lx = bx + dir * 0.05, lz = i < 5 ? -0.6 : 0.6, ly = -4.43, c = Math.cos(a), s = Math.sin(a);
+  if (k === 'gemi' && LPA2.ship) { const G = LPR.gemi, a = shipA(ms), bx = -3 + (i % 5) * 1.5, dir = bx > 0 ? -1 : 1, lx = bx, lz = i < 5 ? -0.6 : 0.6, ly = -4.48, c = Math.cos(a), s = Math.sin(a);
     return { p: V(G.x + lx * c - ly * s, 7.2 + lx * s + ly * c, G.z + lz), f: V(dir * c, dir * s, 0), up: V(-s, c, 0), y: 0 }; }
   if (k === 'salincak' && LPA2.chairs.length) { const S = LPR.salincak, a = swingA(ms) + i / 12 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), so = Math.sin(0.55), co = Math.cos(0.55);
-    const up = V(-so * ca, co, -so * sa), p = V(S.x + ca * 2.6, 6.8, S.z + sa * 2.6).addScaledVector(up, -2.34); return { p, f: V(-sa, 0, ca), up, y: 0 }; }
+    const up = V(-so * ca, co, -so * sa), p = V(S.x + ca * 2.6, 6.8, S.z + sa * 2.6).addScaledVector(up, -2.94); return { p, f: V(-sa, 0, ca), up, y: 0 }; }
   if (k === 'kule' && LPA2.ring) { const K = LPR.kule, a = i / 8 * Math.PI * 2; return { p: V(K.x + Math.cos(a) * 1.98, kuleY(ms) - 0.28, K.z + Math.sin(a) * 1.98), f: V(Math.cos(a), 0, Math.sin(a)), y: 0 }; }
   const o = f.apply(this, arguments);
-  if (o && k === 'tren' && o.up) { o.p.addScaledVector(o.up, 0.22).addScaledVector(o.f, -0.2); }   // koltuğa otur, ayak tabandan çıkmasın
+  if (o && k === 'dev' && o.up) { o.p.addScaledVector(o.up, 0.22).addScaledVector(o.f, -0.2); }
+  if (o && k === 'tren' && !o.up) { o.p.y += 0.12; o.p.addScaledVector(o.f, -0.15); }   // koltuğa otur, ayak tabandan çıkmasın
   return o;
 })(lpSeat);
 // oturuş pozu: bacaklar kalçadan öne (atlı karıncada ata ata biner gibi iki yana)
@@ -11078,11 +11079,11 @@ rideCam = function () {
   const up = s.up || new THREE.Vector3(0, 1, 0), f0 = s.f.clone().normalize();
   if (RIDE.fp) {
     const q = new THREE.Quaternion().setFromAxisAngle(up, RIDE.yaw), f = f0.clone().applyQuaternion(q), right = new THREE.Vector3().crossVectors(f, up).normalize(); f.applyAxisAngle(right, RIDE.pitch);
-    const e = s.p.clone().addScaledVector(up, RIDE.k === 'carp' ? 0.75 : 1.0).addScaledVector(f0, 0.12); if (s.side) e.addScaledVector(new THREE.Vector3().crossVectors(f0, up).normalize(), s.side);
+    const e = s.p.clone().addScaledVector(up, RIDE.k === 'carp' ? 0.75 : RIDE.k === 'dev' ? 1.15 : 1.0).addScaledVector(f0, 0.12); if (s.side) e.addScaledVector(new THREE.Vector3().crossVectors(f0, up).normalize(), s.side);
     camera3.up.copy(up); camera3.position.copy(e); camera3.lookAt(e.x + f.x * 10, e.y + f.y * 10, e.z + f.z * 10); return;
   }
   const k = RIDE.k, R = LPR[k], Y = new THREE.Vector3(0, 1, 0); camera3.up.set(0, 1, 0); let c;
-  if (k === 'tren' || k === 'carp') { const fh = new THREE.Vector3(f0.x, 0, f0.z).normalize(); c = s.p.clone().addScaledVector(fh, -6).add(new THREE.Vector3(0, 3.4, 0)); }
+  if (k === 'tren' || k === 'dev' || k === 'carp') { const fh = new THREE.Vector3(f0.x, 0, f0.z).normalize(); c = s.p.clone().addScaledVector(fh, -6).add(new THREE.Vector3(0, 3.4, 0)); }
   else if (k === 'dolap') c = new THREE.Vector3(s.p.x, s.p.y + 1.2, R.z - 8);
   else if (k === 'gemi') c = new THREE.Vector3(R.x + (s.p.x - R.x) * 0.4, s.p.y + 1.6, R.z + Math.sign(s.p.z - R.z || 1) * 9);
   else { const dx = s.p.x - R.x, dz = s.p.z - R.z, d = Math.hypot(dx, dz) || 1; c = new THREE.Vector3(R.x + dx / d * (d + 6), s.p.y + 2.2, R.z + dz / d * (d + 6)); }
@@ -11097,6 +11098,20 @@ rideCam = function () {
     const m = new THREE.Mesh(new THREE.CircleGeometry(R.r + 1.6, 32), new THREE.MeshBasicMaterial({ color: '#ffd27f', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(R.x, 0.08, R.z); m.renderOrder = 2; scene.add(m); L.push(m); }
   setInterval(() => { const o = 0.3 * nightK(); for (const m of L) { m.material.opacity = o; m.visible = o > 0.01; } }, 2000);
+})();
+
+// ================= v82: Dev hız treni şehrin batısında • lunaparktan yürüme yolu + giriş kapısı =================
+(function devGate() {
+  if (!BC.done || !BC.curve || !THREE || !scene) return setTimeout(devGate, 1500);
+  const g = new THREE.Group(); scene.add(g);
+  box(24.8, 0.14, 2.2, '#d7bde2', -35.3, 0.07, 221, g, false);   // yürüme yolu
+  for (const sz of [-1.15, 1.15]) { box(24.8, 0.06, 0.06, '#c0392b', -35.3, 0.95, 221 + sz, g, false); for (let x = -23; x >= -47.6; x -= 2.05) box(0.08, 0.95, 0.08, '#ecf0f1', x, 0.47, 221 + sz, g, false); }
+  for (let x = -24; x > -47; x -= 3) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 5), new THREE.MeshBasicMaterial({ color: '#ffe066' })); l.position.set(x, 1.05, 219.85); g.add(l); }
+  for (const sz of [-1.4, 1.4]) box(0.35, 4.2, 0.35, '#c0392b', -23, 2.1, 221 + sz, g);   // kapı kemeri
+  box(0.4, 0.5, 3.4, '#f1c40f', -23, 4.3, 221, g);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.7), new THREE.MeshBasicMaterial({ map: signTex('🎢 DEV HIZ TRENİ', '#ffd23f', '#c0392b', 512, 112) }));
+  sg.position.set(-22.75, 4.3, 221); sg.rotation.y = Math.PI / 2; g.add(sg);
+  const sg2 = sg.clone(); sg2.position.x = -23.25; sg2.rotation.y = -Math.PI / 2; g.add(sg2);
 })();
 
 // ================= EVENTS =================
