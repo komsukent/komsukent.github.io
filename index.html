@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112283';
+const APP_V = '2026112284';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -11083,7 +11083,8 @@ rideCam = function () {
     camera3.up.copy(up); camera3.position.copy(e); camera3.lookAt(e.x + f.x * 10, e.y + f.y * 10, e.z + f.z * 10); return;
   }
   const k = RIDE.k, R = LPR[k], Y = new THREE.Vector3(0, 1, 0); camera3.up.set(0, 1, 0); let c;
-  if (k === 'tren' || k === 'dev' || k === 'carp') { const fh = new THREE.Vector3(f0.x, 0, f0.z).normalize(); c = s.p.clone().addScaledVector(fh, -6).add(new THREE.Vector3(0, 3.4, 0)); }
+  if (k === 'tren') { const nx = (s.p.x - R.x) / 174, nz = (s.p.z - R.z) / 39.7, d = Math.hypot(nx, nz) || 1; c = new THREE.Vector3(s.p.x + nx / d * 6.5, s.p.y + 2.2, s.p.z + nz / d * 6.5); }
+  else if (k === 'dev' || k === 'carp') { const fh = new THREE.Vector3(f0.x, 0, f0.z).normalize(); c = s.p.clone().addScaledVector(fh, -6).add(new THREE.Vector3(0, 3.4, 0)); }
   else if (k === 'dolap') c = new THREE.Vector3(s.p.x, s.p.y + 1.2, R.z - 8);
   else if (k === 'gemi') c = new THREE.Vector3(R.x + (s.p.x - R.x) * 0.4, s.p.y + 1.6, R.z + Math.sign(s.p.z - R.z || 1) * 9);
   else { const dx = s.p.x - R.x, dz = s.p.z - R.z, d = Math.hypot(dx, dz) || 1; c = new THREE.Vector3(R.x + dx / d * (d + 6), s.p.y + 2.2, R.z + dz / d * (d + 6)); }
@@ -11116,9 +11117,9 @@ rideCam = function () {
 
 // ================= v83: ÇARPIŞAN ARABA ARENASI (kendin sür) + GO-KART YARIŞI =================
 LPR.carp.ms = 60000;
-LPR.kart = { n: 'Go-kart yarışı', e: '🏎️', p: 200, en: 25, ms: 150000, x: -21, z: 233.2, r: 2.2, seats: 1 };
+LPR.kart = { n: 'Go-kart yarışı', e: '🏎️', p: 200, en: 25, ms: 260000, x: -21, z: 233.2, r: 2.2, seats: 1 };
 const ARN = { x: 37, z: -160, W: 46, D: 32, done: 0 };
-const KRT = { x: 37, z: -260, done: 0, pts: null, N: 480, w: 8.5, L: 1 };
+const KRT = { x: 37, z: -360, done: 0, pts: null, N: 1200, w: 8.5, L: 1 };
 const DRV = { on: false, mode: null, c: null, bots: [], rc: {}, jx: 0, jy: 0, keys: {}, last: 0, pub: 0, cd: {}, ui: null, cam: null };
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 // ---------- araç modelleri ----------
@@ -11152,10 +11153,10 @@ function arn3D() {
 // ---------- go-kart pisti ----------
 function krt3D() {
   if (KRT.done || !THREE || !scene) return; KRT.done = 1; const g = new THREE.Group(), K = KRT; scene.add(g);
-  const C = [[0, 0], [30, 0], [52, 4], [60, 18], [54, 34], [38, 38], [28, 28], [16, 30], [10, 44], [-6, 50], [-24, 46], [-32, 32], [-22, 22], [-34, 10], [-26, -2], [-14, -2]];
+  const C = [[0, 0], [40, 0], [80, 0], [103, 6], [112, 26], [100, 42], [76, 40], [60, 50], [52, 66], [64, 80], [88, 82], [112, 92], [124, 112], [114, 132], [86, 138], [50, 137], [20, 132], [4, 118], [-12, 126], [-30, 120], [-38, 102], [-26, 84], [-40, 66], [-50, 46], [-44, 24], [-28, 12], [-16, 2]];
   const curve = new THREE.CatmullRomCurve3(C.map(([x, z]) => new THREE.Vector3(K.x + x, 0.05, K.z + z)), true, 'centripetal'); K.L = curve.getLength();
   K.pts = curve.getSpacedPoints(K.N).slice(0, K.N); K.tan = K.pts.map((p, i) => K.pts[(i + 1) % K.N].clone().sub(K.pts[(i - 1 + K.N) % K.N]).normalize());
-  const gr = new THREE.Mesh(new THREE.PlaneGeometry(150, 110), mat('#58a84a')); gr.rotation.x = -Math.PI / 2; gr.position.set(K.x + 13, -0.02, K.z + 24); gr.receiveShadow = true; g.add(gr);
+  const gr = new THREE.Mesh(new THREE.PlaneGeometry(210, 180), mat('#58a84a')); gr.rotation.x = -Math.PI / 2; gr.position.set(K.x + 37, -0.02, K.z + 67); gr.receiveShadow = true; g.add(gr);
   const pos = [], idx = [], hw = K.w / 2;
   K.pts.forEach((p, i) => { const t = K.tan[i], n = { x: t.z, z: -t.x }; pos.push(p.x + n.x * hw, 0.03, p.z + n.z * hw, p.x - n.x * hw, 0.03, p.z - n.z * hw); const a = i * 2, b = ((i + 1) % K.N) * 2; idx.push(a, a + 1, b, b, a + 1, b + 1); });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
@@ -11166,6 +11167,7 @@ function krt3D() {
   const tg = new THREE.CylinderGeometry(0.4, 0.4, 0.5, 10), tm = new THREE.InstancedMesh(tg, mat('#1c1c1c'), K.N), tc = mat('#2e2e2e'); let tn = 0;
   K.pts.forEach((p, i) => { if (i % 3) return; const t = K.tan[i], n = { x: t.z, z: -t.x }; for (const s of [-1, 1]) { const x = p.x + n.x * (hw + 3.2) * s, z = p.z + n.z * (hw + 3.2) * s; if (K.pts.some(q => Math.hypot(q.x - x, q.z - z) < hw + 2.4)) continue; o.position.set(x, 0.25, z); o.rotation.set(0, 0, 0); o.updateMatrix(); tm.setMatrixAt(tn++, o.matrix); } });
   tm.count = tn; g.add(tm);
+  { const tc = new THREE.InstancedMesh(new THREE.ConeGeometry(1.5, 4.4, 7), mat('#1e8449'), 260); let n2 = 0; for (let i = 0; i < 4000 && n2 < 260; i++) { const x = K.x - 64 + Math.random() * 202, z = K.z - 18 + Math.random() * 172; let md = 1e9; for (let j = 0; j < K.N; j += 6) { const q = K.pts[j], d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < md) md = d; } if (md < 13 * 13) continue; const sc = 0.7 + Math.random() * 0.9; o.position.set(x, 2.2 * sc, z); o.rotation.set(0, 0, 0); o.scale.set(sc, sc, sc); o.updateMatrix(); tc.setMatrixAt(n2++, o.matrix); } o.scale.set(1, 1, 1); tc.count = n2; g.add(tc); }
   // start çizgisi + ışık kulesi + tribün
   const p0 = K.pts[0], t0 = K.tan[0], ry = Math.atan2(t0.x, t0.z);
   for (let a = 0; a < 8; a++) for (let b = 0; b < 2; b++) { const q = box(K.w / 8, 0.04, 0.5, (a + b) % 2 ? '#fff' : '#111', 0, 0, 0, g, false); const lx = -hw + K.w / 16 + a * K.w / 8, lz = b * 0.5; q.position.set(p0.x + Math.cos(ry) * lx + Math.sin(ry) * lz, 0.06, p0.z - Math.sin(ry) * lx + Math.cos(ry) * lz); q.rotation.y = ry; }
@@ -11196,24 +11198,28 @@ function drvUI(on) {
   const u = document.createElement('div'); u.style.cssText = 'position:fixed;inset:0;z-index:60;pointer-events:none;font-family:system-ui'; document.body.appendChild(u); DRV.ui = u;
   u.innerHTML = `<div id="dHud" style="position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 74px);transform:translateX(-50%);background:rgba(20,28,48,.85);color:#fff;font:700 18px system-ui;padding:6px 16px;border-radius:14px;white-space:nowrap"></div>
   <div id="dBig" style="position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);color:#fff;font:900 64px system-ui;text-shadow:0 4px 14px #000"></div>
-  <div id="dJoy" style="position:absolute;left:22px;bottom:calc(env(safe-area-inset-bottom) + 34px);width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.5);pointer-events:auto;touch-action:none">
-   <div id="dKnob" style="position:absolute;left:45px;top:45px;width:60px;height:60px;border-radius:50%;background:rgba(255,210,63,.95);box-shadow:0 3px 10px #0006"></div></div>
-  <div style="position:absolute;left:30px;bottom:calc(env(safe-area-inset-bottom) + 190px);color:#fff;font:600 12px system-ui;text-shadow:0 1px 3px #000">⬆️ gaz • ⬇️ geri • ↔️ direksiyon</div>`;
-  const J = u.querySelector('#dJoy'), Kn = u.querySelector('#dKnob'); let pid = null;
-  const mv = e => { const r = J.getBoundingClientRect(), dx = e.clientX - (r.left + 75), dy = e.clientY - (r.top + 75), d = Math.hypot(dx, dy), m = Math.min(1, d / 60), a = Math.atan2(dy, dx); DRV.jx = d ? Math.cos(a) * m : 0; DRV.jy = d ? Math.sin(a) * m : 0; Kn.style.left = 45 + DRV.jx * 50 + 'px'; Kn.style.top = 45 + DRV.jy * 50 + 'px'; };
-  J.addEventListener('pointerdown', e => { pid = e.pointerId; J.setPointerCapture(pid); mv(e); e.stopPropagation(); e.preventDefault(); });
-  J.addEventListener('pointermove', e => { if (e.pointerId === pid) { mv(e); e.stopPropagation(); e.preventDefault(); } });
-  const up = e => { if (e.pointerId !== pid) return; pid = null; DRV.jx = DRV.jy = 0; Kn.style.left = Kn.style.top = '45px'; };
-  J.addEventListener('pointerup', up); J.addEventListener('pointercancel', up);
+  <div id="dWh" style="position:absolute;left:14px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:160px;height:160px;pointer-events:auto;touch-action:none">
+   <svg id="dWhS" viewBox="-50 -50 100 100" width="160" height="160" style="filter:drop-shadow(0 4px 8px #0008)"><circle r="44" fill="none" stroke="#222" stroke-width="10"/><circle r="44" fill="none" stroke="#555" stroke-width="3"/><circle r="11" fill="#333"/><rect x="-42" y="-4" width="84" height="8" rx="3" fill="#333"/><rect x="-4" y="0" width="8" height="42" rx="3" fill="#333"/><rect x="-4" y="-48" width="8" height="10" rx="2" fill="#e74c3c"/><text y="4" text-anchor="middle" font-size="9" fill="#ffd23f" font-weight="900">KK</text></svg></div>
+  <div id="dGas" style="position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom) + 30px);width:84px;height:130px;border-radius:18px;background:linear-gradient(#2ecc71,#1e8449);border:3px solid #fff8;pointer-events:auto;touch-action:none;color:#fff;font:900 17px system-ui;display:flex;align-items:center;justify-content:center;flex-direction:column;box-shadow:0 5px 12px #0007">⬆️<br>GAZ</div>
+  <div id="dBrk" style="position:absolute;right:112px;bottom:calc(env(safe-area-inset-bottom) + 30px);width:78px;height:88px;border-radius:18px;background:linear-gradient(#e74c3c,#922b21);border:3px solid #fff8;pointer-events:auto;touch-action:none;color:#fff;font:900 14px system-ui;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;box-shadow:0 5px 12px #0007">🛑<br>FREN<span style="font:600 10px system-ui">basılı tut = geri</span></div>`;
+  const Wh = u.querySelector('#dWh'), WS = u.querySelector('#dWhS'); let wp = null, wx0 = 0;
+  Wh.addEventListener('pointerdown', e => { wp = e.pointerId; wx0 = e.clientX; Wh.setPointerCapture(wp); e.stopPropagation(); e.preventDefault(); });
+  Wh.addEventListener('pointermove', e => { if (e.pointerId !== wp) return; DRV.jx = Math.max(-1, Math.min(1, (e.clientX - wx0) / 65)); WS.style.transform = `rotate(${DRV.jx * 100}deg)`; e.stopPropagation(); e.preventDefault(); });
+  const wu = e => { if (e.pointerId !== wp) return; wp = null; DRV.jx = 0; WS.style.transform = ''; }; Wh.addEventListener('pointerup', wu); Wh.addEventListener('pointercancel', wu);
+  const pedal = (el, key) => { el.addEventListener('pointerdown', e => { DRV[key] = 1; el.setPointerCapture(e.pointerId); el.style.transform = 'scale(.94)'; e.stopPropagation(); e.preventDefault(); }); const off = () => { DRV[key] = 0; el.style.transform = ''; }; el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); };
+  pedal(u.querySelector('#dGas'), 'gas'); pedal(u.querySelector('#dBrk'), 'brk');
 }
 addEventListener('keydown', e => { if (DRV.on) { DRV.keys[e.key.toLowerCase()] = 1; if (e.key.startsWith('Arrow')) e.preventDefault(); } });
 addEventListener('keyup', e => { DRV.keys[e.key.toLowerCase()] = 0; });
-function drvInput() { const K = DRV.keys; let t = -DRV.jy, s = DRV.jx; if (K.arrowup || K.w) t = 1; if (K.arrowdown || K.s) t = -1; if (K.arrowleft || K.a) s = -1; if (K.arrowright || K.d) s = 1; if (Math.abs(t) < 0.15) t = 0; if (Math.abs(s) < 0.12) s = 0; return { t, s }; }
+function drvInput() { const K = DRV.keys, c = DRV.c; let s = DRV.jx; const gas = DRV.gas || K.arrowup || K.w, brk = DRV.brk || K.arrowdown || K.s || K[' ']; if (K.arrowleft || K.a) s = -1; if (K.arrowright || K.d) s = 1; if (Math.abs(s) < 0.08) s = 0;
+  const fv = c ? c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h) : 0; let t = 0;
+  if (brk && !gas) { if (fv > 0.6) { const k = Math.max(0, 1 - 4 * (DRV._dt || 0.016)); c.vx *= k; c.vz *= k; } else t = -0.75; } else if (gas) t = 1;
+  return { t, s }; }
 // ---------- oturum ----------
 const BOTC = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c'];
 function drvStart(k) {
   arn3D(); krt3D(); const myCol = (ME && ME.color) || (typeof myColor !== 'undefined' && myColor) || '#e91e63';
-  DRV.on = true; DRV.mode = k; DRV.last = performance.now(); DRV.t0 = Date.now(); DRV.cd = {}; DRV.jx = DRV.jy = 0; DRV.res = null; DRV.cam = null;
+  DRV.on = true; DRV.mode = k; DRV.last = performance.now(); DRV.t0 = Date.now(); DRV.cd = {}; DRV.jx = DRV.jy = 0; DRV.gas = DRV.brk = 0; DRV.res = null; DRV.cam = null;
   if (k === 'carp') {
     DRV.c = { x: ARN.x + (Math.random() - 0.5) * 20, z: ARN.z + (Math.random() - 0.5) * 12, h: Math.random() * 6.28, vx: 0, vz: 0, s: 0, m: dCarMesh(myCol, 0) };
     DRV.bots = BOTC.map((c, i) => ({ x: ARN.x - 18 + (i % 4) * 12, z: ARN.z + (i < 4 ? -8 : 8), h: Math.random() * 6.28, vx: 0, vz: 0, s: 0, m: dCarMesh(c, 0), tx: 0, tz: 0, tt: 0, bk: 0, n: '🤖 ' + (i + 1) }));
@@ -11238,7 +11244,7 @@ function drvRankCarp() {
 }
 // ---------- her kare ----------
 function drvTick() {
-  const t = performance.now(), dt = Math.min(0.05, (t - DRV.last) / 1000); DRV.last = t; const c = DRV.c, k = DRV.mode, P = DP[k], inp = drvInput();
+  const t = performance.now(), dt = Math.min(0.05, (t - DRV.last) / 1000); DRV.last = t; DRV._dt = dt; const c = DRV.c, k = DRV.mode, P = DP[k], inp = drvInput();
   if (k === 'carp') {
     drvStep(c, inp.t, inp.s, dt, P);
     for (const b of DRV.bots) {
@@ -11339,6 +11345,20 @@ syncPerson = (f => function (id, p, me, t) {
   const kt = dCarMesh('#f1c40f', 1); kt.position.set(K.x + 0.4, 0, K.z + 1.6); kt.rotation.y = -0.6;
 })();
 
+// ================= v84: haritada lunapark =================
+mapBaseX = (f => function (x, rr) { f.apply(this, arguments);
+  x.fillStyle = '#f2d7b6'; rr(LP.x0, LP.z0, LP.x1, LP.z1); rr(LPX.x0, LPX.z0, LPX.x1, LPX.z1);
+  x.strokeStyle = '#c0392b'; x.lineWidth = 2; x.strokeRect(LP.x0 * MPX, LP.z0 * MPX, (LP.x1 - LP.x0) * MPX, (LP.z1 - LP.z0) * MPX); x.strokeRect(LPX.x0 * MPX, LPX.z0 * MPX, (LPX.x1 - LPX.x0) * MPX, (LPX.z1 - LPX.z0) * MPX);
+  const cir = (cx, cz, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(cx * MPX, cz * MPX, r * MPX, 0, Math.PI * 2); x.fill(); };
+  const T2 = LPR.tren; x.strokeStyle = '#c0392b'; x.lineWidth = 3; x.beginPath(); x.ellipse(T2.x * MPX, T2.z * MPX, 13.2 * MPX, 6.3 * MPX, 0, 0, Math.PI * 2); x.stroke();
+  cir(LPR.dolap.x, LPR.dolap.z, 6.6, '#9b59b6'); cir(LPR.karinca.x, LPR.karinca.z, 3.2, '#e74c3c'); cir(LPR.salincak.x, LPR.salincak.z, 3, '#8e44ad'); cir(LPR.kule.x, LPR.kule.z, 1.5, '#c0392b');
+  x.fillStyle = '#7b3f00'; rr(LPR.gemi.x - 4.5, LPR.gemi.z - 1.5, LPR.gemi.x + 4.5, LPR.gemi.z + 1.5); x.fillStyle = '#2c3e50'; rr(LPR.carp.x - 4.75, LPR.carp.z - 3, LPR.carp.x + 4.75, LPR.carp.z + 3);
+  cir(LPR.balon.x, LPR.balon.z, 1.4, '#3498db'); cir(LPR.dev.x, LPR.dev.z, 1.2, '#f1c40f'); cir(LPR.kart.x, LPR.kart.z, 1.2, '#2ecc71');
+})(mapBaseX);
+LANDM.push({ id: 'lunapark', e: '🎡', n: 'Lunapark', x: 8, y: 244.6, d: 'Dönme dolap, hız trenleri, gemi, salıncak, kule, balon' },
+  { id: 'devtren', e: '🎢', n: 'Dev hız treni', x: -21, y: 221, d: 'Loop ve tirbuşonlu dev pist' },
+  { id: 'gokart', e: '🏎️', n: 'Go-kart', x: -21, y: 233.2, d: '3 tur yarış, haftalık en hızlı tur' },
+  { id: 'carpisan', e: '🚗', n: 'Çarpışan arabalar', x: -1.5, y: 247.5, d: 'Arenada kendin sür, çarp' });
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
