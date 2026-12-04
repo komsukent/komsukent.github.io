@@ -177,7 +177,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112280';
+const APP_V = '2026112281';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -10296,7 +10296,7 @@ let tiredT = 0; setInterval(() => { if (ME && !ME.sleep && ME.energy < 1 && now(
   el.style.cssText = 'position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 40px);max-width:min(72vw,520px);background:rgba(20,28,48,.82);color:#ffd23f;font:600 11px system-ui,sans-serif;padding:4px 10px;border-radius:12px;z-index:5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .4s';
   document.body.appendChild(el); let i = 0, off = 0; el.onclick = () => { off = now() + 10 * 60000; el.style.display = 'none'; };
   const N = () => [`📰 Ekmeğe zam! Ekmek artık ${FOOD.ekmek.p} 💰`, `🏠 Ev fiyatları uçtu: ${HOUSE_PRICE.toLocaleString('tr')} 💰`, '🧾 Aidat, elektrik ve su faturaları kapıda', '🏦 Konut kredisi başladı: %20 peşinle ev sahibi ol', '🎟 Haftalık piyango bankada, çekiliş Pazartesi', `☕ Uykusuzlara müjde: kahve ${FOOD.kahve ? FOOD.kahve.p : 45} 💰`, '🏪 Dükkan açmak isteyene kötü haber: ayda sadece 1 dükkan', `🚗 Araba fiyatları ${VEH.araba.p.toLocaleString('tr')} 💰'a çıktı`, '⚖️ Faturasını ödemeyenin mülkü haczediliyor!', `🔌 ${KESIK_GUN} gün fatura ödemeyenin elektriği kesiliyor`];
-  setInterval(() => { if (!ME || off > now()) { el.style.display = 'none'; return; } const L = N(); el.style.display = ''; el.style.opacity = 0; setTimeout(() => { el.textContent = L[i++ % L.length]; el.style.opacity = 1; }, 400); }, 9000);
+  setInterval(() => { if (!ME || off > now() || (typeof RIDE !== 'undefined' && RIDE.on)) { el.style.display = 'none'; return; } const L = N(); el.style.display = ''; el.style.opacity = 0; setTimeout(() => { el.textContent = L[i++ % L.length]; el.style.opacity = 1; }, 400); }, 9000);
 })();
 
 // ================= v73: Cumhurbaşkanı payı • Bakanlar • Çekiliş =================
@@ -10618,7 +10618,7 @@ function lp3D() {
   lpGateMesh(g, 8, LP.z0, 0); lpGateMesh(g, LPX.x1, 224, Math.PI / 2);
   const lm = new THREE.MeshBasicMaterial({ color: '#ffe066' });
   // ---------- DÖNME DOLAP ----------
-  const D = LPR.dolap, HY = 9.4, R = 6.6; LPA.HY = HY; LPA.R = R;
+  const D = LPR.dolap, HY = 10.0, R = 6.6; LPA.HY = HY; LPA.R = R;
   box(5.5, 0.35, 4.2, '#95a5a6', D.x, 0.18, D.z, g); for (let k = 0; k < 3; k++) box(1.6, 0.18, 0.4, '#7f8c8d', D.x, 0.09 + k * 0.12, D.z + 2.2 + k * 0.35, g, false);
   const steel = mat('#dfe6e9');
   for (const sz of [-1, 1]) for (const sx of [-1, 1]) { const l = box(0.3, HY + 0.9, 0.3, '', D.x + sx * 2.1, HY / 2, D.z + sz * 1.5, g, true, steel); l.rotation.z = sx * 0.26; l.rotation.x = -sz * 0.1; }
@@ -10635,11 +10635,11 @@ function lp3D() {
   const glass = new THREE.MeshLambertMaterial({ color: '#aed6f1', transparent: true, opacity: 0.45 });
   for (let i = 0; i < 12; i++) {
     const gd = new THREE.Group(), cc = LPC[i % 6];
-    box(0.04, 0.7, 0.04, '#7f8c8d', 0, -0.35, 0, gd, false);
-    const rf = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.45, 4), mat(cc)); rf.rotation.y = Math.PI / 4; rf.position.y = -0.75; gd.add(rf);
-    box(1.15, 0.45, 1.15, cc, 0, -1.95, 0, gd); box(1.12, 0.62, 1.12, '', 0, -1.42, 0, gd, false, glass);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.06, 0.62, 0.06, '#ffffff', sx * 0.55, -1.42, sz * 0.55, gd, false);
-    box(1.2, 0.06, 1.2, '#ffffff', 0, -1.1, 0, gd, false);
+    box(0.04, 0.55, 0.04, '#7f8c8d', 0, -0.27, 0, gd, false);
+    const rf = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.45, 4), mat(cc)); rf.rotation.y = Math.PI / 4; rf.position.y = -0.6; gd.add(rf);
+    box(1.3, 0.45, 1.3, cc, 0, -2.83, 0, gd); box(1.22, 1.74, 1.22, '', 0, -1.71, 0, gd, false, glass);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.06, 1.74, 0.06, '#ffffff', sx * 0.6, -1.71, sz * 0.6, gd, false);
+    box(1.3, 0.06, 1.3, '#ffffff', 0, -0.82, 0, gd, false); box(1.1, 0.36, 0.4, '#784212', 0, -2.42, 0.38, gd, false);
     g.add(gd); LPA.gond.push(gd);
   }
   // ---------- ATLI KARINCA ----------
@@ -10654,7 +10654,7 @@ function lp3D() {
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), lm); b.position.set(Math.cos(a) * 3.42, 3.82, Math.sin(a) * 3.42); kar.add(b); }
   const hc = ['#fdfefe', '#7e5109', '#1c2833', '#fdfefe', '#a04000', '#fdfefe', '#784212', '#212f3d'];
   for (let i = 0; i < 8; i++) {
-    const a = i / 8 * Math.PI * 2, h = new THREE.Group(), hb = new THREE.Group(); h.position.set(Math.cos(a) * 2.2, 0, Math.sin(a) * 2.2); h.rotation.y = -a; kar.add(h); h.add(hb);
+    const a = i / 8 * Math.PI * 2, h = new THREE.Group(), hb = new THREE.Group(); h.position.set(Math.cos(a) * 2.2, 0, Math.sin(a) * 2.2); h.rotation.y = -a + Math.PI; kar.add(h); h.add(hb);
     const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.4, 6), mat('#d4ac0d')); pl.position.y = 2.1; h.add(pl);
     const c = hc[i]; box(0.34, 0.36, 0.95, c, 0, 1.35, 0, hb); const nk = box(0.22, 0.5, 0.25, c, 0, 1.68, 0.42, hb); nk.rotation.x = -0.5; box(0.2, 0.22, 0.42, c, 0, 1.92, 0.64, hb);
     box(0.36, 0.08, 0.45, '#c0392b', 0, 1.56, -0.05, hb, false); box(0.04, 0.3, 0.3, '#2c3e50', 0, 1.62, -0.45, hb, false);
@@ -10793,7 +10793,7 @@ function rideCam() {
 for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchmove', 'wheel']) addEventListener(ev, e => {
   if (!RIDE.on || !renderer || e.target !== renderer.domElement) return;
   if (ev === 'pointerdown') RIDE.drag = { x: e.clientX, y: e.clientY, yaw: RIDE.yaw, pitch: RIDE.pitch };
-  else if (ev === 'pointermove' && RIDE.drag) { RIDE.yaw = RIDE.drag.yaw - (e.clientX - RIDE.drag.x) * 0.006; RIDE.pitch = Math.max(-1.1, Math.min(0.9, RIDE.drag.pitch + (e.clientY - RIDE.drag.y) * 0.005)); }
+  else if (ev === 'pointermove' && RIDE.drag) { RIDE.yaw = RIDE.drag.yaw + (e.clientX - RIDE.drag.x) * 0.006; RIDE.pitch = Math.max(-1.1, Math.min(0.9, RIDE.drag.pitch - (e.clientY - RIDE.drag.y) * 0.005)); }
   else if (ev === 'pointerup' || ev === 'pointercancel') RIDE.drag = null;
   e.stopImmediatePropagation(); if (ev !== 'pointerdown' && e.cancelable) e.preventDefault();
 }, { capture: true, passive: false });
@@ -10894,7 +10894,7 @@ function lpTick2() {
   requestAnimationFrame(lpTick2); if (!LPA2.ship) return; const ms = Date.now();
   LPA2.ship.rotation.z = shipA(ms);
   const S = LPR.salincak, a0 = swingA(ms); if (LPA2.swTop) LPA2.swTop.rotation.y = -a0;
-  LPA2.chairs.forEach((ch, i) => { const a = a0 + i / 12 * Math.PI * 2, out = 0.55; ch.position.set(S.x + Math.cos(a) * 2.6, 6.8, S.z + Math.sin(a) * 2.6); ch.rotation.set(0, 0, 0); ch.rotation.y = -a; ch.rotateZ(-out); });
+  LPA2.chairs.forEach((ch, i) => { const a = a0 + i / 12 * Math.PI * 2, out = 0.55; ch.position.set(S.x + Math.cos(a) * 2.6, 6.8, S.z + Math.sin(a) * 2.6); ch.rotation.set(0, 0, 0); ch.rotation.y = -a; ch.rotateZ(out); });
   if (LPA2.ring) LPA2.ring.position.y = kuleY(ms);
 }
 requestAnimationFrame(lpTick2);
@@ -10945,7 +10945,7 @@ function bc3D() {
   // tren: 4 vagon, büyük
   for (let i = 0; i < 4; i++) { const m = new THREE.Group(), cc = i === 0 ? '#c0392b' : '#2e86c1';
     box(1.45, 0.45, 1.9, cc, 0, 0.3, 0, m); for (const sx of [-1, 1]) box(0.1, 0.7, 1.9, cc, sx * 0.72, 0.62, 0, m, false);
-    for (const sz of [-0.42, 0.48]) { box(1.25, 0.65, 0.14, '#1c2833', 0, 0.8, sz - 0.25, m, false); box(1.25, 0.08, 0.08, '#bdc3c7', 0, 1.05, sz + 0.2, m, false); }
+    box(1.25, 0.7, 0.14, '#1c2833', 0, 0.85, -0.62, m, false); box(1.25, 0.08, 0.08, '#bdc3c7', 0, 1.0, 0.45, m, false);
     if (i === 0) { const ns = box(1.45, 0.45, 0.7, cc, 0, 0.5, 1.2, m); ns.rotation.x = -0.45; const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.22), new THREE.MeshBasicMaterial({ map: signTex('KOMŞUKENT EXPRESS', '#c0392b', '#ffffff', 512, 80) })); pl.position.set(0, 0.72, 1.53); pl.rotation.x = -0.45; m.add(pl); }
     g.add(m); BC.cars.push(m); }
   // hız tablosu (enerji korunumu, yavaşlatılmış)
@@ -10957,7 +10957,7 @@ function bc3D() {
 }
 function bcU(ms) { if (!BC.tab) return 0; const t = (ms / 1000) % BC.P, T2 = BC.tab; let lo = 0, hi = T2.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T2[m] <= t) lo = m; else hi = m; } return (lo + (t - T2[lo]) / Math.max(1e-6, T2[hi] - T2[lo])) / (T2.length - 1); }
 function bcTick() { requestAnimationFrame(bcTick); if (!BC.done) { if (LPA.done && LPA.wheel) try { bc3D(); } catch (e) { console.warn('bc3D', e); BC.done = 1; } return; } if (!BC.curve) return; const u0 = bcU(Date.now());
-  BC.cars.forEach((m, i) => { const u = ((u0 - i * 2.1 / BC.L) % 1 + 1) % 1, p = BC.curve.getPointAt(u), t = BC.curve.getTangentAt(u), up = bcUp(p, t), b = new THREE.Vector3().crossVectors(t, up).normalize(); m.position.copy(p); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(b, up, t)); }); }
+  BC.cars.forEach((m, i) => { const u = ((u0 - i * 2.1 / BC.L) % 1 + 1) % 1, p = BC.curve.getPointAt(u), t = BC.curve.getTangentAt(u), up = bcUp(p, t), b = new THREE.Vector3().crossVectors(up, t).normalize(); m.position.copy(p); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(b, up, t)); }); }
 requestAnimationFrame(bcTick);
 // koltuklar: yeni oyuncaklar + dev tren
 lpSeat = (f => function (k, i, ms) {
@@ -10995,27 +10995,109 @@ function balonGame() {
   const R = LPR.balon; if (ME.energy < R.en) return toast(`😴 Çok yorgunsun! ${R.en}⚡ lazım`); if (!spend(R.p)) return; saveMe(); const st = Math.round(R.p * 0.05); bankKasa(st); cbkAdd(R.p - st);
   const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:linear-gradient(#87ceeb,#fef9e7);touch-action:none';
   const cv = document.createElement('canvas'), W2 = innerWidth, H2 = innerHeight; cv.width = W2 * 2; cv.height = H2 * 2; cv.style.cssText = 'width:100%;height:100%'; ov.appendChild(cv); document.body.appendChild(ov);
-  const c = cv.getContext('2d'); c.scale(2, 2); const B = []; let score = 0, t0 = performance.now(), last = t0, pops = [], over = false; const DUR = 20000;
-  const spawn = () => B.push({ x: 30 + Math.random() * (W2 - 60), y: H2 + 40, r: 24 + Math.random() * 14, v: 60 + Math.random() * 90 + score * 3, c: LPC[Math.floor(Math.random() * 6)], w: Math.random() * 6 });
-  cv.addEventListener('pointerdown', e => { if (over) return; const x = e.clientX, y = e.clientY; for (let i = B.length - 1; i >= 0; i--) { const b = B[i]; if (Math.hypot(x - b.x, y - b.y) < b.r + 8) { B.splice(i, 1); score++; pops.push({ x: b.x, y: b.y, t: performance.now(), c: b.c }); if (navigator.vibrate) navigator.vibrate(15); break; } } });
+  const c = cv.getContext('2d'); c.scale(2, 2); const B = []; const DUR = 45000, MAXB = 8;
+  let score = 0, combo = 0, frozen = 0, shake = 0, tPen = 0, t0 = performance.now(), last = t0, pops = [], fx = [], over = false;
+  const spawn = now => { if (B.length >= MAXB) return; const el = Math.min(1, (now - t0) / DUR), r = Math.random();
+    const ty = r < 0.15 + 0.1 * el ? 'b' : r < 0.25 + 0.12 * el ? 'k' : r < 0.31 + 0.12 * el ? 'g' : 'n';
+    const sz = ty === 'g' ? 15 : ty === 'b' ? 22 : ty === 'k' ? 20 : 17 + Math.random() * 9;
+    const v = (110 + Math.random() * 90) * (1 + el * 0.8) * (ty === 'g' ? 1.8 : 1);
+    B.push({ x: 30 + Math.random() * (W2 - 60), y: H2 + 40, r: sz, v, ty, c: ty === 'g' ? '#f5c518' : ty === 'k' ? '#1c1c1c' : ty === 'b' ? '#2c3e50' : LPC[Math.floor(Math.random() * 6)], w: Math.random() * 6 }); };
+  const note = (x, y, t, col) => fx.push({ x, y, t, col, s: performance.now() });
+  cv.addEventListener('pointerdown', e => { if (over) return; const nw = performance.now(), x = e.clientX, y = e.clientY;
+    if (frozen > nw) { note(x, y, '❄️', '#2e86c1'); return; }
+    for (let i = B.length - 1; i >= 0; i--) { const b = B[i]; if (Math.hypot(x - b.x, y - b.y) < b.r + 4) { B.splice(i, 1); pops.push({ x: b.x, y: b.y, t: nw, c: b.ty === 'b' ? '#e67e22' : b.c });
+      if (b.ty === 'n') { combo++; const add = combo >= 5 ? 2 : 1; score += add; note(b.x, b.y, '+' + add, '#27ae60'); if (navigator.vibrate) navigator.vibrate(15); }
+      else if (b.ty === 'g') { combo++; score += 3; note(b.x, b.y, '⭐ +3', '#d4ac0d'); if (navigator.vibrate) navigator.vibrate(30); }
+      else if (b.ty === 'b') { combo = 0; score = Math.max(0, score - 3); tPen += 3000; shake = nw + 450; note(b.x, b.y, '💥 -3  ⏱-3', '#c0392b'); if (navigator.vibrate) navigator.vibrate(220); }
+      else { combo = 0; frozen = nw + 2000; note(b.x, b.y, '❄️ DONDUN', '#2e86c1'); if (navigator.vibrate) navigator.vibrate(120); }
+      return; } }
+    combo = 0; if (score > 0) { score--; note(x, y, '-1', '#c0392b'); } });
   function fr(now) {
-    const dt = (now - last) / 1000; last = now; const left = Math.max(0, DUR - (now - t0));
-    if (Math.random() < dt * (2.2 + score * 0.05)) spawn();
-    c.clearRect(0, 0, W2, H2);
-    for (const b of B) { b.y -= b.v * dt; b.x += Math.sin(now / 400 + b.w) * 0.6; c.fillStyle = b.c; c.beginPath(); c.ellipse(b.x, b.y, b.r * 0.85, b.r, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.ellipse(b.x - b.r * 0.3, b.y - b.r * 0.35, b.r * 0.2, b.r * 0.3, -0.5, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#555'; c.beginPath(); c.moveTo(b.x, b.y + b.r); c.quadraticCurveTo(b.x + 6, b.y + b.r + 20, b.x, b.y + b.r + 40); c.stroke(); }
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; const left = Math.max(0, DUR - (now - t0) - tPen);
+    if (Math.random() < dt * (2.4 + (now - t0) / DUR * 2)) spawn(now);
+    c.save(); c.clearRect(0, 0, W2, H2); if (shake > now) c.translate((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+    for (const b of B) { b.y -= b.v * dt; b.x += Math.sin(now / 400 + b.w) * 0.6;
+      c.fillStyle = b.c; c.beginPath(); c.ellipse(b.x, b.y, b.r * 0.85, b.r, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.ellipse(b.x - b.r * 0.3, b.y - b.r * 0.35, b.r * 0.2, b.r * 0.3, -0.5, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#555'; c.lineWidth = 1; c.beginPath(); c.moveTo(b.x, b.y + b.r); c.quadraticCurveTo(b.x + 6, b.y + b.r + 16, b.x, b.y + b.r + 32); c.stroke();
+      if (b.ty !== 'n') { c.font = `${Math.round(b.r * 1.05)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b.ty === 'b' ? '💣' : b.ty === 'g' ? '⭐' : '☠️', b.x, b.y + 1); c.textBaseline = 'alphabetic'; } }
     for (let i = B.length - 1; i >= 0; i--) if (B[i].y < -60) B.splice(i, 1);
     pops = pops.filter(p => now - p.t < 300); for (const p of pops) { const k = (now - p.t) / 300; c.strokeStyle = p.c; c.lineWidth = 3; for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2; c.beginPath(); c.moveTo(p.x + Math.cos(a) * 10 * (1 + k * 2), p.y + Math.sin(a) * 10 * (1 + k * 2)); c.lineTo(p.x + Math.cos(a) * 18 * (1 + k * 2), p.y + Math.sin(a) * 18 * (1 + k * 2)); c.stroke(); } }
-    c.fillStyle = '#c0392b'; c.font = 'bold 26px system-ui'; c.textAlign = 'center'; c.fillText(`🎯 ${score}   ⏱ ${Math.ceil(left / 1000)}`, W2 / 2, 70);
-    c.font = '15px system-ui'; c.fillStyle = '#333'; c.fillText('Balonlara dokun! 12 = 🧸 peluş • 25 = 🦄 dev peluş', W2 / 2, 96);
+    fx = fx.filter(f => now - f.s < 700); c.textAlign = 'center'; for (const f of fx) { c.globalAlpha = 1 - (now - f.s) / 700; c.fillStyle = f.col; c.font = 'bold 20px system-ui'; c.fillText(f.t, f.x, f.y - (now - f.s) / 18); } c.globalAlpha = 1;
+    c.restore();
+    if (frozen > now) { c.fillStyle = 'rgba(52,152,219,.28)'; c.fillRect(0, 0, W2, H2); c.fillStyle = '#1b4f72'; c.font = 'bold 30px system-ui'; c.textAlign = 'center'; c.fillText(`❄️ DONDUN! ${((frozen - now) / 1000).toFixed(1)}`, W2 / 2, H2 / 2); }
+    c.textAlign = 'center'; c.fillStyle = '#c0392b'; c.font = 'bold 26px system-ui'; c.fillText(`🎯 ${score}   ⏱ ${Math.ceil(left / 1000)}${combo >= 5 ? '   🔥x2' : ''}`, W2 / 2, 70);
+    c.font = '13px system-ui'; c.fillStyle = '#333'; c.fillText('🎈 +1 • ⭐ +3 • 5 seri = 🔥x2 • boşa dokunma -1', W2 / 2, 94);
+    c.fillText('💣 -3 puan -3 sn • ☠️ 2 sn donma', W2 / 2, 112);
+    c.font = '12px system-ui'; c.fillStyle = '#555'; c.fillText('15 = 🍭 • 25 = 🧸 peluş • 35 = 🦄 dev peluş', W2 / 2, 130);
     if (left > 0) requestAnimationFrame(fr); else end();
   }
-  function end() { over = true; ME.energy = Math.max(0, ME.energy - R.en); let msg = `${score} balon patlattın!`;
-    if (score >= 25) { ME.inv.devpelus = (ME.inv.devpelus || 0) + 1; msg += ' 🦄 DEV PELUŞ kazandın!'; } else if (score >= 12) { ME.inv.pelus = (ME.inv.pelus || 0) + 1; msg += ' 🧸 Peluş ayı kazandın!'; } else msg += ' Bir dahaki sefere 😄';
-    hud(); saveMe(); stat('lunapark'); c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 0, W2, H2); c.fillStyle = '#fff'; c.font = 'bold 24px system-ui'; c.fillText(msg, W2 / 2, H2 / 2); c.font = '16px system-ui'; c.fillText(`-${R.en}⚡ • kapatmak için dokun`, W2 / 2, H2 / 2 + 32);
+  function end() { over = true; ME.energy = Math.max(0, ME.energy - R.en); let msg = `${score} puan!`;
+    if (score >= 35) { ME.inv.devpelus = (ME.inv.devpelus || 0) + 1; msg += ' 🦄 DEV PELUŞ kazandın!'; }
+    else if (score >= 25) { ME.inv.pelus = (ME.inv.pelus || 0) + 1; msg += ' 🧸 Peluş ayı kazandın!'; }
+    else if (score >= 15) { ME.energy = Math.min(100, ME.energy + 12); msg += ' 🍭 Pamuk şeker kazandın! +12⚡'; }
+    else msg += ' Bir dahaki sefere 😄';
+    hud(); saveMe(); stat('lunapark'); c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 0, W2, H2); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = 'bold 22px system-ui'; c.fillText(msg, W2 / 2, H2 / 2); c.font = '16px system-ui'; c.fillText(`-${R.en}⚡ • kapatmak için dokun`, W2 / 2, H2 / 2 + 32);
     setTimeout(() => { ov.onclick = () => ov.remove(); }, 600); setTimeout(() => ov.remove(), 6000); }
   requestAnimationFrame(fr);
 }
 lpRide = (f => function (k) { if (k === 'balon') return balonGame(); return f.apply(this, arguments); })(lpRide);
+
+// ================= v81: LUNAPARK düzeltmeleri • oturuş/yön/senkron • koltuk kamerası • dışarıdan izle =================
+lpSeat = (f => function (k, i, ms) {
+  if (!THREE) return null; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+  if (k === 'karinca' && LPA.kar) {   // atla aynı açı, aynı yön, aynı inip çıkma
+    const K = LPR.karinca, a = i / 8 * Math.PI * 2 - karA(ms), bob = 0.28 * Math.sin(ms / 330 + i);
+    return { p: V(K.x + Math.cos(a) * 2.2, 1.62 + bob, K.z + Math.sin(a) * 2.2), f: V(Math.sin(a), 0, -Math.cos(a)), y: 0, straddle: 1 }; }
+  if (k === 'dolap' && LPA.HY) { const a = wheelA(ms) + i / 12 * Math.PI * 2, D = LPR.dolap;
+    return { p: V(D.x + Math.cos(a) * LPA.R, LPA.HY + Math.sin(a) * LPA.R - 2.22, D.z + 0.12), f: V(0, 0, -1), y: 0 }; }
+  if (k === 'gemi' && LPA2.ship) { const G = LPR.gemi, a = shipA(ms), bx = -3 + (i % 5) * 1.5, dir = bx > 0 ? -1 : 1, lx = bx + dir * 0.05, lz = i < 5 ? -0.6 : 0.6, ly = -4.43, c = Math.cos(a), s = Math.sin(a);
+    return { p: V(G.x + lx * c - ly * s, 7.2 + lx * s + ly * c, G.z + lz), f: V(dir * c, dir * s, 0), up: V(-s, c, 0), y: 0 }; }
+  if (k === 'salincak' && LPA2.chairs.length) { const S = LPR.salincak, a = swingA(ms) + i / 12 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), so = Math.sin(0.55), co = Math.cos(0.55);
+    const up = V(-so * ca, co, -so * sa), p = V(S.x + ca * 2.6, 6.8, S.z + sa * 2.6).addScaledVector(up, -2.34); return { p, f: V(-sa, 0, ca), up, y: 0 }; }
+  if (k === 'kule' && LPA2.ring) { const K = LPR.kule, a = i / 8 * Math.PI * 2; return { p: V(K.x + Math.cos(a) * 1.98, kuleY(ms) - 0.28, K.z + Math.sin(a) * 1.98), f: V(Math.cos(a), 0, Math.sin(a)), y: 0 }; }
+  const o = f.apply(this, arguments);
+  if (o && k === 'tren' && o.up) { o.p.addScaledVector(o.up, 0.22).addScaledVector(o.f, -0.2); }   // koltuğa otur, ayak tabandan çıkmasın
+  return o;
+})(lpSeat);
+// oturuş pozu: bacaklar kalçadan öne (atlı karıncada ata ata biner gibi iki yana)
+syncPerson = (f => function (id, p, me, t) {
+  f.apply(this, arguments); const m = peopleMesh[id]; if (!m || !m.legL) return; const lpr = me ? ME.lpr : p.lpr;
+  if (lpr) { const k = String(lpr).split(':')[0];
+    if (k === 'karinca') { m.legL.position.set(-0.3, 0.42, 0.06); m.legR.position.set(0.3, 0.42, 0.06); m.legL.rotation.x = m.legR.rotation.x = -0.35; m.armL.rotation.x = m.armR.rotation.x = -0.9; }
+    else { m.legL.position.set(-0.14, 0.49, 0.28); m.legR.position.set(0.14, 0.49, 0.28); m.legL.rotation.x = m.legR.rotation.x = -Math.PI / 2; }
+    m._seatLeg = 1;
+  } else if (m._seatLeg) { m._seatLeg = 0; m.legL.position.set(-0.14, 0.3, 0); m.legR.position.set(0.14, 0.3, 0); }
+})(syncPerson);
+// kamera: içeride göz hizası, dışarıda oyuncağın dışından (sürükleyince etrafında döner)
+rideCam = function () {
+  if (!RIDE.on || !ME) return;
+  if (!task || task.kind !== 'fun') return rideEnd();
+  const s = lpSeat(RIDE.k, RIDE.i, Date.now()); if (!s) return;
+  ME.x = s.p.x / S3; ME.y = s.p.z / S3; cam.x = ME.x; cam.y = ME.y;
+  const up = s.up || new THREE.Vector3(0, 1, 0), f0 = s.f.clone().normalize();
+  if (RIDE.fp) {
+    const q = new THREE.Quaternion().setFromAxisAngle(up, RIDE.yaw), f = f0.clone().applyQuaternion(q), right = new THREE.Vector3().crossVectors(f, up).normalize(); f.applyAxisAngle(right, RIDE.pitch);
+    const e = s.p.clone().addScaledVector(up, RIDE.k === 'carp' ? 0.75 : 1.0).addScaledVector(f0, 0.12); if (s.side) e.addScaledVector(new THREE.Vector3().crossVectors(f0, up).normalize(), s.side);
+    camera3.up.copy(up); camera3.position.copy(e); camera3.lookAt(e.x + f.x * 10, e.y + f.y * 10, e.z + f.z * 10); return;
+  }
+  const k = RIDE.k, R = LPR[k], Y = new THREE.Vector3(0, 1, 0); camera3.up.set(0, 1, 0); let c;
+  if (k === 'tren' || k === 'carp') { const fh = new THREE.Vector3(f0.x, 0, f0.z).normalize(); c = s.p.clone().addScaledVector(fh, -6).add(new THREE.Vector3(0, 3.4, 0)); }
+  else if (k === 'dolap') c = new THREE.Vector3(s.p.x, s.p.y + 1.2, R.z - 8);
+  else if (k === 'gemi') c = new THREE.Vector3(R.x + (s.p.x - R.x) * 0.4, s.p.y + 1.6, R.z + Math.sign(s.p.z - R.z || 1) * 9);
+  else { const dx = s.p.x - R.x, dz = s.p.z - R.z, d = Math.hypot(dx, dz) || 1; c = new THREE.Vector3(R.x + dx / d * (d + 6), s.p.y + 2.2, R.z + dz / d * (d + 6)); }
+  const off = c.sub(s.p).applyAxisAngle(Y, RIDE.yaw); off.y = Math.max(0.8, off.y - RIDE.pitch * 3);
+  camera3.position.copy(s.p).add(off); if (camera3.position.y < 0.6) camera3.position.y = 0.6;
+  camera3.lookAt(s.p.x, s.p.y + 0.8, s.p.z);
+};
+// gece ışık havuzları
+(function lpGlow() {
+  if (!LPA.done || !LPA.wheel || !THREE || !scene) return setTimeout(lpGlow, 1500);
+  const L = []; for (const k of ['dolap', 'carp', 'karinca', 'gemi', 'salincak', 'kule', 'balon']) { const R = LPR[k];
+    const m = new THREE.Mesh(new THREE.CircleGeometry(R.r + 1.6, 32), new THREE.MeshBasicMaterial({ color: '#ffd27f', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(R.x, 0.08, R.z); m.renderOrder = 2; scene.add(m); L.push(m); }
+  setInterval(() => { const o = 0.3 * nightK(); for (const m of L) { m.material.opacity = o; m.visible = o > 0.01; } }, 2000);
+})();
 
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
