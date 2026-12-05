@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112293';
+const APP_V = '2026112294';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -9313,7 +9313,7 @@ function scnBuild(txt) {
   }
   SCN.beats.sort((a, b) => a[0] - b[0]);
   // kamera
-  const focus0 = () => { const first = sc.acts.find(A => A.pl || A.p); return first ? (first.pl || { x: first.p.x + first.p.w / 2, z: first.p.y + first.p.h / 2 + 1.2 }) : sc.extras[0].pl; };
+  const focus0 = () => { const first = sc.acts.find(A => A.pl || A.p); return first ? (first.pl || { x: first.p.x + first.p.w / 2, z: first.p.y + first.p.h / 2 + 1.2 }) : (sc.extras[0] ? sc.extras[0].pl : (scnPlace('kafe') || { x: WN / 2, z: WN / 2 })); };
   const cams = sc.cam.length ? sc.cam : [{ t: 0, tg: null, z: 1 }];
   SCN.air = cams.some(c => /^u[cç]ak$/i.test(c.tg || '')); SCN.cam = cams.map(c => { const pl = c.tg && !/^u[cç]ak$/i.test(c.tg) ? scnPlace(c.tg) : null; return { t: c.t, zm: c.z, pl: pl || (c.tg ? null : focus0()), who: pl ? null : (c.tg || '').replace(/^@/, '') }; });
   for (const c of SCN.cam) if (!c.pl && !/^u[cç]ak$/i.test(c.who) && !sc.acts.some(A => A.who === c.who) && !sc.extras.some(E => E.names.includes(c.who))) return `KAMERA: "${c.who}" diye bir yer ya da kişi yok`;
@@ -9369,7 +9369,7 @@ FİGÜRAN kafe 5: zeynep_34, emre.dmr, nil_su, ali_57`,
 function scnMenu() {
   let saved = ''; try { saved = localStorage.getItem('kk_scn') || ''; } catch (e) { }
   modal('🎬 Sahne çek (video için)', [
-    { label: '▶ Başlat', cls: 'blue', keep: true, fn: () => { const v = (document.getElementById('scnTxt') || {}).value || ''; try { localStorage.setItem('kk_scn', v); } catch (e) { } const e = scnStart(v); if (e) { const er = document.getElementById('scnErr'); if (er) er.textContent = '⚠️ ' + e; } } },
+    { label: '▶ Başlat', cls: 'blue', keep: true, fn: () => { const v = (document.getElementById('scnTxt') || {}).value || ''; try { localStorage.setItem('kk_scn', v); } catch (e) { } let e; try { e = scnStart(v); } catch (x) { console.error(x); e = 'Senaryo çalışmadı: ' + (x && x.message || x); try { scnStop(); } catch (y) { } } if (e) { const er = document.getElementById('scnErr'); if (er) er.textContent = '⚠️ ' + e; } } },
     { label: '📄 Örnek: ev arkadaşları', keep: true, fn: () => { document.getElementById('scnTxt').value = SCN_EX.ev; } },
     { label: '📄 Örnek: Falez Kafe çay', keep: true, fn: () => { document.getElementById('scnTxt').value = SCN_EX.kafe; } },
   ], `<p style="font-size:13px">Claude'un yazdığı senaryoyu yapıştır, ▶ Başlat'a bas. 3-2-1 sayarken ekran kaydını aç. Hiçbir şey kaydedilmez.</p>
@@ -11835,7 +11835,11 @@ scnParse = (f => function (txt) {
     if (k === 'ye' || k === 'ic') { const r = P.slice(3), n = r.find(q => !isNaN(+q)), a = r.find(q => isNaN(+q)); A.d = n ? +n : null; A.a = a ? scnNorm(a) : null; ex.push(A); return `${P[0]} ${P[1]} kalk`; }
     A.d = +P[3] || null; ex.push(A); return `${P[0]} ${P[1]} kalk`;
   });
-  const r = f(lines.join('\n')); for (const e of errs) r.err.push(e); r.sc.v92 = ex; return r;
+  let txt2 = lines.join('\n');
+  if (!/^\s*KAMERA/im.test(txt2) && ex.length) {   // kamera yazılmadıysa: kişiyi takip et, kayakta arkasından
+    const w0 = (ex.find(a => a.who) || {}).who; if (w0) txt2 += `\nKAMERA 0 takip ${w0} önden 6 2.6`;
+    for (const a of ex) if (a.g === 'emo' && a.k === 'kayak') txt2 += `\nKAMERA ${a.t} takip ${a.who} arkadan 7 3.5`; }
+  const r = f(txt2); for (const e of errs) r.err.push(e); r.sc.v92 = ex; return r;
 })(scnParse);
 scnBuild = (f => function (txt) {
   SCNWX = null; SCNGECE = null;
