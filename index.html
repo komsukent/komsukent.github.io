@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112290';
+const APP_V = '2026112291';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -11540,6 +11540,7 @@ scnTick = (f => function () {
 function scnRideCam() {
   const rc = SRIDE.rc; if (!rc) { if (SRIDE.fog != null) { scene.fog.far = SRIDE.fog; scene.fog.near = SRIDE.fogN; SRIDE.fog = null; camera3.near = 0.5; camera3.updateProjectionMatrix(); } camera3.up.set(0, 1, 0); return; }
   if (SRIDE.fog == null) { SRIDE.fog = scene.fog.far; SRIDE.fogN = scene.fog.near; scene.fog.near = 80; scene.fog.far = 200; camera3.near = 0.1; camera3.far = Math.max(camera3.far, 400); camera3.updateProjectionMatrix(); }
+  if (typeof rc === 'object') { const r = scamCam(rc); scene.fog.near = 160; scene.fog.far = 620; if (camera3.far < 900) { camera3.far = 900; camera3.updateProjectionMatrix(); } if (!r) return; camera3.up.set(0, 1, 0); camera3.position.copy(r.pos); camera3.lookAt(r.look); return; }
   { const far_ = rc === 'dsehir'; scene.fog.near = far_ ? 160 : 80; scene.fog.far = far_ ? 620 : 200; if (far_ && camera3.far < 900) { camera3.far = 900; camera3.updateProjectionMatrix(); } }
   const V = (x, y, z) => new THREE.Vector3(x, y, z); let pos, look, up = V(0, 1, 0);
   const tt = SCN.tt, shake = (SRIDE.shake != null && tt - SRIDE.shake < 0.35) || (SRIDE.bump != null && tt - SRIDE.bump < 0.2) ? 0.35 : 0;
@@ -11575,6 +11576,67 @@ scnStop = (f => function () {
   SRIDE.kart = []; SRIDE.carp = []; SRIDE.race = null; SRIDE.tires = []; SRIDE.shake = SRIDE.bump = null; SRIDE.spread = false; SRIDE.lk = null; SRIDE.curCam = null; SRIDE.cc = null; SRIDE.vir = null; scnSmokeClear();
   return f.apply(this, arguments);
 })(scnStop);
+// ================= v91: GENEL KAMERALAR • KAMERA t serbest … / KAMERA t takip … (yeni açı için güncelleme gerekmesin) =================
+// KAMERA 5 serbest x y z bx by bz                       → (x,y,z)'de dur, (bx,by,bz)'ye bak
+// KAMERA 5 serbest x y z bx by bz > x y z bx by bz 3    → 3 sn'de ikinci konuma kayarak git
+// KAMERA 5 serbest x y z isim                           → konumda dur, o kişiye bak (takip ederek)
+// KAMERA 5 takip isim [arkadan|önden|yandan|sağdan|soldan|üstten] [mesafe] [yükseklik]
+let SCAMN = 0;
+const SCAM_SIDE = { arkadan: [0, -1], 'önden': [0, 1], onden: [0, 1], yandan: [1, 0], 'sağdan': [1, 0], sagdan: [1, 0], soldan: [-1, 0], 'üstten': [0, -0.25], ustten: [0, -0.25] };
+scnParse = (f => function (txt) {
+  const errs = []; let n0 = 0;
+  const lines = String(txt || '').split('\n').map((raw, i) => {
+    const L = raw.replace(/\s+#.*$/, '').trim(), P = L.split(/\s+/);
+    if (!/^KAMERA$/i.test(P[0] || '')) return raw; const k = (P[2] || '').toLocaleLowerCase('tr');
+    if (k !== 'serbest' && k !== 'takip') return raw;
+    const t = +P[1], key = '~c' + (SCAMN++), num = v => v != null && v !== '' && !isNaN(+v);
+    let cfg = null;
+    if (k === 'serbest') {
+      const parts = P.slice(3).join(' ').split('>').map(q => q.trim().split(/\s+/).filter(Boolean));
+      const one = q => { if (q.length >= 6 && q.slice(0, 6).every(num)) return { p: q.slice(0, 3).map(Number), b: q.slice(3, 6).map(Number) }; if (q.length >= 4 && q.slice(0, 3).every(num) && !num(q[3])) return { p: q.slice(0, 3).map(Number), who: q[3].replace(/^@/, '') }; return null; };
+      const A = one(parts[0] || []); let B = null, d = 0;
+      if (parts[1]) { const q = parts[1]; d = num(q[q.length - 1]) && (q.length === 7 || q.length === 5) ? +q[q.length - 1] : 2; B = one(q); }
+      if (!A || (parts[1] && !B)) { errs.push(`${i + 1}. satır: KAMERA <sn> serbest x y z bakx baky bakz [> x y z bakx baky bakz süre]`); return ''; }
+      cfg = { m: 'free', A, B, d: Math.max(0.1, d) };
+    } else {
+      const who = (P[3] || '').replace(/^@/, ''); if (!who) { errs.push(`${i + 1}. satır: KAMERA <sn> takip <isim> [arkadan/önden/yandan/soldan/üstten] [mesafe] [yükseklik]`); return ''; }
+      const sd = SCAM_SIDE[(P[4] || 'arkadan').toLocaleLowerCase('tr')] || SCAM_SIDE.arkadan, rest = P.slice(SCAM_SIDE[(P[4] || '').toLocaleLowerCase('tr')] ? 5 : 4);
+      const up = /^(üstten|ustten)$/i.test(P[4] || '');
+      cfg = { m: 'follow', who, sd, dist: num(rest[0]) ? +rest[0] : (up ? 3 : 6), h: num(rest[1]) ? +rest[1] : (up ? 9 : 2.4) };
+    }
+    if (isNaN(t)) { errs.push(`${i + 1}. satır: KAMERA <saniye> …`); return ''; }
+    SRCAM[key] = () => ({ get x() { const q = scamTarget(cfg); return q ? q.x : 0; }, get z() { const q = scamTarget(cfg); return q ? q.z : 0; }, rc: cfg });
+    return `KAMERA ${t} ${key} 1`;
+  });
+  const r = f(lines.join('\n')); for (const e of errs) r.err.push(e); return r;
+})(scnParse);
+function scamActor(who) { if (!who) return null; const id = SCN.ids && SCN.ids[who] || Object.keys(SCN.actors || {}).find(k => SCN.actors[k].name === who); return id ? { id, a: SCN.actors[id], m: peopleMesh[id] } : null; }
+function scamTarget(cfg) {
+  if (cfg.m === 'free') { const P = cfg.A.p; return { x: P[0], z: P[2] }; }
+  const o = scamActor(cfg.who); if (!o) return null; const g = o.m && o.m.g; return g ? { x: g.position.x, z: g.position.z } : { x: o.a.x / T, z: o.a.y / T };
+}
+function scamHeading(o) {
+  const a = o.a; if (a.drv && isFinite(a.drv.h)) return a.drv.h;
+  if (a.lpr) { const [k, si] = String(a.lpr).split(':'); const s = lpSeat(k, +si, Date.now()); if (s && s.f) return Math.atan2(s.f.x, s.f.z); }
+  return o.m && o.m.g ? o.m.g.rotation.y : 0;
+}
+function scamCam(cfg) {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), tt = SCN.tt;
+  if (cfg.m === 'free') {
+    const k0 = cfg.B ? Math.min(1, Math.max(0, (tt - (SRIDE.cut || 0)) / cfg.d)) : 0, k = k0 * k0 * (3 - 2 * k0);
+    const lookOf = S => { if (S.b) return V(...S.b); const o = scamActor(S.who); if (o && o.m) { const g = o.m.g.position; return V(g.x, g.y + 1.1, g.z); } return V(S.p[0], 0, S.p[2] - 10); };
+    const A = cfg.A, B = cfg.B || A, pa = V(...A.p), pb = V(...B.p);
+    return { pos: pa.lerp(pb, k), look: lookOf(A).lerp(lookOf(B), k) };
+  }
+  const o = scamActor(cfg.who); if (!o || !o.m) return null; const g = o.m.g.position;
+  const S = SRIDE.fc || (SRIDE.fc = {}); const h = scamHeading(o);
+  if (S.cfg !== cfg) { S.cfg = cfg; S.h = h; S.p = null; }
+  let dh = h - S.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); S.h += dh * 0.12;
+  const fx = Math.sin(S.h), fz = Math.cos(S.h), rx = -fz, rz = fx, [sx, sz] = cfg.sd;
+  const want = V(g.x + (fx * sz + rx * sx) * cfg.dist, g.y + cfg.h, g.z + (fz * sz + rz * sx) * cfg.dist);
+  S.p = S.p ? S.p.lerp(want, 0.25) : want;
+  return { pos: S.p.clone(), look: V(g.x + fx * 1.5 * (sz < 0 ? 1 : 0), g.y + 1.1, g.z + fz * 1.5 * (sz < 0 ? 1 : 0)) };
+}
 // ================= v90: virajda kaza (kaza viraj) • dolaptan şehre dönen kamera (dolap-şehir) =================
 let SCN_CITY = { x: 0, z: 110 };
 function scnCrash(r) {
