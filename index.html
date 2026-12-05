@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112287';
+const APP_V = '2026112288';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -11385,6 +11385,9 @@ const SRCAM = {
   'gokart-viraj': () => { scnRideReady(); const i = kViraj(), p = KP(i); return { x: p.x, z: p.z, rc: 'kviraj' }; },
   'gokart-takip': () => { scnRideReady(); return { get x() { const r = scnLeader(); return r ? r.x : KP(0).x; }, get z() { const r = scnLeader(); return r ? r.z : KP(0).z; }, rc: 'ktakip' }; },
   'gokart-kaza': () => { scnRideReady(); return { get x() { const r = SRIDE.kart.find(r => r.crash != null) || SRIDE.kart[0]; return r ? r.x : KP(0).x; }, get z() { const r = SRIDE.kart.find(r => r.crash != null) || SRIDE.kart[0]; return r ? r.z : KP(0).z; }, rc: 'kkaza' }; },
+  'gokart-drift': () => { scnRideReady(); return { get x() { const r = scnLock('drift'); return r ? r.x : KP(0).x; }, get z() { const r = scnLock('drift'); return r ? r.z : KP(0).z; }, rc: 'kdrift' }; },
+  'gokart-duz': () => { scnRideReady(); return { get x() { const r = scnLock('duz'); return r ? r.x : KP(0).x; }, get z() { const r = scnLock('duz'); return r ? r.z : KP(0).z; }, rc: 'kduz' }; },
+  'gokart-düz': () => SRCAM['gokart-duz'](),
   'tren-arka': () => ({ get x() { const s = scnTrainSeat(true); return s ? s.p.x : LPR.dev.x; }, get z() { const s = scnTrainSeat(true); return s ? s.p.z : LPR.dev.z; }, rc: 'tarka' }),
   'tren-on': () => ({ get x() { const s = scnTrainSeat(false); return s ? s.p.x : LPR.dev.x; }, get z() { const s = scnTrainSeat(false); return s ? s.p.z : LPR.dev.z; }, rc: 'ton' }),
   'tren-ön': () => SRCAM['tren-on'](),
@@ -11404,8 +11407,9 @@ scnParse = (f => function (txt) {
   const mine = [], errs = [], lines = String(txt || '').split('\n').map((raw, i) => {
     const L = raw.replace(/\s+#.*$/, '').trim(); if (!L) return raw;
     const P = L.split(/\s+/), K = (P[0] || '').toLocaleUpperCase('tr');
-    if (/^YAR[Iİ][SŞ]$/.test(K)) { mine.push({ t: +P[2] || 0, g: 'yaris' }); return ''; }
-    if (!isNaN(+P[0]) && /^yar[iı][sş]$/i.test(P[1] || '')) { mine.push({ t: +P[0], g: 'yaris' }); return ''; }
+    const HM = w => /^(hemen|orta|ortas[iı]|ortadan)$/i.test(String(w || '').toLocaleLowerCase('tr'));
+    if (/^YAR[Iİ][SŞ]$/.test(K)) { mine.push({ t: isNaN(+P[2]) ? 0 : +P[2], g: 'yaris', now: HM(P[1]) || HM(P[2]) }); return ''; }
+    if (!isNaN(+P[0]) && /^yar[iı][sş]$/i.test(P[1] || '')) { mine.push({ t: +P[0], g: 'yaris', now: HM(P[2]) || HM(P[3]) }); return ''; }
     const a = (P[2] || '').toLocaleLowerCase('tr');
     if (!isNaN(+P[0]) && P[1] && (a === 'bin' || a === 'kaza')) {
       const A = { t: +P[0], who: P[1].replace(/^@/, '') };
@@ -11420,7 +11424,7 @@ scnParse = (f => function (txt) {
   for (const e of errs) r.err.push(e); r.sc.mine = mine; return r;
 })(scnParse);
 scnBuild = (f => function (txt) {
-  SRIDE.seats = {}; SRIDE.kart = []; SRIDE.carp = []; SRIDE.race = null; SRIDE.tires = []; SRIDE.shake = SRIDE.bump = null; BCOFF = 0;
+  SRIDE.seats = {}; SRIDE.kart = []; SRIDE.carp = []; SRIDE.race = null; SRIDE.tires = []; SRIDE.shake = SRIDE.bump = null; BCOFF = 0; SRIDE.spread = false; scnSmokeClear();
   const pr = scnParse(txt); if (pr.err.length) return pr.err.slice(0, 6).join('\n');
   const mine = pr.sc.mine || []; if (mine.length) scnRideReady();
   const e = f.apply(this, arguments); if (e) return e;
@@ -11433,13 +11437,15 @@ function scnRideId(n) {
   SCN.actors[id] = { name: n, color: col, x: 0, y: 0, tx: 0, ty: 0, hasPos: true, job: '', inside: null, sit: null, _mv: false, face: 0 }; SCN.ids[n] = id; return id;
 }
 function scnRideAct(A) {
-  if (A.g === 'yaris') { SRIDE.race = { t0: SCN.tt, go: SCN.tt + 4 }; scnLights(true); return; }
+  if (A.g === 'yaris') {
+    if (A.now) { SRIDE.spread = true; SRIDE.race = { t0: SCN.tt, go: SCN.tt - 5 }; SRIDE.kart.forEach((r, g) => scnKartSpread(r, g)); SRIDE.lk = null; return; }   // v88: yarış ortasından başla
+    SRIDE.race = { t0: SCN.tt, go: SCN.tt + 4 }; scnLights(true); return; }
   const id = scnRideId(A.who), a = SCN.actors[id]; a.w = null; a.path = null; a.sit = null; a.sitAfter = null; a.inside = null; a._mv = false; a.face = null;   // sahne yönü koltuğun/aracın yönünü ezmesin
-  if (A.a === 'kaza') { const r = SRIDE.kart.find(r => r.id === id); if (r && r.crash == null) { r.crash = SCN.tt; const p = kPos(r.d / (KRT.L / KRT.N) + r.i0, r.off); r.cx0 = p.x; r.cz0 = p.z; r.side = Math.sign(kTurn(Math.floor(r.d / (KRT.L / KRT.N) + r.i0))) || 1; } return; }
+  if (A.a === 'kaza') { const r = SRIDE.kart.find(r => r.id === id); if (r && r.crash == null) { if (SRIDE.lk && SRIDE.lk.r === r) SRIDE.lk = null; r.crash = SCN.tt; const p = kPos(r.d / (KRT.L / KRT.N) + r.i0, r.off); r.cx0 = p.x; r.cz0 = p.z; r.side = Math.sign(kTurn(Math.floor(r.d / (KRT.L / KRT.N) + r.i0))) || 1; } return; }
   const k = A.k; a.rk = k;
   if (k === 'kart') {
     const g = SRIDE.kart.length, i0 = KRT.N - 6 - Math.floor(g / 2) * 9, off = g % 2 ? -1.9 : 1.9, rr = scnRng(scnHash(A.who));
-    const r = { id, i0, off, lane: off * 0.6 + (rr() - 0.5) * 1.6, v: 11.5 + rr() * 2.2, d: 0, crash: null, x: 0, z: 0, h: 0 }; SRIDE.kart.push(r);
+    const r = { id, i0, off, lane: off * 0.6 + (rr() - 0.5) * 1.6, v: 11.5 + rr() * 2.2, d: 0, crash: null, x: 0, z: 0, h: 0 }; SRIDE.kart.push(r); if (SRIDE.spread) scnKartSpread(r, g);
     a.lpr = 'kart:0'; scnKartPos(r, a); return;
   }
   if (k === 'carp') {
@@ -11460,7 +11466,7 @@ function scnKartPos(r, a) {
     if (r.crash != null) { const c = Math.max(0, tt - r.crash), dc = r.v * ((r.crash - R.go) - (1 - Math.exp(-k * (r.crash - R.go))) / k); d = dc + r.v * 0.55 * (1 - Math.exp(-c * 2.2)); }
     r.d = d; idxF = r.i0 + d / sp;
     const kb = Math.min(1, τ / 1.5); off = r.off + (r.lane - r.off) * kb + Math.sin(τ * 0.9 + r.i0) * 0.5;
-    const turn = kTurn(Math.floor(idxF)); spin = -turn * 0.9;
+    const turn = kTurn(Math.floor(idxF)); spin = Math.max(-0.75, Math.min(0.75, -turn / scnMaxT() * 0.75)); r.drift = Math.abs(turn);
     if (r.crash != null) { const c = Math.min(1, (tt - r.crash) / 0.6); off = off + (r.side * (KRT.w / 2 + 2.4) - off) * c * c; spin = r.side * 1.1 * c + Math.sin(tt * 40) * 0.15 * Math.max(0, 1 - (tt - r.crash) / 0.9); if (c >= 1 && !r.boom) { r.boom = 1; scnTireBurst(r.x, r.z, r.h); } }
   }
   const p = kPos(idxF, off); r.x = p.x; r.z = p.z; r.h = p.h + spin;
@@ -11515,6 +11521,8 @@ scnTick = (f => function () {
   for (const m of SRIDE.tires) { const u = m.userData; u.vy -= 14 * dt; u.x += u.vx * dt; u.z += u.vz * dt; u.y += u.vy * dt; if (u.y < 0.42) { u.y = 0.42; u.vy = Math.abs(u.vy) * 0.35; u.vx *= 0.7; u.vz *= 0.7; } u.r += dt * 6 * Math.hypot(u.vx, u.vz) / 4; m.position.set(u.x, u.y, u.z); m.rotation.set(u.r, 0, Math.PI / 2); }
   // aktif kamera türü
   let cur = null; for (const c of SCN.cam) if (SCN.tt >= c.t - 1e-3) cur = c; SRIDE.rc = cur && cur.pl && cur.pl.rc || null;
+  if (cur !== SRIDE.curCam) { SRIDE.curCam = cur; SRIDE.cut = SCN.tt; SRIDE.lk = null; }
+  scnSmokeTick(dt);
   return r;
 })(scnTick);
 function scnRideCam() {
@@ -11526,9 +11534,12 @@ function scnRideCam() {
   else if (rc === 'kviraj') { const i = kViraj(), p = KP(i), t = KT(i), s = Math.sign(kTurn(i)) || 1; pos = V(p.x + t.z * s * 13, 6.5, p.z - t.x * s * 13); look = V(p.x, 0.5, p.z); }
   else if (rc === 'ktakip') { const r = scnLeader() || SRIDE.kart[0]; if (!r) return; const fx = Math.sin(r.h), fz = Math.cos(r.h); pos = V(r.x - fx * 6.5, 3.2, r.z - fz * 6.5); look = V(r.x + fx * 4, 0.8, r.z + fz * 4); }
   else if (rc === 'kkaza') { const r = SRIDE.kart.find(r => r.crash != null) || SRIDE.kart[0]; if (!r) return; const x0 = r.cx0 ?? r.x, z0 = r.cz0 ?? r.z, fx = Math.sin(r.h), fz = Math.cos(r.h); pos = V(x0 - fx * 7 - fz * 4, 3.4, z0 - fz * 7 + fx * 4); look = V(r.x, 0.6, r.z); }
-  else if (rc === 'tarka') { const s = scnTrainSeat(true); if (!s) return; const u = s.up || V(0, 1, 0), f = s.f.clone().normalize(); pos = s.p.clone().addScaledVector(f, -5.5).addScaledVector(u, 2.6); look = s.p.clone().addScaledVector(f, 7).addScaledVector(u, 0.6); up = u.clone().lerp(V(0, 1, 0), 0.35).normalize(); }
+  else if (rc === 'tarka') { const s = scnTrainSeat(true); if (!s) return; const u = s.up || V(0, 1, 0), f = s.f.clone().normalize(); pos = s.p.clone().addScaledVector(f, -8.5).addScaledVector(u, 4.4); look = s.p.clone().addScaledVector(f, 9).addScaledVector(u, 0.2); up = u.clone().lerp(V(0, 1, 0), 0.35).normalize(); }
   else if (rc === 'ton') { const s = scnTrainSeat(false); if (!s) return; const u = s.up || V(0, 1, 0), f = s.f.clone().normalize(); pos = s.p.clone().addScaledVector(u, 1.25); look = pos.clone().addScaledVector(f, 10); up = u; }
-  else if (rc === 'dolap') { const D = LPR.dolap; pos = V(D.x + 3, LPA.HY + 1.5, D.z - 19); look = V(D.x, LPA.HY - 0.5, D.z); }
+  else if (rc === 'dolap') { const D = LPR.dolap, k = Math.min(1, Math.max(0, (tt - (SRIDE.cut || 0)) / 3.5)), e = k * k * (3 - 2 * k), dz = 36 - e * 11; pos = V(D.x + 1.5, LPA.HY + 0.6, D.z - dz); look = V(D.x, LPA.HY - 0.9, D.z); }
+  else if (rc === 'kdrift') { const r = scnLock('drift'); if (!r) return; const fx = Math.sin(r.h0 ?? r.h), fz = Math.cos(r.h0 ?? r.h), s = r.side0 || 1, a = scnK(r.i0 + r.d / (KRT.L / KRT.N)); const ox = a.t.z * s, oz = -a.t.x * s;
+    pos = V(a.x + a.t.x * 5.5 + ox * 6.5, 2.3, a.z + a.t.z * 5.5 + oz * 6.5); look = V(r.x, 0.7, r.z); }
+  else if (rc === 'kduz') { const r = scnLock('duz'); if (!r) return; const L = SRIDE.lk; if (!L.p) { const a = scnK(r.i0 + (r.d + r.v * 1.9) / (KRT.L / KRT.N)); L.p = V(a.x + a.t.z * 3.6, 1.15, a.z - a.t.x * 3.6); } pos = L.p.clone(); look = V(r.x, 0.6, r.z); }
   else if (rc === 'carp') { pos = V(ARN.x, 5.2, ARN.z + ARN.D / 2 + 1.2); look = V(ARN.x, 0, ARN.z - 2); }
   if (!pos) return;
   if (shake) { pos.x += (Math.random() - 0.5) * shake; pos.y += (Math.random() - 0.5) * shake; }
@@ -11537,9 +11548,39 @@ function scnRideCam() {
 scnStop = (f => function () {
   for (const id in DRV.rc) if (String(id).startsWith('~scn')) { scene.remove(DRV.rc[id]); delete DRV.rc[id]; }
   scnLights(false); if (KRT.lights) KRT.lights.forEach(l => l.material.color.set('#333')); BCOFF = 0; SRIDE.rc = null; scnRideCam();
-  SRIDE.kart = []; SRIDE.carp = []; SRIDE.race = null; SRIDE.tires = []; SRIDE.shake = SRIDE.bump = null;
+  SRIDE.kart = []; SRIDE.carp = []; SRIDE.race = null; SRIDE.tires = []; SRIDE.shake = SRIDE.bump = null; SRIDE.spread = false; SRIDE.lk = null; SRIDE.curCam = null; scnSmokeClear();
   return f.apply(this, arguments);
 })(scnStop);
+// ================= v88: yarış ortasından başla (YARIŞ HEMEN) • drift/düz kameraları • drift dumanı • dolap/tren kamerası =================
+function scnKartSpread(r, g) {   // araçları pistin farklı yerlerine dağıt: biri virajda, biri düzde
+  const N = KRT.N, sp = KRT.L / N; let best = [], used = [];
+  for (let i = 0; i < N; i += 6) best.push([i, Math.abs(kTurn(i))]);
+  const srt = best.map(b => b[1]).sort((a, b) => a - b), hi = srt[Math.floor(srt.length * 0.8)], lo = srt[Math.floor(srt.length * 0.25)];
+  const curves = best.filter(b => b[1] >= hi).map(b => b[0]), straights = best.filter(b => b[1] <= lo).map(b => b[0]);
+  // hedef: g çift → viraj girişi, g tek → düz; 5 sn önceden başlamış olacağı için geriye sar
+  const pool = g % 2 ? straights : curves, pick = pool.length ? pool[Math.floor((g * 0.37 + 0.11) * pool.length * 0.999) % pool.length] : (g * 140) % N;
+  const pre = r.v * (5 - (1 - Math.exp(-7)) / 1.4) / sp;   // 5 sn'de gidilen nokta sayısı
+  r.i0 = pick - pre - (g % 2 ? 0 : 10); r.lane = (g % 3 - 1) * 1.6;
+}
+function scnK(idxF) { const i = Math.floor(idxF), u = idxF - i, p = KP(i), q = KP(i + 1); return { x: p.x + (q.x - p.x) * u, z: p.z + (q.z - p.z) * u, t: KT(i) }; }
+function scnLock(kind) {   // kamera kesildiğinde bir aracı seç ve o çekim boyunca onu izle
+  if (!SRIDE.lk) SRIDE.lk = {}; const L = SRIDE.lk; if (L.r && SRIDE.kart.includes(L.r)) return L.r;
+  const sp = KRT.L / KRT.N; let b = null, bv = kind === 'drift' ? -1 : 1e9;
+  for (const r of SRIDE.kart) { if (r.crash != null) continue; let m = 0; for (let k = 0; k < 40; k += 4) m = Math.max(m, Math.abs(kTurn(Math.floor(r.i0 + (r.d + r.v * k / 20) / sp)))); if (kind === 'drift' ? m > bv : m < bv) { bv = m; b = r; } }
+  b = b || SRIDE.kart[0]; if (b && kind === 'drift') { const i = Math.floor(b.i0 + (b.d + b.v) / sp); b.side0 = Math.sign(kTurn(i)) || 1; } L.r = b; return b;
+}
+SRIDE.smoke = []; let SMOKEMAT = null, KMAXT = 0;
+function scnMaxT() { if (!KMAXT) { for (let i = 0; i < KRT.N; i += 3) KMAXT = Math.max(KMAXT, Math.abs(kTurn(i))); KMAXT = KMAXT || 1; } return KMAXT; }
+function scnSmokeClear() { for (const m of SRIDE.smoke || []) { scene.remove(m); m.material.dispose(); } SRIDE.smoke = []; }
+function scnSmokeTick(dt) {
+  if (!SRIDE.race || !THREE) return; const now_ = SCN.tt;
+  for (const r of SRIDE.kart) { const drift = r.crash != null ? (SCN.tt - r.crash < 0.8 ? 1 : 0) : (r.drift || 0) / scnMaxT(); if (drift < 0.45 || SRIDE.smoke.length > 90) continue;
+    r._sm = (r._sm || 0) + dt; if (r._sm < 0.05) continue; r._sm = 0;
+    const fx = Math.sin(r.h), fz = Math.cos(r.h);
+    for (const sd of [-1, 1]) { const m = new THREE.Mesh(SMOKEMAT || (SMOKEMAT = new THREE.SphereGeometry(0.32, 7, 5)), new THREE.MeshLambertMaterial({ color: '#eceff1', transparent: true, opacity: 0.75, depthWrite: false }));
+      m.position.set(r.x - fx * 0.9 + fz * 0.55 * sd, 0.3, r.z - fz * 0.9 - fx * 0.55 * sd); m.userData.t0 = now_; scene.add(m); SRIDE.smoke.push(m); } }
+  SRIDE.smoke = SRIDE.smoke.filter(m => { const k = (now_ - m.userData.t0) / 0.9; if (k >= 1 || k < 0) { scene.remove(m); m.material.dispose(); return false; } m.scale.setScalar(1 + k * 2.4); m.position.y += dt * 0.9; m.material.opacity = 0.75 * (1 - k); return true; });
+}
 SCN_EX.lunapark = `SAHNE 20
 KAMERA 0 gokart-start 1
 KAMERA 6.3 gokart-viraj 1
