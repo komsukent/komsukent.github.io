@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112289';
+const APP_V = '2026112290';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -11395,6 +11395,8 @@ const SRCAM = {
   'tren-on': () => ({ get x() { const s = scnTrainSeat(false); return s ? s.p.x : LPR.dev.x; }, get z() { const s = scnTrainSeat(false); return s ? s.p.z : LPR.dev.z; }, rc: 'ton' }),
   'tren-ön': () => SRCAM['tren-on'](),
   'dolap': () => ({ x: LPR.dolap.x, z: LPR.dolap.z, rc: 'dolap' }),
+  'dolap-sehir': () => ({ x: LPR.dolap.x, z: LPR.dolap.z, rc: 'dsehir' }),
+  'dolap-şehir': () => SRCAM['dolap-sehir'](),
   'carpisan': () => { scnRideReady(); return { x: ARN.x, z: ARN.z, rc: 'carp' }; },
   'çarpışan': () => SRCAM['carpisan'](),
   'lunapark': () => ({ x: 8, z: 238, rc: null }),
@@ -11418,7 +11420,7 @@ scnParse = (f => function (txt) {
     const a = (P[2] || '').toLocaleLowerCase('tr');
     if (!isNaN(+P[0]) && P[1] && (a === 'bin' || a === 'kaza')) {
       const A = { t: +P[0], who: P[1].replace(/^@/, '') };
-      if (a === 'kaza') A.a = 'kaza';
+      if (a === 'kaza') { A.a = 'kaza'; A.vir = /^viraj/i.test(P[3] || ''); }
       else { const k = SRK[(P[3] || '').toLocaleLowerCase('tr')]; if (!k) { errs.push(`${i + 1}. satır: bin gokart / tren / mini / dolap / carpisan / karinca / gemi / salincak / kule`); return ''; } A.a = 'bin'; A.k = k; A.lead = +(P[4] || 0) || null; }
       mine.push(A); return `${P[0]} ${P[1]} kalk`;     // kişiyi tanıt (zararsız eylem); asıl işi bizim beat yapar
     }
@@ -11429,7 +11431,7 @@ scnParse = (f => function (txt) {
   for (const e of errs) r.err.push(e); r.sc.mine = mine; return r;
 })(scnParse);
 scnBuild = (f => function (txt) {
-  SRIDE.seats = {}; SRIDE.kart = []; SRIDE.carp = []; SRIDE.race = null; SRIDE.tires = []; SRIDE.shake = SRIDE.bump = null; BCOFF = 0; SRIDE.spread = false; SRIDE.cc = null; scnSmokeClear();
+  SRIDE.seats = {}; SRIDE.kart = []; SRIDE.carp = []; SRIDE.race = null; SRIDE.tires = []; SRIDE.shake = SRIDE.bump = null; BCOFF = 0; SRIDE.spread = false; SRIDE.cc = null; SRIDE.vir = null; scnSmokeClear();
   const pr = scnParse(txt); if (pr.err.length) return pr.err.slice(0, 6).join('\n');
   const mine = pr.sc.mine || []; if (mine.length) scnRideReady();
   const e = f.apply(this, arguments); if (e) return e;
@@ -11449,6 +11451,7 @@ function scnRideAct(A) {
       SRIDE.kart.forEach((r, g) => { r.i0 = KRT.N - 6 - Math.floor(g / 2) * 9; r.off = g % 2 ? -1.9 : 1.9; r.lane = r.off * 0.6; r.crash = null; r.boom = 0; r.d = 0; r.cx0 = r.cz0 = undefined; }); }
     SRIDE.race = { t0: SCN.tt, go: SCN.tt + 4 }; scnLights(true); return; }
   const id = scnRideId(A.who), a = SCN.actors[id]; a.w = null; a.path = null; a.sit = null; a.sitAfter = null; a.inside = null; a._mv = false; a.face = null;   // sahne yönü koltuğun/aracın yönünü ezmesin
+  if (A.a === 'kaza' && A.vir) { const r = SRIDE.kart.find(r => r.id === id); if (r && r.crash == null) scnVirajSetup(r); return; }
   if (A.a === 'kaza') { const r = SRIDE.kart.find(r => r.id === id); if (r && r.crash == null) { if (SRIDE.lk && SRIDE.lk.r === r) SRIDE.lk = null; r.crash = SCN.tt; const p = kPos(r.d / (KRT.L / KRT.N) + r.i0, r.off); r.cx0 = p.x; r.cz0 = p.z; r.side = Math.sign(kTurn(Math.floor(r.d / (KRT.L / KRT.N) + r.i0))) || 1; } return; }
   const k = A.k; a.rk = k;
   if (k === 'kart') {
@@ -11473,6 +11476,7 @@ function scnKartPos(r, a) {
     const τ = tt - R.go, k = 1.4; let d = r.v * (τ - (1 - Math.exp(-k * τ)) / k);
     if (r.crash != null) { const c = Math.max(0, tt - r.crash), dc = r.v * ((r.crash - R.go) - (1 - Math.exp(-k * (r.crash - R.go))) / k); d = dc + r.v * 0.55 * (1 - Math.exp(-c * 2.2)); }
     r.d = d; idxF = r.i0 + d / sp;
+    if (r.vIdx != null && r.crash == null && idxF >= r.vIdx) { scnCrash(r); const c = Math.max(0, tt - r.crash); d = r.d + r.v * 0.55 * (1 - Math.exp(-c * 2.2)); }
     const kb = Math.min(1, τ / 1.5); off = r.off + (r.lane - r.off) * kb + Math.sin(τ * 0.9 + r.i0) * 0.5;
     const turn = kTurn(Math.floor(idxF)); spin = Math.max(-0.75, Math.min(0.75, -turn / scnMaxT() * 0.75)); r.drift = Math.abs(turn);
     if (r.crash != null) { const c = Math.min(1, (tt - r.crash) / 0.6); off = off + (r.side * (KRT.w / 2 + 2.4) - off) * c * c; spin = r.side * 1.1 * c + Math.sin(tt * 40) * 0.15 * Math.max(0, 1 - (tt - r.crash) / 0.9); if (c >= 1 && !r.boom) { r.boom = 1; scnTireBurst(r.x, r.z, r.h); } }
@@ -11536,11 +11540,18 @@ scnTick = (f => function () {
 function scnRideCam() {
   const rc = SRIDE.rc; if (!rc) { if (SRIDE.fog != null) { scene.fog.far = SRIDE.fog; scene.fog.near = SRIDE.fogN; SRIDE.fog = null; camera3.near = 0.5; camera3.updateProjectionMatrix(); } camera3.up.set(0, 1, 0); return; }
   if (SRIDE.fog == null) { SRIDE.fog = scene.fog.far; SRIDE.fogN = scene.fog.near; scene.fog.near = 80; scene.fog.far = 200; camera3.near = 0.1; camera3.far = Math.max(camera3.far, 400); camera3.updateProjectionMatrix(); }
+  { const far_ = rc === 'dsehir'; scene.fog.near = far_ ? 160 : 80; scene.fog.far = far_ ? 620 : 200; if (far_ && camera3.far < 900) { camera3.far = 900; camera3.updateProjectionMatrix(); } }
   const V = (x, y, z) => new THREE.Vector3(x, y, z); let pos, look, up = V(0, 1, 0);
   const tt = SCN.tt, shake = (SRIDE.shake != null && tt - SRIDE.shake < 0.35) || (SRIDE.bump != null && tt - SRIDE.bump < 0.2) ? 0.35 : 0;
   if (rc === 'kstart') { const p = KP(28), t = KT(28), g = KP(KRT.N - 22); pos = V(p.x + t.z * 5.5, 3.0, p.z - t.x * 5.5); look = V(g.x, 0.6, g.z); }
   else if (rc === 'kviraj') { const i = kViraj(), p = KP(i), t = KT(i), s = Math.sign(kTurn(i)) || 1; pos = V(p.x + t.z * s * 13, 6.5, p.z - t.x * s * 13); look = V(p.x, 0.5, p.z); }
   else if (rc === 'ktakip') { const r = scnLeader() || SRIDE.kart[0]; if (!r) return; const fx = Math.sin(r.h), fz = Math.cos(r.h); pos = V(r.x - fx * 6.5, 3.2, r.z - fz * 6.5); look = V(r.x + fx * 4, 0.8, r.z + fz * 4); }
+  else if (rc === 'kkaza' && SRIDE.vir) { const Vv = SRIDE.vir, i = Vv.i, p = KP(i - 1), t = KT(i - 1), sd = Vv.side, ox = t.z * sd, oz = -t.x * sd;
+    pos = V(p.x + ox * (KRT.w / 2 + 10) + t.x * 7, 4.2, p.z + oz * (KRT.w / 2 + 10) + t.z * 7); const q = KP(i - 5); look = V(q.x + ox * 2.5, 0.4, q.z + oz * 2.5); }
+  else if (rc === 'dsehir') {   // v90: dolap kabininden şehre dönen kamera
+    const D = LPR.dolap, k0 = Math.min(1, Math.max(0, (tt - (SRIDE.cut || 0) - 0.5) / 2.8)), k = k0 * k0 * (3 - 2 * k0), HY = LPA.HY, R = LPA.R || 6.6;
+    const L = (a, b) => a + (b - a) * k, C = SCN_CITY;
+    pos = V(L(D.x + 2.5, D.x + 4), L(HY + R - 0.5, HY + R + 16), L(D.z - 12, D.z - 8)); look = V(L(D.x, C.x), L(HY + R - 1.5, 0), L(D.z, C.z + 45)); }
   else if (rc === 'kkaza') { const r = SRIDE.kart.find(r => r.crash != null) || SRIDE.kart[0]; if (!r) return; const x0 = r.cx0 ?? r.x, z0 = r.cz0 ?? r.z, fx = Math.sin(r.h), fz = Math.cos(r.h); pos = V(x0 - fx * 7 - fz * 4, 3.4, z0 - fz * 7 + fx * 4); look = V(r.x, 0.6, r.z); }
   else if (rc === 'tarka') { const s = scnTrainSeat(true); if (!s) return; const u = s.up || V(0, 1, 0), f = s.f.clone().normalize(); pos = s.p.clone().addScaledVector(f, -8.5).addScaledVector(u, 4.4); look = s.p.clone().addScaledVector(f, 9).addScaledVector(u, 0.2); up = u.clone().lerp(V(0, 1, 0), 0.35).normalize(); }
   else if (rc === 'ton') { const s = scnTrainSeat(false); if (!s) return; const u = s.up || V(0, 1, 0), f = s.f.clone().normalize(); pos = s.p.clone().addScaledVector(u, 1.25); look = pos.clone().addScaledVector(f, 10); up = u; }
@@ -11561,9 +11572,26 @@ function scnRideCam() {
 scnStop = (f => function () {
   for (const id in DRV.rc) if (String(id).startsWith('~scn')) { scene.remove(DRV.rc[id]); delete DRV.rc[id]; }
   scnLights(false); if (KRT.lights) KRT.lights.forEach(l => l.material.color.set('#333')); BCOFF = 0; SRIDE.rc = null; scnRideCam();
-  SRIDE.kart = []; SRIDE.carp = []; SRIDE.race = null; SRIDE.tires = []; SRIDE.shake = SRIDE.bump = null; SRIDE.spread = false; SRIDE.lk = null; SRIDE.curCam = null; SRIDE.cc = null; scnSmokeClear();
+  SRIDE.kart = []; SRIDE.carp = []; SRIDE.race = null; SRIDE.tires = []; SRIDE.shake = SRIDE.bump = null; SRIDE.spread = false; SRIDE.lk = null; SRIDE.curCam = null; SRIDE.cc = null; SRIDE.vir = null; scnSmokeClear();
   return f.apply(this, arguments);
 })(scnStop);
+// ================= v90: virajda kaza (kaza viraj) • dolaptan şehre dönen kamera (dolap-şehir) =================
+let SCN_CITY = { x: 0, z: 110 };
+function scnCrash(r) {
+  if (r.crash != null) return; if (SRIDE.lk && SRIDE.lk.r === r) SRIDE.lk = null; r.crash = SCN.tt;
+  const idx = r.d / (KRT.L / KRT.N) + r.i0, p = kPos(idx, r.off); r.cx0 = p.x; r.cz0 = p.z; r.side = r.vSide || Math.sign(kTurn(Math.floor(idx))) || 1;
+}
+function scnVirajSetup(r) {   // aracı (kamera kesmesinde, görünmeden) en keskin virajın 1.3 sn önüne al; arkasına bir araç daha koy
+  const sp = KRT.L / KRT.N, KV = kViraj(), tgt = KV - 4, R = SRIDE.race, tt = SCN.tt;
+  const vNow = R && tt > R.go ? r.v * (1 - Math.exp(-1.4 * (tt - R.go))) : r.v;
+  const cur = r.i0 + r.d / sp; r.i0 += (tgt - vNow * 1.3 / sp) - cur; r.vIdx = tgt; r.vSide = Math.sign(kTurn(KV - 2)) || 1; r.lane = -r.vSide * 1.2;
+  SRIDE.vir = { i: KV, side: r.vSide, id: r.id };
+  const o = SRIDE.kart.find(q => q !== r && q.crash == null);
+  if (o) { const c2 = o.i0 + o.d / sp, v2 = R && tt > R.go ? o.v * (1 - Math.exp(-1.4 * (tt - R.go))) : o.v; o.i0 += (tgt - v2 * 2.1 / sp) - c2; o.lane = r.vSide * 1.4; }
+  if (SRIDE.lk) SRIDE.lk = null;
+}
+// şehrin ortası: plot'ların ortalaması (yoksa varsayılan)
+try { const P = Object.values(typeof PMAP === 'object' ? PMAP : {}); if (P.length > 20) { let x = 0, z = 0, n = 0; for (const q of P) { if (q && isFinite(q.x) && isFinite(q.y)) { x += q.x + (q.w || 0) / 2; z += q.y + (q.h || 0) / 2; n++; } } if (n) SCN_CITY = { x: x / n, z: z / n }; } } catch (e) {}
 // ================= v88: yarış ortasından başla (YARIŞ HEMEN) • drift/düz kameraları • drift dumanı • dolap/tren kamerası =================
 function scnKartSpread(r, g) {   // araçları pistin farklı yerlerine dağıt: biri virajda, biri düzde
   const N = KRT.N, sp = KRT.L / N; let best = [], used = [];
