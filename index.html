@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112291';
+const APP_V = '2026112292';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -290,7 +290,8 @@ function sid() {
 }
 function dayPhase() { return (now() % DAY_MS) / DAY_MS; }                  // 0..1, 0 = 06:00
 function gameClock() { const m = Math.floor(dayPhase() * 1440 + 360) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
-function nightK() { const h = (dayPhase() * 24 + 6) % 24; if (h >= 21 || h < 5) return 1; if (h >= 19) return (h - 19) / 2; if (h < 7) return 1 - (h - 5) / 2; return 0; }
+var SCNWX = null, SCNGECE = null;
+function nightK() { if (SCNGECE != null) return SCNGECE; const h = (dayPhase() * 24 + 6) % 24; if (h >= 21 || h < 5) return 1; if (h >= 19) return (h - 19) / 2; if (h < 7) return 1 - (h - 5) / 2; return 0; }
 const isNight = () => nightK() > 0.5;
 function myRole() { for (const r in roles) if (roles[r] && roles[r].id === myId && roles[r].until > now()) return r; return null; }
 function roleOf(id) { for (const r in roles) if (roles[r] && roles[r].id === id && roles[r].until > now()) return r; return null; }
@@ -5368,15 +5369,15 @@ function kkAnim(t) {
 const kkHour = () => (dayPhase() * 24 + 6) % 24;
 // ---------- HAVA DURUMU ----------
 let WX = null, WXL = false;
-const WXN = { gunes: '☀️ Güneşli', yagmur: '🌧 Yağmurlu', firtina: '⛈ Fırtınalı' };
-const wxT = () => WX && WX.until > now() ? WX.t : 'gunes';
+const WXN = { gunes: '☀️ Güneşli', yagmur: '🌧 Yağmurlu', firtina: '⛈ Fırtınalı', kar: '❄️ Karlı' };
+const wxT = () => SCNWX ? SCNWX : WX && WX.until > now() ? WX.t : 'gunes';
 const kkStorm = () => wxT() === 'firtina', kkRain = () => wxT() !== 'gunes';
 async function wxTick() {
   if (!WXL || (WX && WX.until > now())) return;
-  const r = Math.random(), t = r < 0.62 ? 'gunes' : r < 0.9 ? 'yagmur' : 'firtina', dur = (t === 'gunes' ? 40 + Math.random() * 40 : 12 + Math.random() * 15) * 60000;
+  const r = Math.random(), win = [11, 0, 1].includes(new Date().getMonth()), t = r < 0.6 ? 'gunes' : r < 0.88 ? (win && Math.random() < 0.6 ? 'kar' : 'yagmur') : 'firtina', dur = (t === 'gunes' ? 40 + Math.random() * 40 : 12 + Math.random() * 15) * 60000;
   const old = WX && WX.t;
   const res = await runTransaction(ref(db, 'weather'), v => v && v.until > now() ? undefined : { t, until: now() + dur }).catch(() => null);
-  if (res && res.committed && t !== old) say(t === 'gunes' ? '☀️ Hava açtı! Sahil ve deniz seni bekliyor' : t === 'yagmur' ? '🌧 Yağmur başladı! Falez Kafe\'de sıcak bir salep iyi gider ☕ (yağmurda balık daha çabuk vurur 🎣)' : '⛈ FIRTINA! Kayıklar ve paraşütler kıyıda kalsın, denize açılmak yasak', true, 'ann');
+  if (res && res.committed && t !== old) say(t === 'kar' ? '❄️ Kar yağıyor! Kartopu savaşı zamanı ⛄' : t === 'gunes' ? '☀️ Hava açtı! Sahil ve deniz seni bekliyor' : t === 'yagmur' ? '🌧 Yağmur başladı! Falez Kafe\'de sıcak bir salep iyi gider ☕ (yağmurda balık daha çabuk vurur 🎣)' : '⛈ FIRTINA! Kayıklar ve paraşütler kıyıda kalsın, denize açılmak yasak', true, 'ann');
 }
 // ---------- OLTA (atma • şamandıra • ÇEK!) ----------
 function fishGo() {
@@ -5608,12 +5609,12 @@ function kkAdminHTML() {
   return `<h3>🎣 Balık turnuvası • ⛅ Hava</h3><p style="font-size:12px;opacity:.8;margin:0 0 6px">Hava: ${WXN[wxT()]}${FT && FT.e > now() ? ' • turnuva sürüyor' : ''}</p>
   <button id="aMoney" style="background:#27ae60;margin-bottom:6px">💰 Test parası: hesabıma +1.000.000</button>
   <button id="aFishT" style="background:#2e86de;margin-bottom:6px">🏆 10 dakikalık balık turnuvası başlat</button>
-  <div style="display:flex;gap:6px"><button data-wx="gunes" style="flex:1">☀️ Güneş</button><button data-wx="yagmur" style="flex:1;background:#5d6d7e">🌧 Yağmur</button><button data-wx="firtina" style="flex:1;background:#34495e">⛈ Fırtına</button></div>`;
+  <div style="display:flex;gap:6px"><button data-wx="gunes" style="flex:1">☀️ Güneş</button><button data-wx="yagmur" style="flex:1;background:#5d6d7e">🌧 Yağmur</button><button data-wx="firtina" style="flex:1;background:#34495e">⛈ Fırtına</button><button data-wx="kar" style="flex:1;background:#85929e">❄️ Kar</button></div>`;
 }
 function kkAdminWire(el) {
   const mb = el.querySelector('#aMoney'); if (mb) mb.onclick = () => runTransaction(ref(db, 'players/' + myId + '/money'), m => (m || 0) + 1000000).then(() => alert('✅ 1.000.000 💰 eklendi')).catch(e => alert('❌ ' + e.message));
   const b = el.querySelector('#aFishT'); if (b) b.onclick = () => set(ref(db, 'fishtour'), { s: now(), e: now() + 600000 }).then(() => { say('🏆🎣 <b>BALIK TURNUVASI BAŞLADI!</b> 10 dakika içinde en çok kilo balık tutan kazanır: 🥇1500 🥈750 🥉300 💰 Falez, iskele ve kayıklara!', true, 'ann'); alert('✅ Başladı'); }).catch(e => alert('❌ ' + e.message));
-  el.querySelectorAll('[data-wx]').forEach(x => x.onclick = () => { const t = x.dataset.wx; set(ref(db, 'weather'), { t, until: now() + 20 * 60000 }).then(() => { say(t === 'gunes' ? '☀️ Hava açtı!' : t === 'yagmur' ? '🌧 Yağmur başladı!' : '⛈ FIRTINA! Denize açılmak yasak', true, 'ann'); alert('✅ ' + WXN[t]); }).catch(e => alert('❌ ' + e.message)); });
+  el.querySelectorAll('[data-wx]').forEach(x => x.onclick = () => { const t = x.dataset.wx; set(ref(db, 'weather'), { t, until: now() + 20 * 60000 }).then(() => { say(t === 'kar' ? '❄️ Kar yağıyor! ⛄' : t === 'gunes' ? '☀️ Hava açtı!' : t === 'yagmur' ? '🌧 Yağmur başladı!' : '⛈ FIRTINA! Denize açılmak yasak', true, 'ann'); alert('✅ ' + WXN[t]); }).catch(e => alert('❌ ' + e.message)); });
 }
 // ---------- 3D: kişi pozları ----------
 const KV = {};
@@ -5718,7 +5719,7 @@ function kk10Anim(t) {
   if (KK3.beam) { KK3.beam.visible = nk > 0.3 || st; KK3.beam.rotation.y = t / 1400; KK3.lamp.material.emissiveIntensity = 0.4 + (nk > 0.3 || st ? 1.4 : 0); }
   const w = wxT(), R = KK3.rain;
   if (R) {
-    R.visible = w !== 'gunes';
+    R.visible = w !== 'gunes' && w !== 'kar';
     if (R.visible) {
       const d = camera3.getWorldDirection(KV.d || (KV.d = new THREE.Vector3())), cp = camera3.position, k = d.y < -0.05 ? -cp.y / d.y : 20, cx = cp.x + d.x * k, cz = cp.z + d.z * k;
       const a = R.geometry.attributes.position.array, sp = st ? 26 : 16, sl = st ? 0.5 : 0.15, s = t / 1000;
@@ -5731,9 +5732,9 @@ let KFLASH = 0;
 const KGREY = { c: null };
 function kkSky(nk) {
   const w = wxT(); if (w === 'gunes') return;
-  const k = w === 'yagmur' ? 0.45 : 0.75;
+  const k = w === 'yagmur' ? 0.45 : w === 'kar' ? 0.35 : 0.75;
   hemi.intensity *= 1 - 0.35 * k; sun.intensity *= 1 - 0.6 * k;
-  scene.background.lerp(KGREY.c || (KGREY.c = new THREE.Color('#566573')), k * 0.65); scene.fog.color.copy(scene.background);
+  scene.background.lerp(w === 'kar' ? (KGREY.s || (KGREY.s = new THREE.Color('#e3e9f0'))) : (KGREY.c || (KGREY.c = new THREE.Color('#566573'))), k * 0.65); scene.fog.color.copy(scene.background);
   if (w === 'firtina') { const pn = performance.now(); if (pn - (kkSky.last || 0) > 25000 && Math.random() < 0.002) { KFLASH = pn + 160; kkSky.last = pn; setTimeout(() => KS.play('simsek', (ME && (ME.inside || ROOM.on)) ? 0.4 : 0.85, true), 250 + Math.random() * 900); } if (pn < KFLASH) { const q = 1 - (KFLASH - pn) / 160; hemi.intensity += 0.6 * (1 - q); scene.background.lerp(KGREY.w || (KGREY.w = new THREE.Color('#aab7cf')), 0.35 * (1 - q)); } }   // şimşek: seyrek ve yumuşak
 }
 
@@ -11711,6 +11712,183 @@ KAMERA 15 carpisan 1
 14.5 umut.y bin carpisan
 14.5 ece_07 bin carpisan`;
 
+// ================= v92: HAREKETLER (oyunda + sahnede aynı) • yemek, içecek, sarıl, ağla, gül, yumruk, top, alkış, telefon, selfie, uzan, yere otur, dans, el salla, zıpla, şaşır, sinirlen, düş • araba sür • KOY (eşya) • HAVA (gece/kar/yağmur) =================
+const EMOS = {
+  ye: { n: 'Ye', e: '🍔', d: 8, mood: 'happy' }, ic: { n: 'İç', e: '🥤', d: 8 },
+  saril: { n: 'Sarıl', e: '🤗', d: 4, stay: 1, mood: 'happy' }, agla: { n: 'Ağla', e: '😭', d: 5, stay: 1, mood: 'sad', s: '😭' },
+  gul: { n: 'Gül', e: '😂', d: 4, mood: 'laugh', s: '😂' }, kavga: { n: 'Yumruk at', e: '🥊', d: 4, stay: 1, mood: 'angry' },
+  top: { n: 'Top sektir', e: '⚽', d: 8, stay: 1 }, alkis: { n: 'Alkışla', e: '👏', d: 4, mood: 'happy' },
+  telefon: { n: 'Telefonla konuş', e: '📱', d: 8 }, selfie: { n: 'Selfie çek', e: '🤳', d: 4, stay: 1, mood: 'happy' },
+  yat: { n: 'Uzan / uyu', e: '😴', d: 25, stay: 1, s: '💤' }, otur: { n: 'Yere otur', e: '🧘', d: 30, stay: 1 },
+  dans: { n: 'Dans et', e: '💃', d: 8, stay: 1, mood: 'happy' }, salla: { n: 'El salla', e: '👋', d: 3, mood: 'happy' },
+  zipla: { n: 'Zıpla', e: '🦘', d: 3, stay: 1, mood: 'happy' }, sasir: { n: 'Şaşır', e: '😲', d: 2.5, mood: 'shock', s: '❗' },
+  kiz: { n: 'Sinirlen', e: '😡', d: 3, mood: 'angry', s: '💢' }, dus: { n: 'Düş', e: '🤕', d: 4, stay: 1, mood: 'shock', s: '💫' },
+};
+const EMO_FOOD = ['simit', 'hamburger', 'dondurma', 'pizza', 'elma'], EMO_DRINK = ['cay', 'kahve', 'kola', 'ayran'];
+function emoHash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
+function emoProp(kind, arg) {
+  const g = new THREE.Group(), B = (w, h, d, c, x, y, z) => box(w, h, d, c, x, y, z, g, false), S = (r, c, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat(c)); m.position.set(x, y, z); g.add(m); return m; };
+  if (kind === 'ye') {
+    if (arg === 'simit') { const t = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 8, 16), mat('#c68642')); t.rotation.x = Math.PI / 2; g.add(t); }
+    else if (arg === 'dondurma') { const c = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 10), mat('#e0a458')); c.rotation.x = Math.PI; c.position.y = -0.02; g.add(c); S(0.07, '#ffb6c1', 0, 0.1, 0); }
+    else if (arg === 'pizza') { B(0.2, 0.025, 0.14, '#f4c542', 0, 0, 0); B(0.05, 0.03, 0.05, '#c0392b', -0.04, 0.01, 0.02); B(0.04, 0.03, 0.04, '#c0392b', 0.05, 0.01, -0.02); }
+    else if (arg === 'elma') S(0.08, '#e74c3c', 0, 0, 0);
+    else { B(0.17, 0.05, 0.17, '#d9a066', 0, -0.05, 0); B(0.18, 0.04, 0.18, '#6b3e26', 0, 0, 0); B(0.18, 0.02, 0.18, '#2ecc71', 0, 0.03, 0); B(0.17, 0.05, 0.17, '#d9a066', 0, 0.06, 0); }
+  } else if (kind === 'ic') {
+    const col = { cay: '#b03a2e', kahve: '#ffffff', kola: '#e53935', ayran: '#ffffff' }[arg] || '#e53935';
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.14, 12), mat(col)); g.add(c);
+    if (arg === 'kahve' || arg === 'ayran') B(0.08, 0.01, 0.08, arg === 'kahve' ? '#5d4037' : '#f5f5f5', 0, 0.07, 0);
+  } else if (kind === 'telefon' || kind === 'selfie') { B(0.08, 0.16, 0.02, '#111', 0, 0, 0); B(0.065, 0.13, 0.005, '#4aa3ff', 0, 0, 0.012); }
+  return g;
+}
+const EMO_SPR = {};
+function emoSprite(ch) {
+  if (!EMO_SPR[ch]) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.font = '100px system-ui, "Apple Color Emoji", "Segoe UI Emoji"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, 64, 70); EMO_SPR[ch] = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }); }
+  const s = new THREE.Sprite(EMO_SPR[ch]); s.scale.set(0.6, 0.6, 0.6); scene.add(s); return s;
+}
+function emoClear(m) {
+  if (!m._emo) return; const E = m._emo;
+  if (E.prop && E.prop.parent) E.prop.parent.remove(E.prop); if (E.g && E.g.parent) E.g.parent.remove(E.g); if (E.spr) scene.remove(E.spr);
+  m.armL.rotation.z = m.armR.rotation.z = 0; m.g.rotation.x = 0; m._emo = null;
+}
+function emoActive(p) { const k = p && p.emo, E = k && EMOS[k]; if (!E || !p.emt) return null; const ph = (now() - p.emt) / 1000; if (ph < 0 || ph > (p.emd || E.d)) return null; return { k, E, ph }; }
+function emoAnim(m, p, id, t) {
+  const A = emoActive(p); if (!A || (A.E.stay && p._mv) || p.inside || p.drive || p.lpr || p.drv) { emoClear(m); return; }
+  const { k, ph } = A, key = k + '|' + (p.emt || 0) + '|' + (p.ema || '');
+  if (!m._emo || m._emo.key !== key) {
+    emoClear(m); const E = m._emo = { key }; m.g.rotation.order = 'YXZ';
+    if (k === 'ye' || k === 'ic' || k === 'telefon' || k === 'selfie') {
+      const arg = p.ema || (k === 'ye' ? EMO_FOOD[emoHash(id) % EMO_FOOD.length] : k === 'ic' ? EMO_DRINK[emoHash(id) % EMO_DRINK.length] : '');
+      const pr = emoProp(k, arg), a = m.armR, s = a.scale; pr.scale.set(1 / s.x, 1 / s.y, 1 / s.z); pr.position.set(0, -0.72, 0.55); a.add(pr); E.prop = pr;
+    }
+    if (k === 'top' || k === 'agla') { E.g = new THREE.Group(); m.g.add(E.g);
+      if (k === 'top') { const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), mat('#ffffff')); E.g.add(b); E.ball = b; for (let i = 0; i < 4; i++) { const q = box(0.07, 0.07, 0.07, '#111', 0, 0, 0, b, false); q.position.set(Math.cos(i * 1.6) * 0.11, Math.sin(i * 2.3) * 0.08, Math.sin(i * 1.6) * 0.09); } }
+      else { E.tears = [0, 1, 2, 3].map(i => { const d = box(0.04, 0.06, 0.04, '#5dade2', 0, 0, 0, E.g, false); return d; }); } }
+    if (A.E.s) E.spr = emoSprite(A.E.s);
+  }
+  const E = m._emo, aL = m.armL, aR = m.armR, g = m.g, ux = (v, lo) => Math.max(lo, v);
+  aL.rotation.z = aR.rotation.z = 0;
+  switch (k) {
+    case 'ye': aR.rotation.x = -0.9 - 1.5 * Math.pow(Math.max(0, Math.sin(ph * 2.6)), 0.6); break;
+    case 'ic': aR.rotation.x = -0.9 - 1.6 * Math.max(0, Math.sin(ph * 1.6)); break;
+    case 'saril': aL.rotation.x = aR.rotation.x = -1.45; aL.rotation.z = 0.4; aR.rotation.z = -0.4; g.rotation.z = Math.sin(ph * 3) * 0.05; break;
+    case 'agla': aL.rotation.x = aR.rotation.x = -2.3; aL.rotation.z = 0.32; aR.rotation.z = -0.32; g.position.y += Math.abs(Math.sin(ph * 12)) * 0.02;
+      E.tears.forEach((d, i) => { const f = (ph * 1.4 + i * 0.5) % 1; d.position.set(i % 2 ? 0.12 : -0.12, 1.52 - f * 0.9, 0.26); d.visible = f < 0.95; }); break;
+    case 'gul': aL.rotation.x = aR.rotation.x = -0.55; aL.rotation.z = 0.45; aR.rotation.z = -0.45; g.rotation.x = -0.1 - Math.abs(Math.sin(ph * 10)) * 0.1; g.position.y += Math.abs(Math.sin(ph * 10)) * 0.04; break;
+    case 'kavga': { const s = Math.sin(ph * 4 * Math.PI); aL.rotation.x = -1.57 * ux(s, 0) - 0.4; aR.rotation.x = -1.57 * ux(-s, 0) - 0.4; g.rotation.z = s * 0.06; g.position.y += Math.abs(s) * 0.03; break; }
+    case 'top': { const b = Math.abs(Math.sin(ph * 4.2)); E.ball.position.set(0.12, 0.22 + b * 1.0, 0.42); E.ball.rotation.x = ph * 9; m.legR.rotation.x = -0.9 * Math.pow(1 - b, 6); aL.rotation.x = -0.4; aR.rotation.x = -0.4; aL.rotation.z = -0.3; aR.rotation.z = 0.3; break; }
+    case 'alkis': { const s = (Math.sin(ph * 16) + 1) / 2; aL.rotation.x = aR.rotation.x = -1.3; aL.rotation.z = 0.25 + 0.3 * s; aR.rotation.z = -0.25 - 0.3 * s; break; }
+    case 'telefon': aR.rotation.x = -2.75; aR.rotation.z = -0.3; g.rotation.z = Math.sin(ph * 1.5) * 0.03; break;
+    case 'selfie': aR.rotation.x = -1.95; aR.rotation.z = 0.35; aL.rotation.x = -0.6; g.rotation.z = -0.06; break;
+    case 'yat': g.rotation.x = -Math.PI / 2; g.position.y = 0.2; aL.rotation.x = aR.rotation.x = 0; m.legL.rotation.x = m.legR.rotation.x = 0; break;
+    case 'otur': g.position.y -= 0.3; m.legL.rotation.x = m.legR.rotation.x = -1.5; aL.rotation.x = aR.rotation.x = -0.35; break;
+    case 'dans': try { danceAnim(m, 1, t, emoHash(id) % 4); } catch (e) { } break;
+    case 'salla': aR.rotation.x = -2.75; aR.rotation.z = Math.sin(ph * 10) * 0.45; break;
+    case 'zipla': { const j = Math.abs(Math.sin(ph * 7)); g.position.y += j * 0.55; aL.rotation.x = aR.rotation.x = -2.6 * j; break; }
+    case 'sasir': aL.rotation.x = aR.rotation.x = -2.8; aL.rotation.z = -0.3; aR.rotation.z = 0.3; if (ph < 0.35) g.position.y += Math.sin(ph / 0.35 * Math.PI) * 0.25; break;
+    case 'kiz': aL.rotation.x = aR.rotation.x = -0.2; aL.rotation.z = -0.55; aR.rotation.z = 0.55; g.position.y += Math.max(0, Math.sin(ph * 10)) * 0.05; break;
+    case 'dus': { const q = Math.min(1, ph / 0.35); g.rotation.x = q * Math.PI / 2; g.position.y = q * 0.22; aL.rotation.x = aR.rotation.x = -2.9 * q; break; }
+  }
+  if (E.spr) { const lying = k === 'yat' || k === 'dus'; E.spr.position.set(g.position.x, (lying ? 1.0 : 2.45) + Math.sin(t / 300) * 0.06, g.position.z); E.spr.visible = g.visible; }
+}
+// oyuncular ve sahne kişileri
+syncPerson = (f => function (id, p, me, t) {
+  f.apply(this, arguments); const m = peopleMesh[id]; if (!m) return;
+  if (me && ME.emo && EMOS[ME.emo] && EMOS[ME.emo].stay && ME._mv) { ME.emo = null; pub({ emo: null }); }
+  if (String(id).startsWith('~scn')) return;   // sahne kişileri scnPost'tan sonra
+  emoAnim(m, p, id, t);
+})(syncPerson);
+scnPost = (f => function () { const r = f.apply(this, arguments); for (const id in SCN.actors) { const m = peopleMesh[id]; if (m) emoAnim(m, SCN.actors[id], id, performance.now()); } return r; })(scnPost);
+faceMood = (f => function (p, me, t, id) { const A = emoActive(p); if (A && A.E.mood && !(A.E.stay && p._mv)) return A.E.mood; return f.apply(this, arguments); })(faceMood);
+// oyuncu menüsü
+function emoMenu() {
+  const it = Object.entries(EMOS).map(([k, E]) => ({ e: E.e, n: E.n, r: E.stay ? 'Yürüyünce biter' : `${E.d} sn`, stay: false, fn: () => emoDo(k) }));
+  shopScreen('🕺 Hareketler', '#6c3483', [{ n: 'Hareketler', info: 'Yakındakiler de görür. Yemek ve içecek elinde görünür.', items: [...(ME.emo ? [{ e: '✋', n: 'Durdur', stay: false, fn: () => { ME.emo = null; pub({ emo: null }); } }] : []), ...it] }]);
+}
+function emoDo(k, arg) {
+  if (!ME || ME.inside || ME.drive) return toast('Önce dışarı çık / araçtan in');
+  const ema = arg || (k === 'ye' ? EMO_FOOD[Math.floor(Math.random() * EMO_FOOD.length)] : k === 'ic' ? EMO_DRINK[Math.floor(Math.random() * EMO_DRINK.length)] : null);
+  ME.emo = k; ME.emt = now(); ME.ema = ema; ME.emd = null; pub({ emo: k, emt: ME.emt, ema: ema || null });
+}
+{ const sd = document.getElementById('side'); if (sd && !document.getElementById('bEmo')) { const b = document.createElement('button'); b.id = 'bEmo'; b.textContent = '🕺'; b.title = 'Hareketler'; sd.insertBefore(b, document.getElementById('bWard')); b.onclick = () => ME && emoMenu(); } }
+// ---------- SAHNE: hareketler, araba, eşya, hava ----------
+const EMO_VERB = { ye: 'ye', yemek: 'ye', ic: 'ic', icecek: 'ic', saril: 'saril', sarilma: 'saril', agla: 'agla', gul: 'gul', kahkaha: 'gul', kavga: 'kavga', yumruk: 'kavga', top: 'top', alkis: 'alkis', alkisla: 'alkis', telefon: 'telefon',
+  selfie: 'selfie', uyu: 'yat', uzan: 'yat', yat: 'yat', sasir: 'sasir', kiz: 'kiz', sinirlen: 'kiz', dus: 'dus', 'yere': 'otur', alkisl: 'alkis' };
+const scnNorm = s => String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ö/g, 'o').replace(/ğ/g, 'g');
+const KOY_T = { pasta: 1, balon: 1, hediye: 1, cicek: 1, top: 1, bayrak: 1, kutu: 1, semsiye: 1, masa: 1, sandalye: 1, kardanadam: 1, agac: 1, kamp: 1 };
+scnParse = (f => function (txt) {
+  const ex = [], errs = [];
+  const lines = String(txt || '').split('\n').map((raw, i) => {
+    const L = raw.replace(/\s+#.*$/, '').trim(); if (!L) return raw; const P = L.split(/\s+/), K = scnNorm(P[0]);
+    if (K === 'hava') { const tt = isNaN(+P[1]) ? 0 : +P[1], w = scnNorm(isNaN(+P[1]) ? P[1] : P[2]); const W = { gece: ['g', 1], aksam: ['g', 0.6], gunduz: ['g', 0], gunes: ['w', 'gunes'], yagmur: ['w', 'yagmur'], kar: ['w', 'kar'], firtina: ['w', 'firtina'] }[w];
+      if (!W) { errs.push(`${i + 1}. satır: HAVA gece / akşam / gündüz / güneş / yağmur / kar / fırtına`); return ''; } ex.push({ t: tt, g: 'hava', w: W }); return ''; }
+    if (K === 'koy') { const tt = +P[1], k = scnNorm(P[2]), pl = P[3] && scnPlace(P[3]); if (isNaN(tt) || !KOY_T[k]) { errs.push(`${i + 1}. satır: KOY <sn> pasta/balon/hediye/çiçek/top/bayrak/kutu/şemsiye/masa/sandalye/kardanadam/ağaç/kamp <yer veya isim> [dx dz]`); return ''; }
+      ex.push({ t: tt, g: 'koy', k, pl, who: pl ? null : (P[3] || '').replace(/^@/, ''), dx: +P[4] || 0, dz: +P[5] || 0, masa: /^masa\d/i.test(P[3] || '') }); return ''; }
+    if (isNaN(+P[0]) || !P[1]) return raw;
+    const who = P[1].replace(/^@/, ''), v = scnNorm(P[2]);
+    if ((v === 'otur' && /^yer/i.test(scnNorm(P[3]))) || v === 'yere') { ex.push({ t: +P[0], g: 'emo', who, k: 'otur', d: +P[v === 'yere' ? 3 : 4] || null }); return `${P[0]} ${P[1]} kalk`; }
+    if (v === 'sur' || v === 'araba') { const pl = P[3] && scnPlace(P[3]); if (!pl) { errs.push(`${i + 1}. satır: <sn> <isim> sür <yer> [sn]`); return ''; } ex.push({ t: +P[0], g: 'sur', who, pl, d: +P[4] || null }); return `${P[0]} ${P[1]} kalk`; }
+    if (v === 'in') { ex.push({ t: +P[0], g: 'in', who }); return `${P[0]} ${P[1]} kalk`; }
+    const k = EMO_VERB[v]; if (!k) return raw;
+    const A = { t: +P[0], g: 'emo', who, k };
+    if (k === 'saril' || k === 'kavga') { const o = (P[3] || '').replace(/^@/, ''); if (o && isNaN(+o)) { A.to = o; A.d = +P[4] || null; ex.push(A); return `${P[0]} ${P[1]} buluş ${o}`; } A.d = +P[3] || null; ex.push(A); return `${P[0]} ${P[1]} kalk`; }
+    if (k === 'ye' || k === 'ic') { const r = P.slice(3), n = r.find(q => !isNaN(+q)), a = r.find(q => isNaN(+q)); A.d = n ? +n : null; A.a = a ? scnNorm(a) : null; ex.push(A); return `${P[0]} ${P[1]} kalk`; }
+    A.d = +P[3] || null; ex.push(A); return `${P[0]} ${P[1]} kalk`;
+  });
+  const r = f(lines.join('\n')); for (const e of errs) r.err.push(e); r.sc.v92 = ex; return r;
+})(scnParse);
+scnBuild = (f => function (txt) {
+  SCNWX = null; SCNGECE = null;
+  const pr = scnParse(txt); if (pr.err.length) return pr.err.slice(0, 6).join('\n'); const ex = pr.sc.v92 || [];
+  const e = f.apply(this, arguments); if (e) return e;
+  for (const A of ex) SCN.beats.push([A.t, () => scnV92(A)]);
+  SCN.beats.sort((a, b) => a[0] - b[0]); return null;
+})(scnBuild);
+function scnWho(n) { if (!n) return null; const id = SCN.ids && SCN.ids[n] || Object.keys(SCN.actors).find(k => SCN.actors[k].name === n); return id || null; }
+function scnV92(A) {
+  if (A.g === 'hava') { if (A.w[0] === 'g') SCNGECE = A.w[1] || null; else SCNWX = A.w[1]; return; }
+  if (A.g === 'koy') { let x, z; if (A.pl) { x = A.pl.x; z = A.pl.z; } else { const id = scnWho(A.who), a = id && SCN.actors[id]; if (!a) return; x = a.x / T; z = a.y / T + 0.8; }
+    const m = koyMesh(A.k); m.position.set(x + A.dx, A.masa ? 0.82 : 0, z + A.dz); scnProp(m); return; }
+  const id = scnWho(A.who); if (!id) return; const a = SCN.actors[id];
+  if (A.g === 'in') { a.drive = null; return; }
+  if (A.g === 'sur') { a.drive = 'araba'; a.dc = a.dc || ['#e74c3c', '#2980b9', '#f1c40f', '#27ae60', '#ecf0f1', '#8e44ad'][emoHash(a.name) % 6]; a.inside = null; a.sit = null;
+    let L = 0, px = a.x / T, pz = a.y / T; try { for (const [qx, qz] of scnRoute(px, pz, A.pl.x, A.pl.z)) { L += Math.hypot(qx - px, qz - pz); px = qx; pz = qz; } } catch (e) { L = Math.hypot(A.pl.x - px, A.pl.z - pz); }
+    scnWalk(id, A.pl.x, A.pl.z, A.d || Math.max(0.8, L / 9)); return; }
+  if (A.g === 'emo') {
+    const go = () => { a.emo = A.k; a.emt = now(); a.ema = A.a || null; a.emd = A.d || EMOS[A.k].d; a.inside = null; };
+    if (A.to) { const o = scnWho(A.to); const wait = () => { if (!SCN.on) return; if (a._mv || (o && SCN.actors[o]._mv)) return setTimeout(wait, 80); go(); if (o) { const b = SCN.actors[o]; b.emo = A.k; b.emt = a.emt; b.emd = a.emd; } }; setTimeout(wait, 120); }
+    else go();
+  }
+}
+function koyMesh(k) {
+  const g = new THREE.Group(), B = (w, h, d, c, x, y, z) => box(w, h, d, c, x, y, z, g), C = (r1, r2, h, c, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 16), mat(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  if (k === 'pasta') { C(0.32, 0.32, 0.2, '#fdebd0', 0, 0.1, 0); C(0.24, 0.24, 0.16, '#f5b7b1', 0, 0.28, 0); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; C(0.015, 0.015, 0.12, ['#e74c3c', '#3498db', '#f1c40f'][i % 3], Math.cos(a) * 0.14, 0.42, Math.sin(a) * 0.14); const fl = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 5), new THREE.MeshBasicMaterial({ color: '#ffcc00' })); fl.position.set(Math.cos(a) * 0.14, 0.5, Math.sin(a) * 0.14); g.add(fl); } }
+  else if (k === 'balon') { ['#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#e84393'].forEach((c, i) => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), mat(c)); s.scale.y = 1.2; s.position.set(Math.cos(i * 1.3) * 0.35, 2.4 + (i % 2) * 0.35, Math.sin(i * 1.3) * 0.35); g.add(s); B(0.01, 2.2, 0.01, '#eee', s.position.x / 2, 1.2, s.position.z / 2); }); B(0.2, 0.1, 0.2, '#555', 0, 0.05, 0); }
+  else if (k === 'hediye') { B(0.5, 0.4, 0.5, '#e74c3c', 0, 0.2, 0); B(0.52, 0.42, 0.1, '#f1c40f', 0, 0.21, 0); B(0.1, 0.42, 0.52, '#f1c40f', 0, 0.21, 0); B(0.24, 0.1, 0.1, '#f1c40f', 0, 0.46, 0); }
+  else if (k === 'cicek') { C(0.16, 0.12, 0.3, '#c0392b', 0, 0.15, 0); for (let i = 0; i < 5; i++) { B(0.02, 0.4, 0.02, '#27ae60', Math.cos(i) * 0.06, 0.45, Math.sin(i) * 0.06); const s = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), mat(['#e84393', '#f1c40f', '#ffffff'][i % 3])); s.position.set(Math.cos(i) * 0.08, 0.68, Math.sin(i) * 0.08); g.add(s); } }
+  else if (k === 'top') { const s = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), mat('#ffffff')); s.position.y = 0.22; g.add(s); B(0.1, 0.1, 0.1, '#111', 0.17, 0.3, 0.07); B(0.1, 0.1, 0.1, '#111', -0.1, 0.32, 0.15); }
+  else if (k === 'bayrak') { B(0.06, 3, 0.06, '#bdc3c7', 0, 1.5, 0); B(1.2, 0.8, 0.03, '#e30a17', 0.63, 2.55, 0); const s = new THREE.Mesh(new THREE.CircleGeometry(0.2, 16), new THREE.MeshBasicMaterial({ color: '#fff' })); s.position.set(0.5, 2.55, 0.02); g.add(s); }
+  else if (k === 'kutu') { B(0.6, 0.6, 0.6, '#c49a6c', 0, 0.3, 0); B(0.62, 0.05, 0.1, '#a67c52', 0, 0.6, 0); }
+  else if (k === 'semsiye') { B(0.06, 2.2, 0.06, '#7f8c8d', 0, 1.1, 0); const c = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.45, 12), mat('#e74c3c')); c.position.y = 2.3; g.add(c); }
+  else if (k === 'masa') { B(1.2, 0.08, 0.8, '#a0522d', 0, 0.8, 0); for (const x of [-0.5, 0.5]) for (const z of [-0.32, 0.32]) B(0.07, 0.8, 0.07, '#6e3b1e', x, 0.4, z); }
+  else if (k === 'sandalye') { B(0.45, 0.06, 0.45, '#a0522d', 0, 0.45, 0); B(0.45, 0.5, 0.06, '#a0522d', 0, 0.72, -0.2); for (const x of [-0.18, 0.18]) for (const z of [-0.18, 0.18]) B(0.05, 0.45, 0.05, '#6e3b1e', x, 0.22, z); }
+  else if (k === 'kardanadam') { for (const [r, y] of [[0.45, 0.42], [0.33, 1.08], [0.24, 1.58]]) { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), mat('#ffffff')); s.position.y = y; g.add(s); } const n = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.25, 8), mat('#e67e22')); n.rotation.x = Math.PI / 2; n.position.set(0, 1.58, 0.3); g.add(n); B(0.05, 0.05, 0.05, '#111', -0.08, 1.66, 0.21); B(0.05, 0.05, 0.05, '#111', 0.08, 1.66, 0.21); B(0.5, 0.06, 0.5, '#111', 0, 1.8, 0); B(0.3, 0.3, 0.3, '#111', 0, 1.98, 0); B(0.5, 0.1, 0.36, '#c0392b', 0, 1.36, 0); }
+  else if (k === 'agac') { B(0.25, 1.4, 0.25, '#6d4c2f', 0, 0.7, 0); const c = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.8, 8), mat('#27ae60')); c.position.y = 2.1; g.add(c); }
+  else if (k === 'kamp') { for (let i = 0; i < 5; i++) { const l = B(0.12, 0.12, 0.7, '#6d4c2f', 0, 0.08, 0); l.rotation.y = i * 1.25; } const fl = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 8), new THREE.MeshBasicMaterial({ color: '#ff9f1a' })); fl.position.y = 0.4; g.add(fl); }
+  return g;
+}
+// ---------- kar yağışı (oyunda da) ----------
+kk10Anim = (f => function (t) {
+  const r = f.apply(this, arguments); const w = wxT();
+  if (KK3.rain && w === 'kar') KK3.rain.visible = false;
+  if (w === 'kar' && !KK3.snow) { const n = 900, arr = new Float32Array(n * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(arr, 3)); KK3.snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.16, transparent: true, opacity: 0.95, depthWrite: false })); KK3.snow.frustumCulled = false; scene.add(KK3.snow); KK3.flk = Array.from({ length: n }, () => [Math.random() * 44 - 22, Math.random() * 44 - 22, Math.random() * 14, Math.random() * 6.28]); }
+  if (KK3.snow) { KK3.snow.visible = w === 'kar';
+    if (KK3.snow.visible) { const d = camera3.getWorldDirection(KV.d || (KV.d = new THREE.Vector3())), cp = camera3.position, k = d.y < -0.05 ? -cp.y / d.y : 20, cx = cp.x + d.x * k, cz = cp.z + d.z * k, a = KK3.snow.geometry.attributes.position.array, s = t / 1000;
+      KK3.flk.forEach(([dx, dz, ph, q], i) => { const y = 14 - ((s * 1.6 + ph) % 14), j = i * 3; a[j] = cx + dx + Math.sin(s + q) * 0.6; a[j + 1] = y; a[j + 2] = cz + dz + Math.cos(s * 0.8 + q) * 0.6; }); KK3.snow.geometry.attributes.position.needsUpdate = true; } }
+  return r;
+})(kk10Anim);
+scnStop = (f => function () { SCNWX = null; SCNGECE = null; for (const id in SCN.actors) { const m = peopleMesh[id]; if (m) emoClear(m); } return f.apply(this, arguments); })(scnStop);
+
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
@@ -12253,7 +12431,7 @@ function frame(t) {
   if (RIDE.on) rideCam(); else if (typeof scnRideCam === 'function' && (SCN.on || (SRIDE && SRIDE.fog != null))) scnRideCam();
   sun.position.set(fx + 12, 25, fz + 8); sun.target.position.set(fx, 0, fz);
   // day / night
-  const nk = SCN.on ? 0 : nightK() * (cityOn('lamp') ? 0.6 : 1);
+  const nk = SCN.on ? (SCNGECE || 0) : nightK() * (cityOn('lamp') ? 0.6 : 1);
   hemi.intensity = 1.1 - nk * 0.75; sun.intensity = 1.6 - nk * 1.45;
   scene.background.set('#9fd3ff').lerp(NIGHTC || (NIGHTC = new THREE.Color('#0b1530')), nk); scene.fog.color.copy(scene.background);
   kkSky(nk);
