@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112286';
+const APP_V = '2026112287';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -11434,7 +11434,7 @@ function scnRideId(n) {
 }
 function scnRideAct(A) {
   if (A.g === 'yaris') { SRIDE.race = { t0: SCN.tt, go: SCN.tt + 4 }; scnLights(true); return; }
-  const id = scnRideId(A.who), a = SCN.actors[id]; a.w = null; a.path = null; a.sit = null; a.sitAfter = null; a.inside = null; a._mv = false;
+  const id = scnRideId(A.who), a = SCN.actors[id]; a.w = null; a.path = null; a.sit = null; a.sitAfter = null; a.inside = null; a._mv = false; a.face = null;   // sahne yönü koltuğun/aracın yönünü ezmesin
   if (A.a === 'kaza') { const r = SRIDE.kart.find(r => r.id === id); if (r && r.crash == null) { r.crash = SCN.tt; const p = kPos(r.d / (KRT.L / KRT.N) + r.i0, r.off); r.cx0 = p.x; r.cz0 = p.z; r.side = Math.sign(kTurn(Math.floor(r.d / (KRT.L / KRT.N) + r.i0))) || 1; } return; }
   const k = A.k; a.rk = k;
   if (k === 'kart') {
