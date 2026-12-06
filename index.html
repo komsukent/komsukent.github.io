@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112301';
+const APP_V = '2026112302';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -11423,8 +11423,8 @@ scnParse = (f => function (txt) {
     const L = raw.replace(/\s+#.*$/, '').trim(); if (!L) return raw;
     const P = L.split(/\s+/), K = (P[0] || '').toLocaleUpperCase('tr');
     const HM = w => /^(hemen|orta|ortas[iı]|ortadan)$/i.test(String(w || '').toLocaleLowerCase('tr'));
-    if (/^YAR[Iİ][SŞ]$/.test(K)) { mine.push({ t: isNaN(+P[2]) ? 0 : +P[2], g: 'yaris', now: HM(P[1]) || HM(P[2]) }); return ''; }
-    if (!isNaN(+P[0]) && /^yar[iı][sş]$/i.test(P[1] || '')) { mine.push({ t: +P[0], g: 'yaris', now: HM(P[2]) || HM(P[3]) }); return ''; }
+    if (/^YAR[Iİ][SŞ]$/.test(K)) { mine.push({ t: isNaN(+P[2]) ? 0 : +P[2], g: 'yaris', now: HM(P[1]) || HM(P[2]), kisa: /^k[iı]sa$/i.test(P[1] || '') || /^k[iı]sa$/i.test(P[2] || '') }); return ''; }
+    if (!isNaN(+P[0]) && /^yar[iı][sş]$/i.test(P[1] || '')) { mine.push({ t: +P[0], g: 'yaris', now: HM(P[2]) || HM(P[3]), kisa: /^k[iı]sa$/i.test(P[2] || '') || /^k[iı]sa$/i.test(P[3] || '') }); return ''; }
     const a = (P[2] || '').toLocaleLowerCase('tr');
     if (!isNaN(+P[0]) && P[1] && (a === 'bin' || a === 'kaza')) {
       const A = { t: +P[0], who: P[1].replace(/^@/, '') };
@@ -11457,7 +11457,7 @@ function scnRideAct(A) {
     if (SRIDE.kart.length) {   // v89: ikinci yarış — araçları gride geri koy, kazayı/lastikleri/dumanı temizle
       SRIDE.spread = false; SRIDE.lk = null; scnSmokeClear(); for (const m of SRIDE.tires) scene.remove(m); SRIDE.tires = []; SRIDE.shake = null;
       SRIDE.kart.forEach((r, g) => { r.i0 = KRT.N - 6 - Math.floor(g / 2) * 9; r.off = g % 2 ? -1.9 : 1.9; r.lane = r.off * 0.6; r.crash = null; r.boom = 0; r.d = 0; r.drift = 0; r.cs = null; r.vIdx = null; r.cx0 = r.cz0 = undefined; }); }
-    SRIDE.race = { t0: SCN.tt, go: SCN.tt + 4 }; scnLights(true); return; }
+    SRIDE.race = { t0: SCN.tt, go: SCN.tt + (A.kisa ? 2 : 4), k: A.kisa ? 2 : 1 }; scnLights(true); return; }
   const id = scnRideId(A.who), a = SCN.actors[id]; a.w = null; a.path = null; a.sit = null; a.sitAfter = null; a.inside = null; a._mv = false; a.face = null;   // sahne yönü koltuğun/aracın yönünü ezmesin
   if (A.a === 'kaza' && A.vir) { const r = SRIDE.kart.find(r => r.id === id); if (r && r.crash == null) scnVirajSetup(r); return; }
   if (A.a === 'kaza') { const r = SRIDE.kart.find(r => r.id === id); if (r && r.crash == null) { if (SRIDE.lk && SRIDE.lk.r === r) SRIDE.lk = null; r.crash = SCN.tt; const p = kPos(r.d / (KRT.L / KRT.N) + r.i0, r.off); r.cx0 = p.x; r.cz0 = p.z; r.side = Math.sign(kTurn(Math.floor(r.d / (KRT.L / KRT.N) + r.i0))) || 1; } return; }
@@ -11490,13 +11490,15 @@ function scnKartPos(r, a) {
     const turn = kTurn(Math.floor(idxF)); spin = Math.max(-0.75, Math.min(0.75, -turn / scnMaxT() * 0.75)); r.drift = Math.abs(turn);
     if (r.crash != null && r.vIdx == null) { const c = Math.min(1, (tt - r.crash) / 0.6); off = off + (r.side * (KRT.w / 2 + 2.4) - off) * c * c; spin = r.side * 1.1 * c + Math.sin(tt * 40) * 0.15 * Math.max(0, 1 - (tt - r.crash) / 0.9); if (c >= 1 && !r.boom) { r.boom = 1; scnTireBurst(r.x, r.z, r.h); } }
   }
-  if (r.vIdx != null && r.crash != null && R) {   // v99: virajı dönemeyip düz gider, karşıdaki lastiklere çarpar
-    if (!r.cs) { const x0 = r.x, z0 = r.z, h0 = Math.atan2(KT(Math.floor(r.cIdx || idxF)).x, KT(Math.floor(r.cIdx || idxF)).z), dx = Math.sin(h0), dz = Math.cos(h0), ci = Math.floor(r.cIdx || idxF); let L = 28;
-      for (let q = 0.5; q <= 28; q += 0.5) { const qx = x0 + dx * q, qz = z0 + dz * q; let dm = 1e9; for (let j = ci - 10; j <= ci + 70; j++) { const P = KP(j); dm = Math.min(dm, Math.hypot(P.x - qx, P.z - qz)); } if (dm > KRT.w / 2 + 1.9) { L = q; break; } }
-      r.cs = { x: x0, z: z0, dx, dz, h: h0, L, v: Math.max(8, r.v * 0.95, L / 0.8) }; }
-    const c = Math.max(0, tt - r.crash), S = r.cs, sd = Math.min(S.L, S.v * c), hit = sd >= S.L - 0.02;
-    r.x = S.x + S.dx * sd; r.z = S.z + S.dz * sd; r.h = S.h + (hit ? Math.sin(tt * 40) * 0.12 * Math.max(0, 1 - (tt - (r.hitT || tt)) / 0.6) + 0.35 : Math.sin(c * 9) * 0.05);
-    if (hit && !r.boom) { r.boom = 1; r.hitT = tt; scnTireBurst(r.x + S.dx * 0.8, r.z + S.dz * 0.8, S.h); }
+  if (r.vIdx != null && r.crash != null && R) {   // v102: virajda sola dönmeye çalışır, arkası kayar, kontrolü kaybedip karşıdaki lastiklere çarpar
+    if (!r.cs) { const sp = KRT.L / KRT.N, ci = Math.floor(r.cIdx || idxF), t1 = KT(ci), t2 = KT(ci + 8); let dh = Math.atan2(t2.x, t2.z) - Math.atan2(t1.x, t1.z); dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+      const kap = dh / (8 * sp) * 0.45, h0 = Math.atan2(t1.x, t1.z), P = [{ x: r.x, z: r.z, h: h0, s: 0 }]; let x = r.x, z = r.z, h = h0, L = 28;
+      for (let q = 0.4; q <= 28; q += 0.4) { h += kap * 0.4; x += Math.sin(h) * 0.4; z += Math.cos(h) * 0.4; P.push({ x, z, h, s: q }); let dm = 1e9; for (let j = ci - 10; j <= ci + 70; j++) { const K = KP(j); dm = Math.min(dm, Math.hypot(K.x - x, K.z - z)); } if (dm > KRT.w / 2 + 1.9) { L = q; break; } }
+      r.cs = { P, L, dir: Math.sign(dh) || 1, v: Math.max(8, r.v * 0.95, L / 0.9) }; }
+    const c = Math.max(0, tt - r.crash), S = r.cs, sd = Math.min(S.L, S.v * c), hit = sd >= S.L - 0.02, k = Math.min(S.P.length - 1, Math.round(sd / 0.4)), Q = S.P[k];
+    r.x = Q.x; r.z = Q.z; r.drift = 3; const slide = S.dir * 0.75 * Math.min(1, c / 0.45);
+    r.h = Q.h + slide + (hit ? Math.sin(tt * 40) * 0.12 * Math.max(0, 1 - (tt - (r.hitT || tt)) / 0.6) : Math.sin(c * 11) * 0.05);
+    if (hit && !r.boom) { r.boom = 1; r.hitT = tt; scnTireBurst(r.x + Math.sin(Q.h) * 0.8, r.z + Math.cos(Q.h) * 0.8, Q.h); }
     a.drv = { m: 'kart', x: r.x, z: r.z, h: r.h }; a._dc = { x: r.x, z: r.z, h: r.h, vx: 0, vz: 0 }; a.x = a.tx = r.x / S3; a.y = a.ty = r.z / S3; return; }
   const p = kPos(idxF, off); r.x = p.x; r.z = p.z; r.h = p.h + spin;
   a.drv = { m: 'kart', x: r.x, z: r.z, h: r.h }; a._dc = { x: r.x, z: r.z, h: r.h, vx: 0, vz: 0 }; a.x = a.tx = r.x / S3; a.y = a.ty = r.z / S3;
@@ -11531,7 +11533,7 @@ function scnLights(on) {
   document.body.appendChild(d); SRIDE.lightsEl = d;
 }
 function scnLightsTick() {
-  const R = SRIDE.race, d = SRIDE.lightsEl; if (!R || !d) return; const tt = SCN.tt, on = Math.max(0, Math.min(3, Math.floor(tt - R.t0))), go = tt >= R.go;
+  const R = SRIDE.race, d = SRIDE.lightsEl; if (!R || !d) return; const tt = SCN.tt, on = Math.max(0, Math.min(3, Math.floor((tt - R.t0) * (R.k || 1)))), go = tt >= R.go;
   const L = d.querySelectorAll('i'); L.forEach((e, k) => e.style.background = go ? '#2ecc71' : (k < on ? '#e74c3c' : '#3c3c3c'));
   const N = d.querySelector('#scnLN'); N.textContent = go ? (tt - R.go < 1.2 ? 'GAZ!' : '') : (on ? String(4 - on) : ''); N.style.color = go ? '#2ee678' : '#fff';
   if (KRT.lights) KRT.lights.forEach((l, k) => l.material.color.set(go ? '#2ecc71' : (k < on && k < 3 ? '#e74c3c' : '#333')));
