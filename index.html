@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112305';
+const APP_V = '2026112306';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -12261,6 +12261,104 @@ function skiRoadBuild() {
 build3W = (f => function () { const was = W3.built; f.apply(this, arguments); if (!was && W3.built) try { skiRoadBuild(); } catch (e) { console.warn(e); } })(build3W);
 function skiGo() { if (!ME || SKI.on) return; ME.x = -100 * T; ME.y = 44 * T; cam.x = ME.x; cam.y = ME.y; target = null; sendPos(true); toast('⛷ Kayak merkezine geldin! Teleferiğe binip kayabilirsin', 3500); }
 computeActs = (f => function () { const L = f.apply(this, arguments); if (ME && !task && !SKI.on && !ME.inside) { const x = ME.x / T, z = ME.y / T; if (x < -14 && x > -92 && Math.abs(z - RC[4]) < 12) L.unshift({ label: '⛷ Kayak merkezine git', cls: 'blue', fn: skiGo }); } return L; })(computeActs);
+
+// ================= v106: NÜFUS TABELASI • ev ışıkları tek tek • HAVAİ FİŞEK (oyunda + sahnede) =================
+// Sahne komutları:
+//   NÜFUS <sn> <sayı> [yer] [açı]        → dev nüfus tabelası (yanıp söner)        örn: NÜFUS 0 9928 belediye
+//   NÜFUS <sn> say <hedef> <süre>         → sayı akarak artar                       örn: NÜFUS 2 say 9958 5
+//   IŞIK <sn> kapat | aç                  → bütün pencereler karanlık / normal
+//   IŞIK <sn> karart <adet> [yer]         → yere en yakın <adet> evin ışığı söner
+//   IŞIK <sn> yak <adet> <süre> [yer]     → sönük evler tek tek yanar
+//   ROKET <sn> hazır <adet> [yer] [yarıçap] → rampalar ve roketler dizilir (ateşlenmez)
+//   ROKET <sn> ateş [aralık]              → hazır roketler sırayla fırlar, gökte patlar
+//   <sn> <isim> roket                     → kişi elinden havai fişek atar
+var SCNLIT = null, SCNPOP = null, SCNFW = null;
+SCN_PLACES.meydan = 'belediye';
+function popFmt(n) { return Math.round(n).toLocaleString('tr-TR'); }
+function popTex(n) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 400; const g = c.getContext('2d');
+  g.fillStyle = '#0d1b3e'; g.fillRect(0, 0, 1024, 400); g.strokeStyle = '#ffcc33'; g.lineWidth = 18; g.strokeRect(9, 9, 1006, 382);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.font = '800 62px system-ui,sans-serif'; g.fillText('KOMŞUKENT NÜFUSU', 512, 82);
+  g.fillStyle = '#ffd54f'; g.font = '900 210px system-ui,sans-serif'; g.fillText(popFmt(n), 512, 252);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function popSet(n, pl, ang) {
+  if (!SCNPOP) { const p = pl || scnPlace('belediye') || { x: 40, z: 40 }, g = new THREE.Group();
+    const m = new THREE.MeshBasicMaterial({ map: popTex(n), toneMapped: false }), pn = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.5), m); pn.position.y = 5.6; g.add(pn);
+    box(9.5, 3.9, 0.25, '#263238', 0, 5.6, -0.16, g, false); for (const dx of [-3.5, 3.5]) box(0.35, 4, 0.35, '#37474f', dx, 2, -0.2, g, false);
+    g.position.set(p.x, 0, p.z + 2.5); g.rotation.y = (ang || 0) * Math.PI / 180; scnProp(g); SCNPOP = { g, m, n, b0: performance.now() }; return; }
+  SCNPOP.m.map.dispose(); SCNPOP.m.map = popTex(n); SCNPOP.m.needsUpdate = true; SCNPOP.n = n;
+}
+function popTick(t) { const P = SCNPOP; if (!P) return;
+  if (P.cnt) { const k = Math.min(1, (t - P.cnt.t0) / P.cnt.d), v = Math.round(P.cnt.a + (P.cnt.b - P.cnt.a) * k); if (v !== P.n) { popSet(v); P.b0 = t; } if (k >= 1) P.cnt = null; }
+  const b = (t - P.b0) / 1000; P.m.color.setScalar(b < 1.6 ? (Math.sin(b * 18) > -0.3 ? 1 : 0.25) : 1); }
+// --- ev ışıkları
+function litHouses() { if (litHouses.c && litHouses.n === occ.length) return litHouses.c; litHouses.n = occ.length; const W = new Set(winMats); return litHouses.c = occ.filter(e => e.mats.some(m => W.has(m))).map(e => (e.wm = e.mats.filter(m => W.has(m)), e)); }
+function litHousesOld() { return occ.filter(e => e.mats.some(m => winMats.includes(m))).map(e => (e.wm || (e.wm = e.mats.filter(m => winMats.includes(m))), e)); }
+function litNear(list, pl, n) { const p = pl || scnPlace('belediye') || { x: 40, z: 40 }; return list.map(e => [Math.hypot((e.x0 + e.x1) / 2 - p.x, (e.z0 + e.z1) / 2 - p.z), e]).sort((a, b) => a[0] - b[0]).slice(0, n).map(a => a[1]); }
+function scnLitTick(nk) { const L = SCNLIT, t = performance.now(), on = nk * 0.9;
+  if (L.all) winMat.emissiveIntensity = 0;
+  for (const e of litHouses()) { let v = null; const at = L.at.get(e);
+    if (at != null && t >= at) { const q = (t - at) / 1000; v = on * (q < 0.25 ? 1.8 : 1); } else if (L.all || L.dark.has(e)) v = 0;
+    if (v != null) for (const m of e.wm) m.emissiveIntensity = v; } }
+// --- havai fişek (parçacıklar)
+const FW = { N: 5000, n: 0, rk: [], pads: [] };
+function fwInit() { if (FW.pts || !THREE || !scene) return !!FW.pts; const g = new THREE.BufferGeometry();
+  FW.p = new Float32Array(FW.N * 3); FW.c = new Float32Array(FW.N * 3); FW.v = new Float32Array(FW.N * 3); FW.c0 = new Float32Array(FW.N * 3); FW.l = new Float32Array(FW.N); FW.l0 = new Float32Array(FW.N);
+  g.setAttribute('position', new THREE.BufferAttribute(FW.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(FW.c, 3));
+  FW.pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.55, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+  FW.pts.frustumCulled = false; scene.add(FW.pts); return true; }
+function fwPart(x, y, z, vx, vy, vz, col, life) { if (!fwInit()) return; let i = -1; for (let k = 0; k < 64; k++) { const j = (FW.n + k) % FW.N; if (FW.l[j] <= 0) { i = j; break; } } if (i < 0) i = FW.n; FW.n = (i + 1) % FW.N;
+  FW.p.set([x, y, z], i * 3); FW.v.set([vx, vy, vz], i * 3); FW.c0.set([col.r, col.g, col.b], i * 3); FW.l[i] = FW.l0[i] = life; }
+const FW_COL = ['#ff3b3b', '#ffd23f', '#3bd1ff', '#7cff6b', '#ff6bf0', '#ffffff', '#ff9a3b', '#b06bff'];
+function fwLaunch(x, z, y0 = 1.2, hgt) { if (!fwInit()) return; const C = new THREE.Color(FW_COL[Math.floor(Math.random() * FW_COL.length)]), C2 = new THREE.Color(FW_COL[Math.floor(Math.random() * FW_COL.length)]);
+  const m = box(0.14, 0.45, 0.14, '#e53935', x, y0, z, null, false); FW.rk.push({ x, y: y0, z, vx: (Math.random() - 0.5) * 1.2, vy: 17 + Math.random() * 3, vz: (Math.random() - 0.5) * 1.2, top: (hgt || 19) + Math.random() * 7, C, C2, m }); }
+function fwBurst(r) { const n = 130, ring = Math.random() < 0.3; for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, s = Math.sqrt(1 - u * u), sp = ring ? 8 : 5 + Math.random() * 4;
+  const dx = ring ? Math.cos(a) : s * Math.cos(a), dy = ring ? Math.sin(a) * 0.35 : u, dz = ring ? Math.sin(a) : s * Math.sin(a);
+  fwPart(r.x, r.y, r.z, dx * sp, dy * sp, dz * sp, i % 3 ? r.C : r.C2, 1.5 + Math.random() * 0.8); } }
+function fwTick(t) { if (!FW.pts) return; const dt = Math.min(0.05, (t - (FW.t || t)) / 1000); FW.t = t; if (dt <= 0) return;
+  for (let i = FW.rk.length - 1; i >= 0; i--) { const r = FW.rk[i]; r.vy -= 6 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt; r.m.position.set(r.x, r.y, r.z);
+    fwPart(r.x, r.y - 0.25, r.z, (Math.random() - 0.5) * 0.6, -2, (Math.random() - 0.5) * 0.6, FW.sp || (FW.sp = new THREE.Color('#ffb347')), 0.45);
+    if (r.y >= r.top || r.vy < 2) { scene.remove(r.m); fwBurst(r); FW.rk.splice(i, 1); } }
+  let any = 0; for (let i = 0; i < FW.N; i++) { if (FW.l[i] <= 0) continue; any = 1; FW.l[i] -= dt; const k = i * 3, f = Math.max(0, FW.l[i] / FW.l0[i]);
+    FW.v[k] *= 0.985; FW.v[k + 1] = FW.v[k + 1] * 0.985 - 3.2 * dt; FW.v[k + 2] *= 0.985; FW.p[k] += FW.v[k] * dt; FW.p[k + 1] += FW.v[k + 1] * dt; FW.p[k + 2] += FW.v[k + 2] * dt;
+    const fl = f * (0.75 + 0.25 * Math.sin(t / 40 + i)); FW.c[k] = FW.c0[k] * fl; FW.c[k + 1] = FW.c0[k + 1] * fl; FW.c[k + 2] = FW.c0[k + 2] * fl; if (FW.l[i] <= 0) FW.c[k] = FW.c[k + 1] = FW.c[k + 2] = 0; }
+  FW.pts.visible = !!any || FW.rk.length > 0; FW.pts.geometry.attributes.position.needsUpdate = FW.pts.geometry.attributes.color.needsUpdate = true; }
+function fwPad(x, z) { const g = new THREE.Group(); box(1.1, 0.35, 1.1, '#3e2723', 0, 0.17, 0, g, false); const R = [];
+  for (let i = 0; i < 3; i++) { const dx = (i - 1) * 0.32; box(0.2, 0.9, 0.2, '#263238', dx, 0.75, 0, g, false); const r = new THREE.Group(); box(0.13, 0.5, 0.13, ['#e53935', '#1e88e5', '#fdd835'][i], 0, 0, 0, r, false); box(0.07, 0.16, 0.07, '#fafafa', 0, 0.32, 0, r, false); r.position.set(dx, 1.3, 0); g.add(r); R.push(r); }
+  g.position.set(x, 0, z); scnProp(g); return { x, z, R }; }
+kk10Anim = (f => function (t) { const r = f.apply(this, arguments); try { fwTick(t); if (SCN.on) popTick(performance.now()); } catch (e) { if (!fwTick.e) { fwTick.e = 1; console.warn('fw', e); } } return r; })(kk10Anim);
+// oyunda: hareket menüsünde "Havai fişek at" (yakındakiler de görür)
+EMOS.roket = { n: 'Havai fişek at', e: '🎆', d: 2.2, mood: 'happy' }; EMO_VERB.roket = 'roket'; EMO_VERB.havaifisek = 'roket'; EMO_VERB.fisek = 'roket';
+emoAnim = (f => function (m, p, id, t) { f.apply(this, arguments); const A = emoActive(p); if (!A || A.k !== 'roket') return; const key = id + '|' + (p.emt || 0) + '|' + (SCN.on ? SCN.t0 : '');
+  if (!FW.done) FW.done = new Set(); if (FW.done.has(key) || A.ph < 0.35) return; FW.done.add(key); const x = (p.x || 0) / T, z = (p.y || 0) / T; fwLaunch(x + 0.3, z + 0.3, 1.6); })(emoAnim);
+// sahne komutları
+scnParse = (f => function (txt) { const ex = [], errs = [];
+  const lines = String(txt || '').split('\n').map((raw, i) => { const L = raw.replace(/\s+#.*$/, '').trim(); if (!L) return raw; const P = L.split(/\s+/), K = scnNorm(P[0]);
+    if (K !== 'nufus' && K !== 'isik' && K !== 'roket') return raw; const tt = +P[1]; if (isNaN(tt)) { errs.push(`${i + 1}. satır: ${P[0]} <sn> ...`); return ''; } const v = scnNorm(P[2]);
+    if (K === 'nufus') { if (v === 'say') { if (isNaN(+P[3])) { errs.push(`${i + 1}. satır: NÜFUS <sn> say <hedef> <süre>`); return ''; } ex.push({ t: tt, g: 'popc', b: +P[3], d: +P[4] || 3 }); return ''; }
+      const n = +String(P[2] || '').replace(/\./g, ''); if (isNaN(n)) { errs.push(`${i + 1}. satır: NÜFUS <sn> <sayı> [yer] [açı]`); return ''; } ex.push({ t: tt, g: 'pop', n, pl: P[3] && scnPlace(P[3]), a: +P[4] || 0 }); return ''; }
+    if (K === 'isik') { if (!['kapat', 'ac', 'karart', 'yak'].includes(v)) { errs.push(`${i + 1}. satır: IŞIK <sn> kapat / aç / karart <adet> [yer] / yak <adet> <süre> [yer]`); return ''; }
+      ex.push({ t: tt, g: 'isik', v, n: +P[3] || 1, d: v === 'yak' ? (+P[4] || 3) : 0, pl: (v === 'yak' ? P[5] : P[4]) && scnPlace(v === 'yak' ? P[5] : P[4]) }); return ''; }
+    if (v === 'hazir') { ex.push({ t: tt, g: 'pad', n: Math.min(30, +P[3] || 6), pl: P[4] && scnPlace(P[4]), r: +P[5] || 6 }); return ''; }
+    if (v === 'ates') { ex.push({ t: tt, g: 'fire', gap: +P[3] || 0.15 }); return ''; }
+    errs.push(`${i + 1}. satır: ROKET <sn> hazır <adet> [yer] [yarıçap]  /  ROKET <sn> ateş [aralık]`); return ''; });
+  const r = f(lines.join('\n')); for (const e of errs) r.err.push(e); r.sc.v106 = ex; return r; })(scnParse);
+scnBuild = (f => function (txt) { SCNLIT = null; SCNPOP = null; FW.pads = [];
+  const e = f.apply(this, arguments); if (e) return e; const ex = (scnParse(txt).sc.v106) || [];
+  for (const A of ex) SCN.beats.push([A.t, () => { try { scnV106(A); } catch (er) { console.warn(er); } }]); SCN.beats.sort((a, b) => a[0] - b[0]); return null; })(scnBuild);
+function scnV106(A) { const t = performance.now();
+  if (A.g === 'pop') { if (SCNPOP) { popSet(A.n); SCNPOP.b0 = t; } else popSet(A.n, A.pl, A.a); return; }
+  if (A.g === 'popc') { if (!SCNPOP) popSet(A.b); else SCNPOP.cnt = { a: SCNPOP.n, b: A.b, t0: t, d: A.d * 1000 }; return; }
+  if (A.g === 'isik') { const L = SCNLIT || (SCNLIT = { all: false, dark: new Set(), at: new Map() });
+    if (A.v === 'kapat') { L.all = true; L.at.clear(); } else if (A.v === 'ac') SCNLIT = null;
+    else if (A.v === 'karart') { for (const e of litNear(litHouses().filter(e => !L.dark.has(e)), A.pl, A.n)) { L.dark.add(e); L.at.delete(e); } }
+    else { const pool = litHouses().filter(e => (L.all || L.dark.has(e)) && !L.at.has(e)), sel = litNear(pool, A.pl, A.n); sel.forEach((e, i) => L.at.set(e, t + (sel.length > 1 ? i / (sel.length - 1) : 0) * A.d * 1000)); }
+    return; }
+  if (A.g === 'pad') { const p = A.pl || scnPlace('belediye') || { x: 40, z: 40 }; for (let i = 0; i < A.n; i++) { const a = i / A.n * Math.PI * 2; FW.pads.push(fwPad(p.x + Math.cos(a) * A.r, p.z + 2 + Math.sin(a) * A.r * 0.6)); } return; }
+  if (A.g === 'fire') { let k = 0; for (const pd of FW.pads) for (const r of pd.R) { const d = k++ * A.gap * 1000; setTimeout(() => { if (!SCN.on) return; r.visible = false; fwLaunch(pd.x + r.position.x, pd.z, 1.4); }, d); } }
+}
+scnStop = (f => function () { SCNLIT = null; SCNPOP = null; FW.pads = []; return f.apply(this, arguments); })(scnStop);
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
@@ -12808,7 +12906,7 @@ function frame(t) {
   hemi.intensity = 1.1 - nk * 0.75; sun.intensity = 1.6 - nk * 1.45;
   scene.background.set('#9fd3ff').lerp(NIGHTC || (NIGHTC = new THREE.Color('#0b1530')), nk); scene.fog.color.copy(scene.background);
   kkSky(nk);
-  for (const m of winMats) m.emissiveIntensity = nk * 0.9; lampMat.emissiveIntensity = nk * 1.5;
+  for (const m of winMats) m.emissiveIntensity = nk * 0.9; lampMat.emissiveIntensity = nk * 1.5; if (SCN.on && SCNLIT) scnLitTick(nk);
   // buildings between the camera and the player become see-through
   const pp = SCN.on ? (SCN.noFade ? null : [fx, fz]) : ME && !(IS_ADMIN && admView) ? [ME.x * S3, ME.y * S3] : null, cp = camera3.position;
   for (const e of occ) {
