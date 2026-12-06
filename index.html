@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112306';
+const APP_V = '2026112307';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -12359,6 +12359,13 @@ function scnV106(A) { const t = performance.now();
   if (A.g === 'fire') { let k = 0; for (const pd of FW.pads) for (const r of pd.R) { const d = k++ * A.gap * 1000; setTimeout(() => { if (!SCN.on) return; r.visible = false; fwLaunch(pd.x + r.position.x, pd.z, 1.4); }, d); } }
 }
 scnStop = (f => function () { SCNLIT = null; SCNPOP = null; FW.pads = []; return f.apply(this, arguments); })(scnStop);
+
+// ================= v107: sahnede binalar kişilerin önünü kesmesin (serbest/drone kamerada da) • SAHNE yazılmasa da süre komutlara göre uzar =================
+function scnOccPts(cp) { const R = []; for (const id in SCN.actors) { const a = SCN.actors[id]; if (!a || a.inside) continue; const x = a.x * S3, z = a.y * S3; if (Math.hypot(x - cp.x, z - cp.z) < 70) R.push([x, z]); if (R.length > 60) break; }
+  if (FW && FW.pads) for (const p of FW.pads) R.push([p.x, p.z]); return R; }
+scnBuild = (f => function (txt) { const e = f.apply(this, arguments); if (e) return e;
+  if (!/^\s*SAHNE\s+\d/im.test(String(txt || ''))) { let m = 0; for (const b of SCN.beats) m = Math.max(m, b[0]); for (const c of SCN.cam || []) m = Math.max(m, c.t || 0); SCN.dur = Math.min(60, Math.max(SCN.dur, m + 4)); }
+  return null; })(scnBuild);
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
@@ -12909,8 +12916,9 @@ function frame(t) {
   for (const m of winMats) m.emissiveIntensity = nk * 0.9; lampMat.emissiveIntensity = nk * 1.5; if (SCN.on && SCNLIT) scnLitTick(nk);
   // buildings between the camera and the player become see-through
   const pp = SCN.on ? (SCN.noFade ? null : [fx, fz]) : ME && !(IS_ADMIN && admView) ? [ME.x * S3, ME.y * S3] : null, cp = camera3.position;
+  const SPTS = SCN.on && !SCN.noFade ? scnOccPts(cp) : null;
   for (const e of occ) {
-    const hide = pp && (segBox(cp.x, cp.y, cp.z, pp[0], 1.0, pp[1], e) || segBox(cp.x, cp.y, cp.z, pp[0], 0.2, pp[1], e));
+    const hide = (pp && (segBox(cp.x, cp.y, cp.z, pp[0], 1.0, pp[1], e) || segBox(cp.x, cp.y, cp.z, pp[0], 0.2, pp[1], e))) || (SPTS && SPTS.some(q => segBox(cp.x, cp.y, cp.z, q[0], 1.0, q[1], e)));
     const a = hide ? 0.28 : 1; if (Math.abs(e.a - a) < 0.01) continue;
     e.a += (a - e.a) * 0.2; if (Math.abs(e.a - a) < 0.02) e.a = a;
     for (const m of e.mats) { m.transparent = e.a < 0.99; m.opacity = e.a; m.depthWrite = e.a > 0.99; }
