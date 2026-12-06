@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112304';
+const APP_V = '2026112305';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -11937,7 +11937,7 @@ const PW = 11;
 function pisteAt(s) { const P = PISTE; s = Math.max(0, Math.min(P.L - 0.01, s)); let i = 1; while (i < P.length - 1 && P[i].s < s) i++; const a = P[i - 1], b = P[i], k = (s - a.s) / ((b.s - a.s) || 1), x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; return { x, z, tx: dx / l, tz: dz / l, nx: -dz / l, nz: dx / l }; }
 const LIFT = { x0: -124, x1: -212, z: 82 };
 const LODGE = { x: -115, y: 50, w: 10, h: 8 }, LSTA = { x: -126, y: 79.5, w: 5, h: 5 }, PILE = { x: -121, z: 28 };
-const skiZone = (px, py) => { const x = px / T, z = py / T; return (x > -128 && x < -92 && z > 20 && z < 100) || (x > -96 && x < -23 && z > 35 && z < 39); };
+const skiZone = (px, py) => { const x = px / T, z = py / T; return (x > -128 && x < -92 && z > 20 && z < 100) || (x > -96 && x < -23.1 && z > 32 && z < 42); };
 const inSki = (x, z) => x > -135 && x < -88 && z > 15 && z < 105;
 blocked = (f => function (x, y) { if (skiZone(x, y)) { const q = { x: x / T, y: y / T }; for (const b of [LODGE, LSTA]) if (q.x > b.x && q.x < b.x + b.w && q.y > b.y && q.y < b.y + b.h) return true; if (Math.hypot(q.x - PILE.x, q.y - PILE.z) < 2.6) return true; return false; } return f.apply(this, arguments); })(blocked);
 STOPS.push({ n: 'Kayak Merkezi', x: -100, y: 42 });
@@ -12031,7 +12031,7 @@ function snowTick(t) {
   build3W(); if (!W3.built) return; const N = now(), d = snowDepth(), cov = Math.min(1, d / 0.06), o = W3.o || (W3.o = new THREE.Object3D());
   if (Math.abs(d - W3.last) > 0.003 || t - W3.lastT > 2000) {
     W3.last = d; W3.lastT = t; const on = d > 0.004;
-    W3.blk.visible = W3.roof.visible = on; W3.rdW.visible = on;
+    W3.blk.visible = W3.roof.visible = on; W3.rdW.visible = false;
     if (on) { W3.blkP.forEach(([x, z], i) => { o.position.set(x, d / 2, z); o.scale.set(BLK - RW - 0.1, d, BLK - RW - 0.1); o.rotation.set(0, 0, 0); o.updateMatrix(); W3.blk.setMatrixAt(i, o.matrix); }); W3.blk.instanceMatrix.needsUpdate = true;
       W3.roofB.forEach((b, i) => { const th = 0.04 + d * 0.5; o.position.set(b.x + b.w / 2, (b.yo || 0) + b.H + th / 2, b.y + b.h / 2); o.scale.set(b.w + 0.1, th, b.h + 0.1); o.updateMatrix(); W3.roof.setMatrixAt(i, o.matrix); }); W3.roof.instanceMatrix.needsUpdate = true;
       W3.rdW.scale.y = Math.max(0.2, d * 50); W3.rdW.position.y = 0.085 + d * 0.25; }
@@ -12246,6 +12246,21 @@ scamTarget = (f => function (cfg) { if (cfg.m === 'path' || cfg.m === 'rel') ret
 // ================= v98: her yer yerine koordinat yazılabilir (x,z) — yeni yer eklemek için güncelleme gerekmesin =================
 // örnek: 16 ali belir 8,240   •   16.2 ali koş 12,246   •   KOY 3 pasta 10,241
 scnPlace = (f => function (w) { const m = String(w || '').trim().match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/); if (m) return { x: +m[1], z: +m[2] }; return f.apply(this, arguments); })(scnPlace);
+
+// ================= v105: KAYAK MERKEZİ YOLU • geniş, karı küreli, ışıklı yol; araçla da gidilir; "Kayak merkezine git" =================
+carOff = (f => function (x, y) { if (skiZone(x, y)) return false; return f.apply(this, arguments); })(carOff);
+function skiRoadBuild() {
+  const z0 = RC[4], xa = -96, xb = -23.2, L = xb - xa, cx = (xa + xb) / 2;
+  box(L, 0.12, 4.4, '#2f343b', cx, 0.06, z0, null, false);
+  for (const sd of [-1, 1]) { box(L, 0.02, 0.14, '#f5f5f5', cx, 0.13, z0 + sd * 1.95, null, false); box(L, 0.4, 0.9, '#f2f6fa', cx, 0.2, z0 + sd * 2.75, null, false); }
+  for (let x = xa + 1; x < xb - 1; x += 3) box(1.4, 0.02, 0.16, '#ffcc33', x, 0.13, z0, null, false);
+  let k = 0; for (let x = xb - 4; x > xa + 2; x -= 8, k++) { const sd = k % 2 ? 1 : -1, z = z0 + sd * 3.4;
+    box(0.14, 3.4, 0.14, '#37474f', x, 1.7, z, null, false); box(0.9, 0.08, 0.12, '#37474f', x, 3.35, z - sd * 0.4, null, false); box(0.45, 0.18, 0.45, '', x, 3.25, z - sd * 0.8, null, false, lampMat); }
+  for (let x = xb - 14; x > xa + 6; x -= 22) { const pg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.8), new THREE.MeshBasicMaterial({ map: signTex('⛷ KAYAK MERKEZİ ⬅', '#1565c0', '#ffffff', 512, 128) })); pg.position.set(x, 2.2, z0 - 3.4); scene.add(pg); box(0.1, 2.2, 0.1, '#455a64', x, 1.1, z0 - 3.45, null, false); }
+}
+build3W = (f => function () { const was = W3.built; f.apply(this, arguments); if (!was && W3.built) try { skiRoadBuild(); } catch (e) { console.warn(e); } })(build3W);
+function skiGo() { if (!ME || SKI.on) return; ME.x = -100 * T; ME.y = 44 * T; cam.x = ME.x; cam.y = ME.y; target = null; sendPos(true); toast('⛷ Kayak merkezine geldin! Teleferiğe binip kayabilirsin', 3500); }
+computeActs = (f => function () { const L = f.apply(this, arguments); if (ME && !task && !SKI.on && !ME.inside) { const x = ME.x / T, z = ME.y / T; if (x < -14 && x > -92 && Math.abs(z - RC[4]) < 12) L.unshift({ label: '⛷ Kayak merkezine git', cls: 'blue', fn: skiGo }); } return L; })(computeActs);
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
