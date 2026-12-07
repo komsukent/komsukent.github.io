@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112307';
+const APP_V = '2026112308';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -8824,8 +8824,8 @@ function hvMesh(B, m, g, cast = true) {
   G.setIndex(B.i); G.computeBoundingSphere();
   const me = new THREE.Mesh(G, m); me.castShadow = cast; me.receiveShadow = true; g.add(me); return me;
 }
-const HV_WALL = ['#5dade2', '#f5b041', '#f5cba7', '#f1948a', '#a9cce3', '#f7dc6f', '#d7bde2', '#a3e4d7', '#fad7a0', '#aed6f1'];
-const HV_ROOF = ['#9c5a3c', '#7d4a32', '#8d8d8d', '#b5651d', '#a0522d', '#6e6e6e', '#c0392b'];
+const HV_WALL = ['#ffd54f', '#b39ddb', '#80deea', '#ffccbc', '#a5d6a7', '#f8bbd0', '#90caf9', '#fff1a8', '#ce93d8', '#ffb74d'];
+const HV_ROOF = ['#1e88e5', '#43a047', '#8e24aa', '#fb8c00', '#e53935', '#00acc1', '#5e35b1', '#9c5a3c'];
 const hvFlagOn = () => true;   // her evde Türk bayrağı
 function hvHash(s) { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
 function hvHouse(own, p, g, cxP, czP) {
@@ -8845,12 +8845,12 @@ function hvHouse(own, p, g, cxP, czP) {
   const N = 5, SH = 0.2, YR = Y0 + WH + 0.06;
   for (let i = 0; i < N; i++) {
     const y = YR + i * SH + SH / 2, hz = HD + 0.18 - i * 0.22;
-    for (const sz of [-1, 1]) hvBox(Br, 2 * HW + 0.36, SH, 0.36, RC, X, y, Z + sz * (hz - 0.18));
+    for (const sz of [-1, 1]) { hvBox(Br, 2 * HW + 0.36, SH, 0.36, RC, X, y, Z + sz * (hz - 0.18)); hvBox(Bp, 2 * HW + 0.38, 0.05, 0.1, new THREE.Color(RC).lerp(new THREE.Color('#ffffff'), 0.45), X, y + SH / 2, Z + sz * (hz - 0.04)); }
     if (hz - 0.36 > 0.02) hvBox(Bw, 2 * HW - 0.02, SH, 2 * (hz - 0.36), WC, X, y, Z);
   }
   hvBox(Br, 2 * HW + 0.4, 0.16, 0.5, new THREE.Color(RC).multiplyScalar(0.75), X, YR + N * SH + 0.08, Z);
   // baca
-  hvBox(Bw, 0.32, 0.8, 0.32, '#a5432f', X + 0.62, YR + 0.9, Z - 0.36); hvBox(Bs, 0.4, 0.1, 0.4, '#555555', X + 0.62, YR + 1.33, Z - 0.36);
+  hvBox(Bw, 0.32, 0.8, 0.32, '#a5432f', X + 0.62, YR + 0.9, Z - 0.36); hvBox(Bs, 0.4, 0.1, 0.4, '#555555', X + 0.62, YR + 1.33, Z - 0.36); hvBox(Bp, 0.26, 0.22, 0.26, '#f4f4f4', X + 0.66, YR + 1.58, Z - 0.36); hvBox(Bp, 0.2, 0.18, 0.2, '#ffffff', X + 0.78, YR + 1.84, Z - 0.42);
   // kapı: çerçeve, kanat (sahibin rengi), tokmak, saçak, basamak
   hvBox(Bp, 0.68, 1.02, 0.04, '#f4f1ea', X, Y0 + 0.51, FZ + 0.02);
   hvBox(Bd, 0.52, 0.9, 0.06, DC, X, Y0 + 0.45, FZ + 0.05);
@@ -12366,6 +12366,21 @@ function scnOccPts(cp) { const R = []; for (const id in SCN.actors) { const a = 
 scnBuild = (f => function (txt) { const e = f.apply(this, arguments); if (e) return e;
   if (!/^\s*SAHNE\s+\d/im.test(String(txt || ''))) { let m = 0; for (const b of SCN.beats) m = Math.max(m, b[0]); for (const c of SCN.cam || []) m = Math.max(m, c.t || 0); SCN.dur = Math.min(60, Math.max(SCN.dur, m + 4)); }
   return null; })(scnBuild);
+
+// ================= v108: ÇAPRAZ KAMERA (binalar köşeden, iki yüzü görünür) • CHIBI KARAKTER (büyük kafa, gülen yüz) =================
+var CAMY = 0.6;   // kamera açısı (radyan): 0 = düz, 0.6 ≈ 34° çapraz
+const CHIBI = 1.38;
+function chibiHead(m) {
+  if (m.headG) return; const g = m.g, H = new THREE.Group(); H.position.set(0, 1.3, 0); H.scale.setScalar(CHIBI); g.add(H); m.headG = H;
+  const mv = o => { if (!o || o.parent !== g) return; g.remove(o); o.position.y -= 1.3; H.add(o); };
+  for (const o of [...g.children]) { if (o === H || o === m.acc || o === m.armL || o === m.armR || o === m.legL || o === m.legR) continue; if (o.position.y > 1.3 && o.position.y < 2.3) mv(o); }
+  mv(m.face); mv(m.hair); mv(m.hairF); m.headAcc = new THREE.Group(); H.add(m.headAcc);
+}
+function chibiAcc(m) { if (!m || !m.headAcc || !m.acc) return; for (const o of [...m.acc.children]) if (o.position.y > 1.3) { m.acc.remove(o); o.position.y -= 1.3; m.headAcc.add(o); } }
+personMesh = (f => function () { const M = f.apply(this, arguments); try { chibiHead(M); } catch (e) { console.warn(e); } return M; })(personMesh);
+buildAcc = (f => function (m) { if (m && m.headAcc) while (m.headAcc.children.length) m.headAcc.remove(m.headAcc.children[0]); const r = f.apply(this, arguments); chibiAcc(m); return r; })(buildAcc);
+uniformAcc = (f => function (m) { const r = f.apply(this, arguments); chibiAcc(m); return r; })(uniformAcc);
+faceMood = (f => function () { const k = f.apply(this, arguments); return k === 'n' ? 'happy' : k; })(faceMood);
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
@@ -12679,7 +12694,7 @@ function inputVec() {
   let x = joy.x, y = joy.y;
   if (keys.a || keys.arrowleft) x -= 1; if (keys.d || keys.arrowright) x += 1; if (keys.w || keys.arrowup) y -= 1; if (keys.s || keys.arrowdown) y += 1;
   const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
-  if (m > 0.08) { if (CHASE) { CHASE = null; toast('Takip bırakıldı'); } return [x, y, Math.min(1, m)]; }
+  if (m > 0.08) { if (CHASE) { CHASE = null; toast('Takip bırakıldı'); } if (!ROOM.on && CAMY) { const c = Math.cos(CAMY), s_ = Math.sin(CAMY), wx = x * c + y * s_, wy = -x * s_ + y * c; x = wx; y = wy; } return [x, y, Math.min(1, m)]; }
   if (CHASE && ME) { const v = chaseVec(); if (v) { const px = ME.x, py = ME.y; setTimeout(() => { if (ME && Math.hypot(ME.x - px, ME.y - py) < 0.5 && v[2]) chaseVec.stuck = (chaseVec.stuck || 0) + 1; else chaseVec.stuck = 0; }, 0); return v; } }
   return [x, y, Math.min(1, m)];
 }
@@ -12813,7 +12828,7 @@ function syncPerson(id, p, me, t) {
   const bub = p.msg && performance.now() - (p.msgAt || 0) < 6000 ? `<div class="bb">${esc(p.msg)}</div>` : '';
   const html = riding ? '' : `${bub}<div style="text-align:center"><span class="nm ${cls}" data-pid="${me ? '@me' : id}">${flagHtml(parties[PARTYOF[me ? myId : id]], 11)}${mods[me ? myId : id] ? '🛡 ' : ''}${tag}${esc(p.name || '')}</span></div><div class="jb">${esc(cbx ? 'Cumhurbaşkanı' : r ? ROLES[r].n : (headTitle(me ? myId : id, p.job) || jobTitle(p.job, me ? ME.kd : p.kd)))}${wanted ? ' • ARANIYOR' : ''}</div>`;
   if (m.label._h !== html) { m.label.innerHTML = html; m.label._h = html; }
-  if (html) placeLabel(m.label, x, (isTaxi ? 1.9 : 2.2) + (m._ey || 0), z); else m.label.style.display = 'none';
+  if (html) placeLabel(m.label, x, (isTaxi ? 1.9 : 2.45) + (m._ey || 0), z); else m.label.style.display = 'none';
   m.seen = true;
 }
 function renderEvent(t) {
@@ -12902,10 +12917,10 @@ function frame(t) {
   const dist3 = 15 * (SCN.on ? SCN.zoom : zoom);
   if (!SCN.on && ME && ME.trib && ME.trib.x && !ME.inside && !(IS_ADMIN && admView)) {
     const s = ME.trib, cy = SROWS * SRH + 2.6, k = Math.min(1, (TRIBCAM += 0.04));
-    const tx = s.x, ty = cy, tz = s.z - 2.5, nx = fx, ny = dist3 * 1.05, nz = fz + dist3 * 0.95;
+    const tx = s.x, ty = cy, tz = s.z - 2.5, nx = fx + dist3 * 0.95 * Math.sin(CAMY), ny = dist3 * 1.05, nz = fz + dist3 * 0.95 * Math.cos(CAMY);
     camera3.position.set(nx + (tx - nx) * k, ny + (ty - ny) * k, nz + (tz - nz) * k);
     camera3.lookAt(fx + (s.x - fx) * k, 0.8 + 1.2 * k, fz + (STZ + 4 - fz) * k);
-  } else { TRIBCAM = 0; camera3.position.set(fx, dist3 * 1.05, fz + dist3 * 0.95); camera3.lookAt(fx, 0.8, fz); }
+  } else { TRIBCAM = 0; camera3.position.set(fx + dist3 * 0.95 * Math.sin(CAMY), dist3 * 1.05, fz + dist3 * 0.95 * Math.cos(CAMY)); camera3.lookAt(fx, 0.8, fz); }
   if (typeof SKI !== 'undefined' && SKI.on) skiCam(); else if (RIDE.on) rideCam(); else if (typeof scnRideCam === 'function' && (SCN.on || (SRIDE && SRIDE.fog != null))) scnRideCam();
   sun.position.set(fx + 12, 25, fz + 8); sun.target.position.set(fx, 0, fz);
   // day / night
