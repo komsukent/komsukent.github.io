@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112313';
+const APP_V = '2026112314';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -1066,7 +1066,7 @@ async function playersMenu() {
       await update(ref(db, 'online/' + id), { kick: now(), soft: 1 }).catch(() => {});
       if (p.nk) await remove(ref(db, 'names/' + p.nk)).catch(() => {});
       await remove(ref(db, 'players/' + id));
-      try { const pl = (await get(ref(db, 'plots2'))).val() || {}, u = {}; for (const [k, o] of Object.entries(pl)) if (o && o.id === id) { u['plots2/' + k] = null; u['apt/' + k] = null; u['furn/h_' + k] = null; } u['bank/acc/' + id] = null; await update(ref(db), u); if (typeof refreshPlots === 'function') refreshPlots(); } catch (e) { }
+      try { const pl = (await get(ref(db, 'plots2'))).val() || {}, u = {}; for (const [k, o] of Object.entries(pl)) if (o && o.id === id) { u['plots2/' + k] = null; u['furn/h_' + k] = null; await aptClear(db, k, u); } u['bank/acc/' + id] = null; await update(ref(db), u); if (typeof refreshPlots === 'function') refreshPlots(); } catch (e) { }
       playersMenu();
     } catch (e) { alert('❌ Silinemedi: ' + (e.message || e)); }
   });
@@ -2962,7 +2962,7 @@ async function transferPlayer(src, uid, to, role, cache) {
   if (p.eh) { pkg.eh = p.eh; tupd['transfers/E' + p.eh] = { code, to, t: Date.now() }; }
   if (p.dev && p.dev !== 'x') { pkg.dev = p.dev; tupd['transfers/D' + p.dev] = { code, to, t: Date.now(), n: pkg.name }; }
   await set(ref(T, 'transfers/' + code), pkg);
-  if (Object.keys(tupd).length) await update(ref(T), tupd).catch(() => { });
+  if (Object.keys(tupd).length) await update(ref(T), tupd).catch(async e => { await remove(ref(T, 'transfers/' + code)).catch(() => { }); throw e; });
   Object.assign(upd, { ['players/' + uid + '/moved']: { to, code, t: Date.now() }, ['players/' + uid + '/money']: 0, ['players/' + uid + '/gocUsed']: 1,
     ['players/' + uid + '/home']: null, ['players/' + uid + '/shop']: null, ['goc/' + uid]: null, ['online/' + uid]: null, ['mods/' + uid]: role === 'cb' ? null : undefined });
   if (upd['mods/' + uid] === undefined) delete upd['mods/' + uid];
@@ -12419,10 +12419,11 @@ function plotNearFree(k, occ) {
   for (const p of PLOTS) { if (occ[p.k]) continue; const d = Math.hypot(p.x - p0.x, p.y - p0.y); if (d < bd) { bd = d; best = p.k; } }
   return best;
 }
-async function movePlotData(SD, TD, k, nk, fromId, toId, supd, tupd) {      // apartman daireleri + ev eşyaları
-  try { const a = (await get(ref(SD, 'apt/' + k))).val(); if (a) { const v = {}; for (const d in a) v[d] = a[d] && a[d].id === fromId ? Object.assign({}, a[d], { id: toId }) : a[d]; tupd['apt/' + nk] = v; supd['apt/' + k] = null; } } catch (e) { }
+async function movePlotData(SD, TD, k, nk, fromId, toId, supd, tupd, toName) {      // apartman daireleri + ev eşyaları (kurallar daire daire yazmaya izin veriyor)
+  try { const a = (await get(ref(SD, 'apt/' + k))).val(); if (a) for (const d in a) { const x = a[d]; tupd['apt/' + nk + '/' + d] = x && x.id === fromId ? Object.assign({}, x, { id: toId }, toName ? { n: toName } : {}) : x; if (SD !== TD || k !== nk) supd['apt/' + k + '/' + d] = null; } } catch (e) { }
   try { const f = (await get(ref(SD, 'furn/h_' + k))).val(); if (f) { tupd['furn/h_' + nk] = f; supd['furn/h_' + k] = null; } } catch (e) { }
 }
+async function aptClear(D, k, u) { try { const a = (await get(ref(D, 'apt/' + k))).val() || {}; for (const d in a) u['apt/' + k + '/' + d] = null; } catch (e) { } }
 async function googleHash() {
   try { const U = auth.currentUser; const g = U && (U.providerData || []).find(x => x.providerId === 'google.com'); if (!g || !g.uid || !crypto.subtle) return null;
     const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('kk-goc:' + g.uid)); return Array.from(new Uint8Array(b)).slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return null; }
@@ -12527,7 +12528,7 @@ function orphAct(g, pl) {
   const cs = Object.keys(COUNTRIES).map(Number).filter(c => ctryOn(c));
   modal(`🏚 ${esc(g.name)} • ${g.L.length} mülk`, [
     ...cs.map(c => ({ label: `${COUNTRIES[c].f} ${esc(ctryName(c))}'deki oyuncuya taşı${c !== C && !DBS[c] ? ' (önce 🔌 bağlan)' : ''}`, cls: 'blue', fn: () => orphFind(g, pl, c) })),
-    { label: '🗑 Boşalt (arsalar satılığa çıksın)', cls: 'red', fn: async () => { if (!confirm(`${g.name} adına kalan ${g.L.length} mülk silinsin mi? Geri alınamaz.`)) return; const u = {}; g.L.forEach(k => { u['plots2/' + k] = null; u['apt/' + k] = null; u['furn/h_' + k] = null; }); await update(ref(db), u); closeModal(); if (typeof refreshPlots === 'function') refreshPlots(); toast('✅ Boşaltıldı'); } }
+    { label: '🗑 Boşalt (arsalar satılığa çıksın)', cls: 'red', fn: async () => { if (!confirm(`${g.name} adına kalan ${g.L.length} mülk silinsin mi? Geri alınamaz.`)) return; const u = {}; for (const k of g.L) { u['plots2/' + k] = null; u['furn/h_' + k] = null; await aptClear(db, k, u); } await update(ref(db), u); closeModal(); if (typeof refreshPlots === 'function') refreshPlots(); toast('✅ Boşaltıldı'); } }
   ]);
 }
 async function orphFind(g, pl, c, q) {
@@ -12552,8 +12553,7 @@ async function orphMove(g, pl, c, TD, pid, p) {
         continue; }
       const nk = !tp[k] ? k : plotNearFree(k, tp); if (!nk) continue;
       tp[nk] = Object.assign({}, o, { id: pid, name: p.name, code: null }); tupd['plots2/' + nk] = tp[nk]; supd['plots2/' + k] = null; kept.push(nk);
-      await movePlotData(db, TD, k, nk, g.id, pid, supd, tupd);
-      if (tupd['apt/' + nk]) for (const d in tupd['apt/' + nk]) { const x = tupd['apt/' + nk][d]; if (x && x.id === pid) x.n = p.name; }
+      await movePlotData(db, TD, k, nk, g.id, pid, supd, tupd, p.name);
     }
     if (!kept.length) return alert('Taşınacak yer bulunamadı');
     const P = 'players/' + pid + '/';
@@ -12589,8 +12589,7 @@ async function gocFix(quiet) {
         for (const k of x.L) {
           const o = pl[k]; const nk = !tp[k] ? k : plotNearFree(k, tp); if (!nk) continue;
           tp[nk] = Object.assign({}, o, { id: owner, name: oname, code: tr.by ? null : m.code }); tupd['plots2/' + nk] = tp[nk]; supd['plots2/' + k] = null; kept.push([k, nk]);
-          await movePlotData(db, T, k, nk, uid, owner, supd, tupd);
-          if (tr.by && tupd['apt/' + nk]) for (const d in tupd['apt/' + nk]) { const a = tupd['apt/' + nk][d]; if (a && a.id === owner) a.n = oname; }
+          await movePlotData(db, T, k, nk, uid, owner, supd, tupd, tr.by ? oname : null);
         }
         const nks = kept.map(z => z[1]), km = Object.fromEntries(kept);
         const home = km[all[uid].home] || nks.find(k => tp[k].type === 'ev'), shop = km[all[uid].shop] || nks.find(k => tp[k].type !== 'ev' && tp[k].type !== 'apt');
