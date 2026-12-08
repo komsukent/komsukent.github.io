@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112310';
+const APP_V = '2026112311';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -430,6 +430,7 @@ async function enter2(mode) {
     if (claimed) {
       if (claimed.plots) { const u = {}; claimed.plots.forEach(k => { u['plots2/' + k + '/id'] = myId; u['plots2/' + k + '/name'] = name; u['plots2/' + k + '/code'] = null; }); update(ref(db), u).then(() => typeof refreshPlots === 'function' && refreshPlots()).catch(() => { });
         claimed.plots.forEach(k => get(ref(db, 'apt/' + k)).then(s => { const a = s.val() || {}, v = {}; for (const d in a) if (a[d] && a[d].id === 'T' + tcode) v[d] = { id: myId, n: name }; if (Object.keys(v).length) update(ref(db, 'apt/' + k), v).catch(() => { }); }).catch(() => { })); }
+      if (claimed.bank) bankMergeTo(db, myId, claimed.bank).catch(() => { });
       setTimeout(() => { saveMe(); say(`🌍 <b>${esc(name)}</b>, ${esc(ctryName(claimed.from))}'ten ${esc(ctryName(C))}'e göç etti!`, true); toast(`🌍 ${ctryName(C)}'e hoş geldin! Paran ve mesleğin taşındı`, 6000); }, 2500);
       if (claimed.role === 'cb') setTimeout(async () => {
         try { await set(ref(db, 'cb'), { id: myId, name, until: now() + FOREVER, from: now(), code: tcode }); await set(ref(db, 'mods/' + myId), { name, t: now() }).catch(() => { });
@@ -2944,12 +2945,15 @@ async function transferPlayer(src, uid, to, role, cache) {
     else refund += o.pp || (o.type === 'ev' ? 1500 : 2500);
   }
   for (const [k, nk] of Object.entries(kmap)) await movePlotData(S, T, k, nk, uid, 'T' + code, upd, tupd);
+  const bank = (await get(ref(S, 'bank/acc/' + uid)).catch(() => null))?.val() || null;
+  if (bank) upd['bank/acc/' + uid] = null;
   const rl = (await get(ref(S, 'roles'))).val() || {};
   for (const [r, h] of Object.entries(rl)) if (h && h.id === uid) upd['roles/' + r] = null;
   const cbS = (await get(ref(S, 'cb'))).val(); if (cbS && cbS.id === uid) upd['cb'] = null;
   const pkg = { name: p.name || 'Komşu', job: p.job === 'Cumhurbaşkanı' ? (p.preJob || 'İşsiz') : (p.job || 'İşsiz'), money: Math.floor((p.money || 0) + refund), energy: p.energy ?? 100, acc: p.acc || null, wear: p.wear || null, m: p.m || null,
     inv: p.inv || null, veh: p.veh || null, lvl: p.lvl || 0, pet: p.pet || null, bio: p.bio || '', jobChanged: p.jobChanged || 0, jx: p.jx || 0, color: p.color || null, play: p.play || 0, pd: p.pd || null, q: p.q || null, joined: p.joined || null, pleft: p.pleft || 0, preJob: p.preJob || null, from: src, to, role: role || null, t: Date.now(), t: Date.now(),
     plots: kept.length ? kept : null, home: kmap[p.home] || null, shop: kmap[p.shop] || (kept.find(k => tp[k].type !== 'ev') || null) };
+  if (bank) pkg.bank = bank;
   if (p.gh) { pkg.gh = p.gh; tupd['transfers/G' + p.gh] = { code, to, t: Date.now() }; }
   await set(ref(T, 'transfers/' + code), pkg);
   if (Object.keys(tupd).length) await update(ref(T), tupd).catch(() => { });
@@ -2992,6 +2996,7 @@ function adminCountryHTML() {
   <p style="font-size:13px;margin:4px 0">🧳 Bekleyen göç başvurusu: <b>${q}</b>${q ? ' (onaylayınca işlenir)' : ''}</p>
   ${Object.entries(GOCQ).slice(0, 20).map(([k, j]) => `<div class="row" style="align-items:center;gap:6px;margin:3px 0"><span style="flex:1;font-size:13px">${esc(j.req.n || 'Komşu')} • ${esc(ctryName(j.src))} → ${esc(ctryName(j.req.to))}${j.ok ? ' ⏳' : ''}</span><button data-gok="${esc(k)}" style="background:#27ae60;padding:4px 10px">✅</button><button data-gno="${esc(k)}" style="background:#c0392b;padding:4px 10px">❌</button></div>`).join('')}
   <button id="aLost" style="background:#16a085;margin:4px 0">🔎 Kayıp göç paketlerini bul / geri getir</button>
+  <button id="aHere" style="background:#117a65;margin:4px 0">📦 Bu ülkedeki açılmamış paketler (gelen göçler)</button>
   <h3>🎬 Video araçları</h3>
   <button id="aRzGive" style="background:#d35400;margin:4px 0">🔑 Takipçiye rezerve ev ver (kodla)</button>
   <button id="aRzList" style="background:#a04000;margin:4px 0">📋 Rezerve evler / DM kodları</button>
@@ -3004,6 +3009,7 @@ function adminCountryWire(el) {
   const wk = el.querySelector('#aWKey'); if (wk) wk.onclick = worldKeysAll;
   const bk = el.querySelector('#aBack'); if (bk) bk.onclick = backMenu;
   const ls = el.querySelector('#aLost'); if (ls) ls.onclick = lostPkgMenu;
+  const lh = el.querySelector('#aHere'); if (lh) lh.onclick = herePkgMenu;
   const rg = el.querySelector('#aRzGive'); if (rg) rg.onclick = rzGive;
   const rl = el.querySelector('#aRzList'); if (rl) rl.onclick = rzList;
   const sc = el.querySelector('#aScn'); if (sc) sc.onclick = scnMenu;
@@ -3046,12 +3052,14 @@ async function bringBack(uid, p, cache) {
   const tp = cache['tp' + mv.to] || (cache['tp' + mv.to] = (await get(ref(T, 'plots2'))).val() || {});
   const supd = {}, tupd = {}, keep = []; let data, refund = 0;
   const bmap = {}; const backPlot = (k, o) => { tupd['plots2/' + k] = null; delete tp[k]; const nk = (!sp[k] || sp[k].id === uid) ? k : plotNearFree(k, sp); if (nk) { sp[nk] = Object.assign({}, o, { id: uid, name: p.name || o.name || '', code: null }); supd['plots2/' + nk] = sp[nk]; keep.push(nk); bmap[k] = nk; } else refund += o.pp || (o.type === 'ev' ? 1500 : 2500); };
+  let bk = null;
   if (tr.by) {        // yeni ülkeye girmiş: oradaki güncel hesabını getir
     data = (await get(ref(T, 'players/' + tr.by))).val() || tr;
+    bk = (await get(ref(T, 'bank/acc/' + tr.by)).catch(() => null))?.val() || null; if (bk) tupd['bank/acc/' + tr.by] = null;
     for (const [k, o] of Object.entries(tp)) if (o && o.id === tr.by) backPlot(k, o);
     Object.assign(tupd, { ['players/' + tr.by + '/moved']: { to: C, code: 'back', t: Date.now() }, ['players/' + tr.by + '/money']: 0, ['players/' + tr.by + '/home']: null, ['players/' + tr.by + '/shop']: null, ['online/' + tr.by]: null });
   } else {            // daha girmemiş: paketi geri al
-    data = tr;
+    data = tr; bk = tr.bank || null;
     (tr.plots || []).forEach(k => { if (tp[k]) backPlot(k, tp[k]); });
     tupd['transfers/' + mv.code] = null;
   }
@@ -3067,6 +3075,7 @@ async function bringBack(uid, p, cache) {
   ['energy', 'acc', 'wear', 'm', 'inv', 'veh', 'lvl', 'pet', 'bio', 'jobChanged', 'jx', 'play', 'pd', 'q', 'joined'].forEach(k => { const v = pick(k); if (v !== null) supd[P + k] = v; });
   if (Object.keys(tupd).length) await update(ref(T), tupd);
   await update(ref(db), supd);
+  if (bk) await bankMergeTo(db, uid, bk).catch(() => { });
 }
 
 // ---- Yönetici: kayıp göç paketleri (oyuncu "Burada kal" dedi ya da kodu kayboldu)
@@ -12436,6 +12445,63 @@ function adminGiveType(p, id, o) {
   ], '<input id="agpShop" maxlength="20" placeholder="Dükkân adı (dükkân seçersen)">');
 }
 computeActs = (f => function () { const L = f.apply(this, arguments); try { if (IS_ADMIN && ME) { const p = PLOTS.find(p => nearPlot(p)); if (p && !plots[p.k]) L.push({ label: '🛠 Bu arsayı oyuncuya ver', cls: 'blue', fn: () => adminGivePlot(p) }); } } catch (e) { } return L; })(computeActs);
+// ================= v111: BU ÜLKEDEKİ AÇILMAMIŞ PAKETLER (gelen göç, oyuncu başka hesapla girdi) • banka hesabı da göçle taşınır =================
+async function bankMergeTo(D, uid, b) {
+  if (!b) return; const r = ref(D, 'bank/acc/' + uid);
+  const cur = (await get(r).catch(() => null))?.val() || {};
+  const o = Object.assign({}, b, cur);
+  o.d = Math.floor((cur.d || 0) + (b.d || 0)) || null;
+  o.l = Math.floor((cur.l || 0) + (b.l || 0)) || null;
+  if (!cur.v && b.v) ['v', 'vt', 'vd', 'vr'].forEach(k => o[k] = b[k] ?? null);
+  for (const k in o) if (o[k] === undefined) o[k] = null;
+  await update(r, o);
+}
+async function herePkgMenu() {
+  toast('📦 Paketler aranıyor…', 1500);
+  const T = (await get(ref(db, 'transfers')).catch(() => null))?.val() || {};
+  const L = Object.entries(T).filter(([code, tr]) => tr && !tr.by && tr.to === C && tr.name && !String(code).startsWith('G')).map(([code, tr]) => ({ code, tr })).sort((a, b) => (b.tr.t || 0) - (a.tr.t || 0));
+  if (!L.length) return alert(`${ctryName(C)}'de açılmamış göç paketi yok`);
+  const f = n => Math.floor(n || 0).toLocaleString('tr');
+  modal('📦 Açılmamış paketler', L.slice(0, 40).map(x => ({ label: `🧳 <b>${esc(x.tr.name)}</b> ← ${esc(ctryName(x.tr.from))}<br><small>💰 ${f(x.tr.money)} • 💼 ${esc(x.tr.job || 'İşsiz')} • 🏠 ${(x.tr.plots || []).length} yer${x.tr.bank ? ` • 🏦 ${f(x.tr.bank.d)}${x.tr.bank.l ? ' / borç ' + f(x.tr.bank.l) : ''}` : ''} • ${new Date(x.tr.t || Date.now()).toLocaleDateString('tr')}</small>`, fn: () => herePkgPick(x) })),
+    `<p>${esc(ctryName(C))}'e göç edip paketini açamayanlar (ör. başka hesapla girdi). Dokun → ${esc(ctryName(C))}'deki hesabını seç → parası, mesleği, evleri, dükkânı ve banka hesabı ona geçer.</p>`);
+}
+async function herePkgPick(x, q) {
+  const all = (await get(ref(db, 'players'))).val() || {}, key = n => fold(String(n || '').toLocaleLowerCase('tr').trim());
+  const nq = key(q || x.tr.name);
+  const cand = Object.entries(all).filter(([, p]) => p && p.name && !p.moved && (key(p.name).includes(nq) || nq.includes(key(p.name)))).slice(0, 15);
+  modal(`🧳 ${esc(x.tr.name)} paketi kime?`, [
+    ...cand.map(([id, p]) => ({ label: `👤 ${esc(p.name)} • 💼 ${esc(p.job || 'İşsiz')} • 💰 ${Math.floor(p.money || 0).toLocaleString('tr')}`, fn: () => herePkgGive(x, id, p) })),
+    { label: '🔎 Başka isimle ara', cls: 'blue', fn: () => { const v = document.getElementById('hpName').value; if (String(v || '').trim().length < 2) return toast('İsim yaz'); herePkgPick(x, v); } }
+  ], `${cand.length ? '' : '<p>Bu isimde oyuncu bulunamadı.</p>'}<input id="hpName" maxlength="30" placeholder="Oyuncunun ${esc(ctryName(C))}'deki adı">`);
+}
+async function herePkgGive(x, id, p) {
+  if (!confirm(`${x.tr.name} paketi (${Math.floor(x.tr.money || 0).toLocaleString('tr')} 💰, ${(x.tr.plots || []).length} yer) ${p.name} hesabına verilsin mi?\nParası şimdiki parasının üstüne eklenir.`)) return;
+  const tr = x.tr, code = x.code, tid = 'T' + code;
+  try {
+    const r = await runTransaction(ref(db, 'transfers/' + code + '/by'), cur => cur ? undefined : id).catch(() => null);
+    if (!r || !r.committed) return alert('Bu paket az önce açılmış');
+    const u = {}, P = 'players/' + id + '/', kept = [];
+    const pl = (await get(ref(db, 'plots2'))).val() || {};
+    for (const k of (tr.plots || [])) { const o = pl[k]; if (o && (o.id === tid || o.code === code)) { u['plots2/' + k + '/id'] = id; u['plots2/' + k + '/name'] = p.name; u['plots2/' + k + '/code'] = null; kept.push(k); } }
+    for (const [k, o] of Object.entries(pl)) if (o && o.id === tid && !kept.includes(k)) { u['plots2/' + k + '/id'] = id; u['plots2/' + k + '/name'] = p.name; u['plots2/' + k + '/code'] = null; kept.push(k); }
+    for (const k of kept) { const a = (await get(ref(db, 'apt/' + k)).catch(() => null))?.val() || {}; for (const d in a) if (a[d] && a[d].id === tid) { u['apt/' + k + '/' + d + '/id'] = id; u['apt/' + k + '/' + d + '/n'] = p.name; } }
+    const job = tr.job && tr.job !== 'Cumhurbaşkanı' ? tr.job : null;
+    u[P + 'money'] = Math.floor((p.money || 0) + (tr.money || 0));
+    if (job && (!p.job || p.job === 'İşsiz')) u[P + 'job'] = job;
+    if (!p.home && tr.home && kept.includes(tr.home)) u[P + 'home'] = tr.home;
+    if (!p.shop) { const sh = (tr.shop && kept.includes(tr.shop)) ? tr.shop : kept.find(k => pl[k] && pl[k].type !== 'ev' && pl[k].type !== 'apt'); if (sh) u[P + 'shop'] = sh; }
+    u[P + 'gocUsed'] = 1; u[P + 'tcode'] = code; u[P + 'moved'] = null;
+    ['acc', 'wear', 'inv', 'veh', 'pet'].forEach(k => { if (tr[k] && !p[k]) u[P + k] = tr[k]; });
+    if ((tr.lvl || 0) > (p.lvl || 0)) u[P + 'lvl'] = tr.lvl;
+    if (tr.gh) u['transfers/G' + tr.gh] = null;
+    await update(ref(db), u);
+    if (tr.bank) await bankMergeTo(db, id, tr.bank).catch(() => { });
+    if (typeof refreshPlots === 'function') refreshPlots();
+    notify(id, `🧳 ${ctryName(tr.from)}'ten gelen göç paketin açıldı! +${Math.floor(tr.money || 0).toLocaleString('tr')} 💰${kept.length ? `, ${kept.length} mülk` : ''}${tr.bank ? ' ve banka hesabın' : ''} artık sende 🏠`);
+    say(`🌍 <b>${esc(p.name)}</b>, ${esc(ctryName(tr.from))}'ten ${esc(ctryName(C))}'e göç etti!`, true);
+    closeModal(); alert(`✅ ${p.name}: +${Math.floor(tr.money || 0).toLocaleString('tr')} 💰, ${kept.length} mülk${tr.bank ? ', banka hesabı' : ''} verildi`);
+  } catch (e) { alert('❌ Olmadı: ' + (e.message || e)); }
+}
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
