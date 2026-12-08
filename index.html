@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112309';
+const APP_V = '2026112310';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -401,6 +401,8 @@ async function enter2(mode) {
       if (takeFrom) setTimeout(() => toast('👋 Tekrar hoş geldin! Başka cihazdan girdiğin için ilerlemenin bir kısmı taşındı. Kaybetmemek için 👤 → Google\'a bağla', 7000), 3000);
     }
     let claimed = null, tcode = null; try { tcode = localStorage.getItem('kk_tcode'); } catch (e) { }
+    const gh = await googleHash(); if (gh) update(ref(db, 'players/' + myId), { gh }).catch(() => { });
+    if (!tcode && gh) { try { const g = (await get(ref(db, 'transfers/G' + gh))).val(); if (g && g.code && g.to === C) tcode = g.code; } catch (e) { } }
     if (tcode && !(prev && prev.tcode)) {
       try {
         const tr = (await get(ref(db, 'transfers/' + tcode))).val();
@@ -426,7 +428,8 @@ async function enter2(mode) {
     if (isG && prev.money == null) setTimeout(() => toast('🎁 Google ile girdiğin için +200 💰 hoş geldin bonusu!', 5000), 3500);
     await update(ref(db, 'players/' + myId), Object.assign({ name, job, color: myColor, money: ME.money, energy: ME.energy, seen: serverTimestamp() }, claimed ? { tcode, gocUsed: 1, moved: null } : {}));
     if (claimed) {
-      if (claimed.plots) { const u = {}; claimed.plots.forEach(k => { u['plots2/' + k + '/id'] = myId; u['plots2/' + k + '/name'] = name; u['plots2/' + k + '/code'] = null; }); update(ref(db), u).then(() => typeof refreshPlots === 'function' && refreshPlots()).catch(() => { }); }
+      if (claimed.plots) { const u = {}; claimed.plots.forEach(k => { u['plots2/' + k + '/id'] = myId; u['plots2/' + k + '/name'] = name; u['plots2/' + k + '/code'] = null; }); update(ref(db), u).then(() => typeof refreshPlots === 'function' && refreshPlots()).catch(() => { });
+        claimed.plots.forEach(k => get(ref(db, 'apt/' + k)).then(s => { const a = s.val() || {}, v = {}; for (const d in a) if (a[d] && a[d].id === 'T' + tcode) v[d] = { id: myId, n: name }; if (Object.keys(v).length) update(ref(db, 'apt/' + k), v).catch(() => { }); }).catch(() => { })); }
       setTimeout(() => { saveMe(); say(`🌍 <b>${esc(name)}</b>, ${esc(ctryName(claimed.from))}'ten ${esc(ctryName(C))}'e göç etti!`, true); toast(`🌍 ${ctryName(C)}'e hoş geldin! Paran ve mesleğin taşındı`, 6000); }, 2500);
       if (claimed.role === 'cb') setTimeout(async () => {
         try { await set(ref(db, 'cb'), { id: myId, name, until: now() + FOREVER, from: now(), code: tcode }); await set(ref(db, 'mods/' + myId), { name, t: now() }).catch(() => { });
@@ -2933,19 +2936,23 @@ async function transferPlayer(src, uid, to, role, cache) {
   const code = randCode();
   const pl = cache.src || (cache.src = (await get(ref(S, 'plots2'))).val() || {});
   const tp = cache.tgt || (cache.tgt = (await get(ref(T, 'plots2'))).val() || {});
+  const kmap = {};
   for (const [k, o] of Object.entries(pl)) if (o && o.id === uid) {
     upd['plots2/' + k] = null; delete pl[k];
-    if (!tp[k]) { tp[k] = Object.assign({}, o, { id: 'T' + code, code }); tupd['plots2/' + k] = tp[k]; kept.push(k); }   // same spot is free there: the house/shop moves as it is
+    const nk = !tp[k] ? k : plotNearFree(k, tp);     // aynı yer doluysa en yakın boş arsaya
+    if (nk) { tp[nk] = Object.assign({}, o, { id: 'T' + code, code }); tupd['plots2/' + nk] = tp[nk]; kept.push(nk); kmap[k] = nk; }
     else refund += o.pp || (o.type === 'ev' ? 1500 : 2500);
   }
+  for (const [k, nk] of Object.entries(kmap)) await movePlotData(S, T, k, nk, uid, 'T' + code, upd, tupd);
   const rl = (await get(ref(S, 'roles'))).val() || {};
   for (const [r, h] of Object.entries(rl)) if (h && h.id === uid) upd['roles/' + r] = null;
   const cbS = (await get(ref(S, 'cb'))).val(); if (cbS && cbS.id === uid) upd['cb'] = null;
   const pkg = { name: p.name || 'Komşu', job: p.job === 'Cumhurbaşkanı' ? (p.preJob || 'İşsiz') : (p.job || 'İşsiz'), money: Math.floor((p.money || 0) + refund), energy: p.energy ?? 100, acc: p.acc || null, wear: p.wear || null, m: p.m || null,
     inv: p.inv || null, veh: p.veh || null, lvl: p.lvl || 0, pet: p.pet || null, bio: p.bio || '', jobChanged: p.jobChanged || 0, jx: p.jx || 0, color: p.color || null, play: p.play || 0, pd: p.pd || null, q: p.q || null, joined: p.joined || null, pleft: p.pleft || 0, preJob: p.preJob || null, from: src, to, role: role || null, t: Date.now(), t: Date.now(),
-    plots: kept.length ? kept : null, home: kept.includes(p.home) ? p.home : null, shop: kept.includes(p.shop) ? p.shop : (kept.find(k => tp[k].type !== 'ev') || null) };
+    plots: kept.length ? kept : null, home: kmap[p.home] || null, shop: kmap[p.shop] || (kept.find(k => tp[k].type !== 'ev') || null) };
+  if (p.gh) { pkg.gh = p.gh; tupd['transfers/G' + p.gh] = { code, to, t: Date.now() }; }
   await set(ref(T, 'transfers/' + code), pkg);
-  if (kept.length) await update(ref(T), tupd).catch(() => { });
+  if (Object.keys(tupd).length) await update(ref(T), tupd).catch(() => { });
   Object.assign(upd, { ['players/' + uid + '/moved']: { to, code, t: Date.now() }, ['players/' + uid + '/money']: 0, ['players/' + uid + '/gocUsed']: 1,
     ['players/' + uid + '/home']: null, ['players/' + uid + '/shop']: null, ['goc/' + uid]: null, ['online/' + uid]: null, ['mods/' + uid]: role === 'cb' ? null : undefined });
   if (upd['mods/' + uid] === undefined) delete upd['mods/' + uid];
@@ -3038,7 +3045,7 @@ async function bringBack(uid, p, cache) {
   const sp = cache.sp || (cache.sp = (await get(ref(db, 'plots2'))).val() || {});
   const tp = cache['tp' + mv.to] || (cache['tp' + mv.to] = (await get(ref(T, 'plots2'))).val() || {});
   const supd = {}, tupd = {}, keep = []; let data, refund = 0;
-  const backPlot = (k, o) => { tupd['plots2/' + k] = null; delete tp[k]; if (!sp[k] || sp[k].id === uid) { sp[k] = Object.assign({}, o, { id: uid, name: p.name || o.name || '', code: null }); supd['plots2/' + k] = sp[k]; keep.push(k); } else refund += o.pp || (o.type === 'ev' ? 1500 : 2500); };
+  const bmap = {}; const backPlot = (k, o) => { tupd['plots2/' + k] = null; delete tp[k]; const nk = (!sp[k] || sp[k].id === uid) ? k : plotNearFree(k, sp); if (nk) { sp[nk] = Object.assign({}, o, { id: uid, name: p.name || o.name || '', code: null }); supd['plots2/' + nk] = sp[nk]; keep.push(nk); bmap[k] = nk; } else refund += o.pp || (o.type === 'ev' ? 1500 : 2500); };
   if (tr.by) {        // yeni ülkeye girmiş: oradaki güncel hesabını getir
     data = (await get(ref(T, 'players/' + tr.by))).val() || tr;
     for (const [k, o] of Object.entries(tp)) if (o && o.id === tr.by) backPlot(k, o);
@@ -3048,6 +3055,8 @@ async function bringBack(uid, p, cache) {
     (tr.plots || []).forEach(k => { if (tp[k]) backPlot(k, tp[k]); });
     tupd['transfers/' + mv.code] = null;
   }
+  for (const [k, nk] of Object.entries(bmap)) await movePlotData(T, db, k, nk, tr.by || ('T' + mv.code), uid, tupd, supd);
+  if (data.home && bmap[data.home]) data = Object.assign({}, data, { home: bmap[data.home] }); if (data.shop && bmap[data.shop]) data = Object.assign({}, data, { shop: bmap[data.shop] });
   const P = 'players/' + uid + '/', pick = k => data[k] !== undefined ? data[k] : (p[k] !== undefined ? p[k] : null);
   Object.assign(supd, {
     [P + 'moved']: null, [P + 'mstay']: null, [P + 'gocUsed']: 0, [P + 'money']: Math.floor((data.money || 0) + refund + (p._stay ? (p.money || 0) : 0)),
@@ -12384,6 +12393,49 @@ personMesh = (f => function () { const M = f.apply(this, arguments); try { chibi
 buildAcc = (f => function (m) { if (m && m.headAcc) while (m.headAcc.children.length) m.headAcc.remove(m.headAcc.children[0]); const r = f.apply(this, arguments); chibiAcc(m); return r; })(buildAcc);
 uniformAcc = (f => function (m) { const r = f.apply(this, arguments); chibiAcc(m); return r; })(uniformAcc);
 faceMood = (f => function () { const k = f.apply(this, arguments); return k === 'n' ? 'happy' : k; })(faceMood);
+
+// ================= v110: GÖÇ DÜZELTMELERİ • evler paraya dönmez (en yakın boş arsaya taşınır) • apartman daireleri/eşyalar da taşınır • Google hesabıyla paket otomatik açılır • yönetici: oyuncuya mülk ver =================
+function plotNearFree(k, occ) {
+  const p0 = PLOTS.find(p => p.k === k) || PLOTS[0]; let best = null, bd = 1e9;
+  for (const p of PLOTS) { if (occ[p.k]) continue; const d = Math.hypot(p.x - p0.x, p.y - p0.y); if (d < bd) { bd = d; best = p.k; } }
+  return best;
+}
+async function movePlotData(SD, TD, k, nk, fromId, toId, supd, tupd) {      // apartman daireleri + ev eşyaları
+  try { const a = (await get(ref(SD, 'apt/' + k))).val(); if (a) { const v = {}; for (const d in a) v[d] = a[d] && a[d].id === fromId ? Object.assign({}, a[d], { id: toId }) : a[d]; tupd['apt/' + nk] = v; supd['apt/' + k] = null; } } catch (e) { }
+  try { const f = (await get(ref(SD, 'furn/h_' + k))).val(); if (f) { tupd['furn/h_' + nk] = f; supd['furn/h_' + k] = null; } } catch (e) { }
+}
+async function googleHash() {
+  try { const U = auth.currentUser; const g = U && (U.providerData || []).find(x => x.providerId === 'google.com'); if (!g || !g.uid || !crypto.subtle) return null;
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('kk-goc:' + g.uid)); return Array.from(new Uint8Array(b)).slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return null; }
+}
+// yönetici: boş arsanın yanındayken "Bu arsayı oyuncuya ver"
+async function adminGivePlot(p) {
+  modal('🛠 Arsayı oyuncuya ver', [{ label: '🔎 Oyuncuyu bul', cls: 'blue', fn: async () => {
+    const q = fold(String(document.getElementById('agpName').value || '').trim().toLocaleLowerCase('tr')); if (q.length < 2) return toast('Oyuncunun adını yaz');
+    const all = (await get(ref(db, 'players'))).val() || {}; const cand = Object.entries(all).filter(([, o]) => o && o.name && !o.moved && fold(o.name.toLocaleLowerCase('tr')).includes(q)).slice(0, 15);
+    if (!cand.length) return toast('Bu isimde oyuncu yok');
+    modal('👤 Kime verilecek?', cand.map(([id, o]) => ({ label: `👤 ${esc(o.name)} • 💰 ${Math.floor(o.money || 0).toLocaleString('tr')}`, fn: () => adminGiveType(p, id, o) })));
+  } }], '<input id="agpName" maxlength="30" placeholder="Oyuncunun oyundaki adı (ör. MERT Akıncı)"><p>Bedava verilir, inşaat beklemeden hemen hazır olur. Göçte kaybolan mülkleri geri vermek için.</p>');
+}
+function adminGiveType(p, id, o) {
+  const put = async (type, extra) => {
+    if (plots[p.k]) return toast('Bu arsa artık dolu');
+    const val = Object.assign({ id, name: o.name, color: o.color || '#3498db', type, pp: 0, bs: now(), bt: 0 }, extra || {});
+    const r = await runTransaction(ref(db, 'plots2/' + p.k), cur => cur ? undefined : val).catch(() => null);
+    if (!r || !r.committed) return toast('Biri önce aldı');
+    if (type === 'apt') await update(ref(db, 'apt/' + p.k), { d1: { id, n: o.name }, d2: { id, n: o.name }, d3: { id, n: o.name }, d4: { id, n: o.name } }).catch(() => { });
+    const pu = {}; if (type === 'ev' && !o.home) pu.home = p.k; if (type === 'dukkan' && !o.shop) pu.shop = p.k; if (Object.keys(pu).length) await update(ref(db, 'players/' + id), pu).catch(() => { });
+    plots[p.k] = val; if (typeof refreshPlots === 'function') refreshPlots();
+    notify(id, `🎁 Yönetim sana ${type === 'ev' ? 'bir ev' : type === 'apt' ? 'bir apartman' : 'bir dükkân'} verdi! Haritada yerini gör 🏠`);
+    closeModal(); toast(`✅ ${o.name} artık bu ${type === 'ev' ? 'evin' : type === 'apt' ? 'apartmanın' : 'dükkânın'} sahibi`, 4000);
+  };
+  modal(`🏠 ${esc(o.name)} için ne olsun?`, [
+    { label: '🏡 Ev', fn: () => put('ev') },
+    { label: '🏢 Apartman (4 daire, hepsi onun)', fn: () => put('apt', { fl: o.name }) },
+    ...Object.keys(SHOPTYPES).map(ty => ({ label: `${SHOPTYPES[ty]} Dükkân: ${ty}`, fn: () => { const n = clean(document.getElementById('agpShop').value || '') || (o.name + ' ' + ty); put('dukkan', { shop: n.slice(0, 20), shopType: ty, price: 20 }); } }))
+  ], '<input id="agpShop" maxlength="20" placeholder="Dükkân adı (dükkân seçersen)">');
+}
+computeActs = (f => function () { const L = f.apply(this, arguments); try { if (IS_ADMIN && ME) { const p = PLOTS.find(p => nearPlot(p)); if (p && !plots[p.k]) L.push({ label: '🛠 Bu arsayı oyuncuya ver', cls: 'blue', fn: () => adminGivePlot(p) }); } } catch (e) { } return L; })(computeActs);
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
