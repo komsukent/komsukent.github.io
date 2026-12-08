@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112314';
+const APP_V = '2026112315';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -12485,17 +12485,18 @@ async function herePkgPick(x, q) {
     { label: '🔎 Başka isimle ara', cls: 'blue', fn: () => { const v = document.getElementById('hpName').value; if (String(v || '').trim().length < 2) return toast('İsim yaz'); herePkgPick(x, v); } }
   ], `${cand.length ? '' : '<p>Bu isimde oyuncu bulunamadı.</p>'}<input id="hpName" maxlength="30" placeholder="Oyuncunun ${esc(ctryName(C))}'deki adı">`);
 }
-async function herePkgGive(x, id, p) {
-  if (!confirm(`${x.tr.name} paketi (${Math.floor(x.tr.money || 0).toLocaleString('tr')} 💰, ${(x.tr.plots || []).length} yer) ${p.name} hesabına verilsin mi?\nParası şimdiki parasının üstüne eklenir.`)) return;
+function herePkgGive(x, id, p) { return pkgGiveCore(db, x, id, p, false); }
+async function pkgGiveCore(D, x, id, p, auto) {
+  if (!auto && !confirm(`${x.tr.name} paketi (${Math.floor(x.tr.money || 0).toLocaleString('tr')} 💰, ${(x.tr.plots || []).length} yer) ${p.name} hesabına verilsin mi?\nParası şimdiki parasının üstüne eklenir.`)) return;
   const tr = x.tr, code = x.code, tid = 'T' + code;
   try {
-    const r = await runTransaction(ref(db, 'transfers/' + code + '/by'), cur => cur ? undefined : id).catch(() => null);
-    if (!r || !r.committed) return alert('Bu paket az önce açılmış');
+    const r = await runTransaction(ref(D, 'transfers/' + code + '/by'), cur => cur ? undefined : id).catch(() => null);
+    if (!r || !r.committed) return auto ? false : alert('Bu paket az önce açılmış');
     const u = {}, P = 'players/' + id + '/', kept = [];
-    const pl = (await get(ref(db, 'plots2'))).val() || {};
+    const pl = (await get(ref(D, 'plots2'))).val() || {};
     for (const k of (tr.plots || [])) { const o = pl[k]; if (o && (o.id === tid || o.code === code)) { u['plots2/' + k + '/id'] = id; u['plots2/' + k + '/name'] = p.name; u['plots2/' + k + '/code'] = null; kept.push(k); } }
     for (const [k, o] of Object.entries(pl)) if (o && o.id === tid && !kept.includes(k)) { u['plots2/' + k + '/id'] = id; u['plots2/' + k + '/name'] = p.name; u['plots2/' + k + '/code'] = null; kept.push(k); }
-    for (const k of kept) { const a = (await get(ref(db, 'apt/' + k)).catch(() => null))?.val() || {}; for (const d in a) if (a[d] && a[d].id === tid) { u['apt/' + k + '/' + d + '/id'] = id; u['apt/' + k + '/' + d + '/n'] = p.name; } }
+    for (const k of kept) { const a = (await get(ref(D, 'apt/' + k)).catch(() => null))?.val() || {}; for (const d in a) if (a[d] && a[d].id === tid) { u['apt/' + k + '/' + d + '/id'] = id; u['apt/' + k + '/' + d + '/n'] = p.name; } }
     const job = tr.job && tr.job !== 'Cumhurbaşkanı' ? tr.job : null;
     u[P + 'money'] = Math.floor((p.money || 0) + (tr.money || 0));
     if (job && (!p.job || p.job === 'İşsiz')) u[P + 'job'] = job;
@@ -12505,13 +12506,13 @@ async function herePkgGive(x, id, p) {
     ['acc', 'wear', 'inv', 'veh', 'pet'].forEach(k => { if (tr[k] && !p[k]) u[P + k] = tr[k]; });
     if ((tr.lvl || 0) > (p.lvl || 0)) u[P + 'lvl'] = tr.lvl;
     if (tr.gh) u['transfers/G' + tr.gh] = null;
-    await update(ref(db), u);
-    if (tr.bank) await bankMergeTo(db, id, tr.bank).catch(() => { });
-    if (typeof refreshPlots === 'function') refreshPlots();
-    notify(id, `🧳 ${ctryName(tr.from)}'ten gelen göç paketin açıldı! +${Math.floor(tr.money || 0).toLocaleString('tr')} 💰${kept.length ? `, ${kept.length} mülk` : ''}${tr.bank ? ' ve banka hesabın' : ''} artık sende 🏠`);
-    say(`🌍 <b>${esc(p.name)}</b>, ${esc(ctryName(tr.from))}'ten ${esc(ctryName(C))}'e göç etti!`, true);
-    closeModal(); alert(`✅ ${p.name}: +${Math.floor(tr.money || 0).toLocaleString('tr')} 💰, ${kept.length} mülk${tr.bank ? ', banka hesabı' : ''} verildi`);
-  } catch (e) { alert('❌ Olmadı: ' + (e.message || e)); }
+    await update(ref(D), u);
+    if (tr.bank) await bankMergeTo(D, id, tr.bank).catch(() => { });
+    if (D === db && typeof refreshPlots === 'function') refreshPlots();
+    push(ref(D, 'notify/' + id), { m: `🧳 ${ctryName(tr.from)}'ten gelen göç paketin açıldı! +${Math.floor(tr.money || 0).toLocaleString('tr')} 💰${kept.length ? `, ${kept.length} mülk` : ''}${tr.bank ? ' ve banka hesabın' : ''} artık sende 🏠` }).catch(() => { });
+    if (D === db && !auto) say(`🌍 <b>${esc(p.name)}</b>, ${esc(ctryName(tr.from))}'ten ${esc(ctryName(C))}'e göç etti!`, true);
+    if (auto) return true; closeModal(); alert(`✅ ${p.name}: +${Math.floor(tr.money || 0).toLocaleString('tr')} 💰, ${kept.length} mülk${tr.bank ? ', banka hesabı' : ''} verildi`);
+  } catch (e) { if (auto) throw e; alert('❌ Olmadı: ' + (e.message || e)); }
 }
 // ================= v112: SAHİPSİZ MÜLKLER • silinen/göç eden hesabın evleri başka oyuncuya (başka ülkeye de) taşınır • hesap silinince mülkleri de boşalır =================
 async function orphMenu() {
@@ -12609,6 +12610,48 @@ async function gocFix(quiet) {
   } finally { gocFix.busy = 0; }
 }
 gocRun = (f => async function () { const r = await f.apply(this, arguments); try { await gocFix(true); } catch (e) { } return r; })(gocRun);
+// ================= v115: AÇILMAMIŞ / KAYIP PAKETLER OTOMATİK • aynı kişi (Google, e-posta, aynı cihaz+isim) bulunursa paketi açar • "burada kal" diyenin paketi geri gelir =================
+async function pkgAuto(quiet) {
+  if (!IS_ADMIN || pkgAuto.busy) return; pkgAuto.busy = 1; let nGive = 0, nBack = 0, nIdx = 0;
+  const PC = {}, players = async c => PC[c] || (PC[c] = (await get(ref(c === C ? db : DBS[c].db, 'players')).catch(() => null))?.val() || {});
+  const key = n => fold(String(n || '').toLocaleLowerCase('tr').trim());
+  const srcOf = async (c, code) => { if (c !== C && !DBS[c]) return null; const all = await players(c); for (const [id, p] of Object.entries(all)) if (p && ((p.moved && p.moved.code === code) || (p.mstay && p.mstay.code === code))) return { id, p }; return null; };
+  const match = async (c, sp) => {        // hedef ülkede aynı kişiyi bul
+    const all = await players(c), L = [];
+    for (const [id, p] of Object.entries(all)) { if (!p || !p.name || (p.moved && p.moved.code)) continue;
+      const strong = (sp.gh && p.gh === sp.gh) || (sp.eh && p.eh === sp.eh);
+      const dev = sp.dev && sp.dev !== 'x' && p.dev === sp.dev && (key(p.name) === key(sp.name) || key(p.name).includes(key(sp.name)) || key(sp.name).includes(key(p.name)));
+      if (strong || dev) L.push([id, p]); }
+    return L.length === 1 ? L[0] : null;
+  };
+  const index = async (D, code, tr, sp) => { const u = {}, t = Date.now();
+    if (sp.gh) u['transfers/G' + sp.gh] = { code, to: tr.to, t }; if (sp.eh) u['transfers/E' + sp.eh] = { code, to: tr.to, t }; if (sp.dev && sp.dev !== 'x') u['transfers/D' + sp.dev] = { code, to: tr.to, t, n: tr.name };
+    if (Object.keys(u).length) { await update(ref(D), u).catch(() => { }); nIdx++; } };
+  const handle = async (D, c, code, tr) => {      // D/c: paketin durduğu ülke
+    const s = await srcOf(tr.from, code); if (!s) return;
+    if (!DBS[C]) DBS[C] = { db, uid: myId };
+    if (tr.from === C && (s.p.mstay && s.p.mstay.code === code || !(s.p.moved && s.p.moved.code === code))) {   // "burada kal" dedi → paket geri gelsin
+      await bringBack(s.id, Object.assign({}, s.p, { moved: { to: c, code }, _stay: true }), {}); notify(s.id, '↩️ Göç paketin geri geldi! Paran, evin ve dükkânın hesabında 🏠'); nBack++; return; }
+    const m = await match(c, s.p);
+    if (m) { if (await pkgGiveCore(D, { code, tr }, m[0], m[1], true)) nGive++; }
+    else await index(D, code, tr, s.p);
+  };
+  try {
+    const cs = Object.keys(COUNTRIES).map(Number).filter(c => ctryOn(c) && (c === C || DBS[c]));
+    for (const c of cs) {
+      const D = c === C ? db : DBS[c].db;
+      const T = (await get(ref(D, 'transfers')).catch(() => null))?.val() || {};
+      for (const [code, tr] of Object.entries(T)) {
+        if (!tr || tr.by || !tr.name || tr.role) continue;
+        if (!(tr.to === C || tr.from === C)) continue;          // sadece bu ülkeye gelen / bu ülkeden giden
+        try { await handle(D, c, code, tr); } catch (e) { console.log('pkgAuto', code, e); }
+      }
+    }
+    if (nGive || nBack) { if (typeof refreshPlots === 'function') refreshPlots(); toast(`📦 Otomatik: ${nGive} paket sahibine açıldı${nBack ? `, ${nBack} paket geri geldi` : ''}`, 5000); }
+    else if (!quiet) toast(`📦 Eşleşen sahip bulunamadı${nIdx ? ` • ${nIdx} paket, sahibi girince kendiliğinden açılacak` : ''}`, 4000);
+  } finally { pkgAuto.busy = 0; }
+}
+gocFix = (f => async function (quiet) { const r = await f.apply(this, arguments); try { await pkgAuto(quiet); } catch (e) { } return r; })(gocFix);
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
