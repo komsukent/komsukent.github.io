@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112316';
+const APP_V = '2026112317';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -1062,14 +1062,9 @@ async function playersMenu() {
     modal(esc(p.name), items, `<p>${esc(p.job || '')} • ${Math.round((p.play || 0) / 3600000 * 10) / 10} saat oynadı • 💰 ${Math.floor(p.money || 0).toLocaleString('tr')}</p>`); });
   mcard.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     const id = b.dataset.del, p = all[id];
-    if (!confirm(`🗑 "${p.name}" hesabı tamamen silinsin mi?\nParası, evi, mesleği gider. Geri alınamaz!`)) return;
-    try {
-      await update(ref(db, 'online/' + id), { kick: now(), soft: 1 }).catch(() => {});
-      if (p.nk) await remove(ref(db, 'names/' + p.nk)).catch(() => {});
-      await remove(ref(db, 'players/' + id));
-      try { const pl = (await get(ref(db, 'plots2'))).val() || {}, u = {}; for (const [k, o] of Object.entries(pl)) if (o && o.id === id) { u['plots2/' + k] = null; u['furn/h_' + k] = null; await aptClear(db, k, u); } u['bank/acc/' + id] = null; await update(ref(db), u); if (typeof refreshPlots === 'function') refreshPlots(); } catch (e) { }
-      playersMenu();
-    } catch (e) { alert('❌ Silinemedi: ' + (e.message || e)); }
+    if (!confirm(`🗑 "${p.name}" hesabı KOMPLE silinsin mi?\n\nParası, mesleği, evleri, apartmanları, dükkânları, villası, galerisi, banka hesabı, eşyaları, arkadaş listesi ve göç paketleri gider.\nAynı Google/e-posta hesabıyla öteki ülkelerde açtığı hesaplar da (bağlıysan) silinir.\n\nGERİ ALINAMAZ!`)) return;
+    try { const n = await adminWipeAll(id, p); playersMenu(); alert(`✅ ${p.name} silindi${n > 1 ? ` (${n} ülkedeki hesabıyla birlikte)` : ''}`); }
+    catch (e) { alert('❌ Silinemedi: ' + (e.message || e)); }
   });
   mcard.querySelector('#mclose').onclick = closeModal; modalEl.style.display = 'flex';
 }
@@ -12716,6 +12711,51 @@ async function gocTzMenu() {
   const n = await gocTzGive(L, v);
   alert(`✅ ${n} oyuncuya ${v.toLocaleString('tr')} 💰 tazminat verildi`);
   if (n) say(`🎁 Göç eden ${n} komşumuza özür hediyesi verildi! Yaşanan sorun düzeltildi 🙏`, true, 'ann');
+}
+// ================= v117: YÖNETİCİ "HESABI SİL" KOMPLE • o hesaba ait her şey + aynı Google/e-postanın öteki ülkelerdeki hesapları =================
+async function adminWipe(D, id) {
+  const g = async p => (await get(ref(D, p)).catch(() => null))?.val() || null;
+  const p = await g('players/' + id) || {};
+  const u = {}, del = k => { u[k] = null; };
+  try { await update(ref(D, 'online/' + id), { kick: now(), soft: 1 }); } catch (e) { }
+  const pl = await g('plots2') || {};
+  for (const [k, o] of Object.entries(pl)) if (o && o.id === id) { del('plots2/' + k); del('furn/h_' + k); const a = await g('apt/' + k) || {}; for (const d in a) { del('apt/' + k + '/' + d); del(`furn/a_${k}_${d}`); } }
+  const ap = await g('apt') || {};
+  for (const k in ap) for (const d in (ap[k] || {})) if (ap[k][d] && ap[k][d].id === id) { del(`apt/${k}/${d}`); del(`furn/a_${k}_${d}`); }
+  for (const node of ['galeri', 'villa']) { const X = await g(node) || {}; for (const k in X) if (X[k] && (X[k].id === id || X[k].o === id)) del(node + '/' + k); }
+  const ki = await g('kira') || {}; for (const k in ki) { const v = ki[k]; if (!v) continue; if (v.o === id) del('kira/' + k); else if (v.u === id) { u['kira/' + k + '/u'] = null; u['kira/' + k + '/un'] = null; u['kira/' + k + '/nx'] = null; } }
+  const rl = await g('roles') || {}; for (const r in rl) if (rl[r] && rl[r].id === id) del('roles/' + r);
+  const cb = await g('cb'); if (cb && cb.id === id) del('cb');
+  const fr = await g('friends/' + id) || {}; for (const f in fr) del(`friends/${f}/${id}`);
+  const ko = await g('komsu/' + id) || {}; for (const f in ko) del(`komsu/${f}/${id}`);
+  try { const T = await g('fut/teams') || {}; for (const t in T) if (T[t] && T[t].o === id) { u['fut/teams/' + t + '/o'] = null; u['fut/teams/' + t + '/on'] = null; } } catch (e) { }
+  ['friends', 'freq', 'komsu', 'komsuReq', 'notify', 'hb', 'karne', 'gorev', 'mods', 'goc', 'mulk', 'gifts', 'bank/acc'].forEach(n => del(n + '/' + id));
+  if (p.nk) del('names/' + p.nk);
+  const tr = await g('transfers') || {};       // bu ülkeden çıkan / bu hesaba ait paketler ve indeksler
+  for (const [code, t] of Object.entries(tr)) { if (!t) continue;
+    if ((p.moved && p.moved.code === code) || (p.mstay && p.mstay.code === code) || (p.tcode === code) || (/^[GED]/.test(code) && (code.slice(1) === p.gh || code.slice(1) === p.eh))) del('transfers/' + code); }
+  for (const z of ['pos']) { const P = await g(z) || {}; for (const k in P) if (P[k] && P[k][id]) del(`${z}/${k}/${id}`); }
+  del('online/' + id); del('players/' + id);
+  for (const k of Object.keys(u)) if (k !== 'players/' + id) { try { await update(ref(D), { [k]: null }); } catch (e) { } }   // tek tek: biri reddedilirse ötekiler yine silinsin
+  await remove(ref(D, 'players/' + id));
+  return p;
+}
+async function adminWipeAll(id, p) {
+  let n = 0;
+  const q = await adminWipe(db, id); n++;
+  const gh = p.gh || q.gh, eh = p.eh || q.eh, mv = p.moved || q.moved;
+  for (const c of Object.keys(DBS).map(Number)) {
+    if (c === C || !DBS[c]) continue; const D = DBS[c].db;
+    const all = (await get(ref(D, 'players')).catch(() => null))?.val() || {};
+    for (const [oid, o] of Object.entries(all)) if (o && ((gh && o.gh === gh) || (eh && o.eh === eh))) { try { await adminWipe(D, oid); n++; } catch (e) { } }
+    if (mv && mv.code && mv.to === c) {          // göç paketi oradaysa: paket + paketteki binalar
+      const t = (await get(ref(D, 'transfers/' + mv.code)).catch(() => null))?.val();
+      if (t && t.by) { try { await adminWipe(D, t.by); n++; } catch (e) { } }
+      else if (t) { const pl = (await get(ref(D, 'plots2')).catch(() => null))?.val() || {}; for (const [k, o] of Object.entries(pl)) if (o && o.id === 'T' + mv.code) await remove(ref(D, 'plots2/' + k)).catch(() => { }); await remove(ref(D, 'transfers/' + mv.code)).catch(() => { }); }
+    }
+  }
+  if (typeof refreshPlots === 'function') refreshPlots();
+  return n;
 }
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
