@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112318';
+const APP_V = '2026112319';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -11968,16 +11968,21 @@ function mkPiste(dir, sweep, A, lam, w) {      // dağın etrafında dönerek in
   const e = P[N], q = P[N - 1], dx = e.x - q.x, dz = e.z - q.z, l = Math.hypot(dx, dz) || 1; for (let i = 1; i <= 14; i++) P.push({ x: e.x + dx / l * i * 1.2, z: e.z + dz / l * i * 1.2 });
   let L = 0; P.forEach((p, i) => { if (i) L += Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z); p.s = L; }); P.L = L; P.w = w; return P;
 }
-const PISTES = { b: mkPiste(1, Math.PI * 0.82, 12, 70, 13), k: mkPiste(-1, Math.PI * 1.07, 9, 50, 10) };
-PISTES.b.n = '🔵 Mavi pist'; PISTES.k.n = '⚫ Siyah pist'; PISTES.b.c = '#1e88e5'; PISTES.k.c = '#212121'; PISTES.b.vm = 8.5; PISTES.k.vm = 10.5;
-for (const k in PISTES) { const P = PISTES[k], G = []; for (let s = 30, n = 0; s < P.L - 25; s += k === 'k' ? 21 : 30, n++) G.push({ s, o: (n % 2 ? 1 : -1) * (k === 'k' ? 2.6 : 3.2), w: k === 'k' ? 4.4 : 5.6, c: n % 2 ? '#1e88e5' : '#e53935' }); P.G = G; }
+function mkStraight(th, w) {      // zirveden dümdüz aşağı (eğim çizgisi boyunca), sonunda düzlük
+  const P = [], r0 = 25, r1 = MTN.R - 4; for (let r = r0; r <= r1; r += 0.4) P.push({ x: MTN.x + r * Math.cos(th), z: MTN.z + r * Math.sin(th) });
+  const e = P[P.length - 1]; for (let i = 1; i <= 10; i++) P.push({ x: e.x + Math.cos(th) * i * 1.2, z: e.z + Math.sin(th) * i * 1.2 });
+  let L = 0; P.forEach((p, i) => { if (i) L += Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z); p.s = L; }); P.L = L; P.w = w; return P;
+}
+const PISTES = { b: mkStraight(1.55, 18), k: mkStraight(-0.3, 14) };
+PISTES.b.n = '🔵 Mavi pist'; PISTES.k.n = '⚫ Siyah pist'; PISTES.b.c = '#1e88e5'; PISTES.k.c = '#212121'; PISTES.b.vm = 8; PISTES.k.vm = 10;
+for (const k in PISTES) { const P = PISTES[k], G = [], bk = k === 'k'; for (let s = 16, n = 0; s < P.L - 22; s += bk ? 9.5 : 12, n++) G.push({ s, o: (n % 2 ? 1 : -1) * P.w * (bk ? 0.27 : 0.25), w: bk ? 3.6 : 4.6, c: n % 2 ? '#1e88e5' : '#e53935' }); P.G = G; }
 const PISTE = PISTES.b;
 const PW = 16;
 function pisteAt(s, P) { P = P || PISTE; s = Math.max(0, Math.min(P.L - 0.01, s)); let lo = 1, hi = P.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (P[m].s < s) lo = m + 1; else hi = m; } const i = lo; const a = P[i - 1], b = P[i], k = (s - a.s) / ((b.s - a.s) || 1), x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; return { x, z, tx: dx / l, tz: dz / l, nx: -dz / l, nz: dx / l }; }
 const LIFT = { x0: -124, x1: -268, z: 82 };
 const LODGE = { x: -115, y: 50, w: 10, h: 8 }, LSTA = { x: -126, y: 79.5, w: 5, h: 5 }, PILE = { x: -121, z: 28 };
-const skiZone = (px, py) => { const x = px / T, z = py / T; return (x > -128 && x < -92 && z > 20 && z < 100) || (x > -96 && x < -23.1 && z > 32 && z < 42); };
-const inSki = (x, z) => x > -135 && x < -88 && z > 15 && z < 105;
+const skiZone = (px, py) => { const x = px / T, z = py / T; return (x > -133 && x < -92 && z > 14 && z < 106) || (x > -96 && x < -23.1 && z > 32 && z < 42); };
+const inSki = (x, z) => x > -136 && x < -88 && z > 12 && z < 108;
 blocked = (f => function (x, y) { if (skiZone(x, y)) { const q = { x: x / T, y: y / T }; for (const b of [LODGE, LSTA]) if (q.x > b.x && q.x < b.x + b.w && q.y > b.y && q.y < b.y + b.h) return true; if (Math.hypot(q.x - PILE.x, q.y - PILE.z) < 2.6) return true; return false; } return f.apply(this, arguments); })(blocked);
 STOPS.push({ n: 'Kayak Merkezi', x: -100, y: 42 });
 LANDM.push({ id: 'kayak', e: '⛷', n: 'Kayak Merkezi yolu', x: -22.5, y: RC_37(), d: 'Şehrin batısından yola çık, dağdaki kayak merkezine yürü. Ya da otobüsle Kayak Merkezi durağına git.' });
@@ -12025,7 +12030,9 @@ function build3W() {
   const gm = W3.gM = new THREE.MeshLambertMaterial({ color: '#7cc06a' }), gp = new THREE.Mesh(new THREE.PlaneGeometry(456, 400), gm); gp.rotation.x = -Math.PI / 2; gp.position.set(-254, -0.02, 60); gp.receiveShadow = true; scene.add(gp);
   box(73, 0.08, RW, '#4a4f57', -59.5, 0.04, RC[4], null, false); box(73, 0.06, RW + 0.6, '#c9c9c9', -59.5, 0.03, RC[4], null, false);
   W3.rdW = box(73, 0.01, RW, '', -59.5, 0.09, RC[4], null, false, sm);
-  const pl = new THREE.Mesh(new THREE.PlaneGeometry(36, 80), new THREE.MeshLambertMaterial({ color: '#e8eef3' })); pl.rotation.x = -Math.PI / 2; pl.position.set(-110, 0.02, 60); pl.receiveShadow = true; scene.add(pl); W3.plaza = pl;
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(41, 92), new THREE.MeshLambertMaterial({ color: '#e8eef3' })); pl.rotation.x = -Math.PI / 2; pl.position.set(-112.5, 0.02, 60);
+  { const F = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L / 2.2); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; box(0.18, 1.1, 0.18, '#8d6e63', x, 0.55, z, null, false); } const r = box(L, 0.12, 0.08, '#a1887f', (x0 + x1) / 2, 0.9, (z0 + z1) / 2, null, false); r.rotation.y = -Math.atan2(z1 - z0, x1 - x0); const r2 = box(L, 0.12, 0.08, '#a1887f', (x0 + x1) / 2, 0.45, (z0 + z1) / 2, null, false); r2.rotation.y = r.rotation.y; };
+    F(-92, 14, -92, 33); F(-92, 41, -92, 106); F(-92, 106, -133, 106); F(-92, 14, -133, 14); } pl.receiveShadow = true; scene.add(pl); W3.plaza = pl;
   // dağ
   const S = 2 * MTN.R + 10, seg = 230, geo = new THREE.PlaneGeometry(S, S, seg, seg); geo.rotateX(-Math.PI / 2); const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + MTN.x, z = pos.getZ(i) + MTN.z; pos.setY(i, mtnH(x, z) - 0.05); }
@@ -12051,7 +12058,7 @@ function build3W() {
     for (let it = 0; it < 30; it++) { let ok = true; for (let i = 0; i < n; i++) { const ya = gy(TX[i]) + TH[i], yb = gy(TX[i + 1]) + TH[i + 1]; for (let k = 1; k < 12; k++) { const u = k / 12, x = TX[i] + (TX[i + 1] - TX[i]) * u, c = ya + (yb - ya) * u - 2.2; if (c - gy(x) < 4.5) { TH[i] += 0.6; TH[i + 1] += 0.6; ok = false; break; } } } if (ok) break; }
     for (let i = 0; i <= n; i++) { const x = TX[i], y = gy(x), h = TH[i]; box(0.5, h, 0.5, '#78909c', x, y + h / 2, LIFT.z, null, true); box(3.4, 0.3, 0.4, '#546e7a', x, y + h, LIFT.z, null, false); W3.lt.push([x, y + h - 0.1]); }
     for (const sd of [-1.4, 1.4]) for (let i = 0; i < n; i++) { const [xa, ya] = W3.lt[i], [xb, yb] = W3.lt[i + 1], c = box(Math.hypot(xb - xa, yb - ya), 0.05, 0.05, '#263238', (xa + xb) / 2, (ya + yb) / 2, LIFT.z + sd, null, false); c.rotation.z = Math.atan2(yb - ya, xb - xa); }
-    W3.ch = []; for (let i = 0; i < 18; i++) { const g = new THREE.Group(); box(0.05, 1.3, 0.05, '#263238', 0, -0.65, 0, g, false); box(1.4, 0.12, 0.6, ['#e53935', '#1e88e5', '#fdd835'][i % 3], 0, -1.35, 0, g); box(1.4, 0.6, 0.1, ['#e53935', '#1e88e5', '#fdd835'][i % 3], 0, -1.05, -0.28, g); scene.add(g); W3.ch.push(g); }
+    W3.ch = []; for (let i = 0; i < 18; i++) { const g = new THREE.Group(); box(0.06, 2.6, 0.06, '#263238', 0, -1.3, 0, g, false); box(1.4, 0.12, 0.6, ['#e53935', '#1e88e5', '#fdd835'][i % 3], 0, -2.65, 0, g); box(1.4, 0.6, 0.1, ['#e53935', '#1e88e5', '#fdd835'][i % 3], 0, -2.35, -0.28, g); box(1.4, 0.06, 0.06, '#263238', 0, -2.0, 0.3, g, false); scene.add(g); W3.ch.push(g); } W3.myCh = W3.ch[0].clone(); scene.add(W3.myCh); W3.myCh.visible = false;
     box(5, 3.2, 5, '#8d6e63', LSTA.x + 2.5, 1.6, LSTA.y + 2.5, null, true); box(5.6, 0.5, 5.6, '#f5f9fd', LSTA.x + 2.5, 3.4, LSTA.y + 2.5, null, false);
     const tx = LIFT.x1, ty = mtnH(tx, LIFT.z); box(5, 3, 5, '#8d6e63', tx - 1, ty + 1.5, LIFT.z, null, true); box(5.6, 0.5, 5.6, '#f5f9fd', tx - 1, ty + 3.2, LIFT.z, null, false); }
   // kayak evi + şehrin adı
@@ -12093,7 +12100,7 @@ function snowTick(t) {
   W3.tr.forEach((g, i) => { g.visible = act; if (!act) return; const s = (N / 1000 * TRV + i * TRK.L / 3) % TRK.L, p = routeAt(TRK, s); g.position.set(p.x, 0.08, p.z); g.rotation.y = p.h; const going = s < TRK[3].s; g.userData.load.visible = going; });
   if (W3.pile) W3.pile.scale.set(1 + d * 2, 0.7 + d * 3, 1 + d * 2);
   // teleferik koltukları
-  if (W3.ch) { const L = W3.lt, n = L.length - 1, tot = 2 * n, myL = typeof SKI !== 'undefined' && SKI.on && SKI.ph === 'lift' && SKI.p; W3.ch.forEach((g, i) => { let f = ((t / 1000) * 0.03 + i / W3.ch.length) % 1, up = f < 0.5, u = (up ? f : 1 - f) * 2 * n, j = Math.min(n - 1, Math.floor(u)), k = u - j; const [xa, ya] = L[up ? j : j], [xb, yb] = L[j + 1]; g.position.set(xa + (xb - xa) * k, ya + (yb - ya) * k - 0.05, LIFT.z + (up ? 1.4 : -1.4)); g.rotation.y = Math.PI / 2; g.visible = !(myL && Math.hypot(g.position.x - SKI.p.x, g.position.z - SKI.p.z) < 5); }); }
+  if (W3.ch) { const L = W3.lt, n = L.length - 1, tot = 2 * n, myL = typeof SKI !== 'undefined' && SKI.on && SKI.ph === 'lift' && SKI.p; W3.ch.forEach((g, i) => { let f = ((t / 1000) * 0.03 + i / W3.ch.length) % 1, up = f < 0.5, u = (up ? f : 1 - f) * 2 * n, j = Math.min(n - 1, Math.floor(u)), k = u - j; const [xa, ya] = L[up ? j : j], [xb, yb] = L[j + 1]; g.position.set(xa + (xb - xa) * k, ya + (yb - ya) * k - 0.05, LIFT.z + (up ? 1.4 : -1.4)); g.rotation.y = Math.PI / 2; g.visible = !(myL && Math.hypot(g.position.x - SKI.p.x, g.position.z - SKI.p.z) < 5); }); if (W3.myCh) { W3.myCh.visible = !!myL; if (myL) { W3.myCh.position.set(SKI.p.x, liftY(SKI.p.x) - 0.05, LIFT.z + 1.4); W3.myCh.rotation.y = Math.PI / 2; } } }
 }
 kk10Anim = (f => function (t) { const r = f.apply(this, arguments); try { snowTick(t); } catch (e) { if (!snowTick.e) { snowTick.e = 1; console.warn('snow', e); } } return r; })(kk10Anim);
 // dağdaki kişiler yerden yüksekte; kayak yapanlar çömelik + kayaklı
@@ -12101,7 +12108,7 @@ syncPerson = (f => function (id, p, me, t) {
   f.apply(this, arguments); const m = peopleMesh[id]; if (!m || !m.g.visible) return; const x = m.g.position.x, z = m.g.position.z;
   if (x < -120) m.g.position.y += mtnH(x, z);
   if (me && SKI.on && SKI.p) { const P = SKI.p; m.g.position.set(P.x, P.y, P.z); m.g.rotation.y = P.h; if (SKI.ph === 'lift') { m.legL.rotation.x = m.legR.rotation.x = -1.4; if (m.skis) m.skis.visible = false; m.g.rotation.y = -Math.PI / 2; m.g.rotation.z = 0; return; } }
-  if (!me && p.sk === 2 && x < -120) { m.g.position.y = liftY(x) - 2.0; m.legL.rotation.x = m.legR.rotation.x = -1.4; if (m.skis) m.skis.visible = false; return; }
+  if (!me && p.sk === 2 && x < -120) { m.g.position.y = liftY(x) - 3.25; m.legL.rotation.x = m.legR.rotation.x = -1.4; if (m.skis) m.skis.visible = false; return; }
   const sk = me ? SKI.on : (p.sk || (p.skiT0 != null));
   if (sk) { if (!m.skis) { m.skis = new THREE.Group(); for (const sx of [-0.14, 0.14]) box(0.1, 0.04, 1.6, '#e53935', sx, 0.03, 0.1, m.skis, false); m.g.add(m.skis); } m.skis.visible = true; m.legL.rotation.x = m.legR.rotation.x = -0.5; m.armL.rotation.x = m.armR.rotation.x = -0.7; m.g.position.y -= 0.1;
     const lean = me ? SKI.steer || 0 : 0; m.g.rotation.z = -lean * 0.25; }
@@ -12759,11 +12766,11 @@ function skiStep2(dt) {
   if (!SKI.on) return; const pn = performance.now(), P = SKI.P, hud = SKI.ui && SKI.ui.querySelector('#skH');
   if (pn < SKI.lift + LIFT_T) {   // teleferik
     const k = (pn - SKI.lift) / LIFT_T, x = LIFT.x0 + (LIFT.x1 - LIFT.x0) * Math.min(1, Math.max(0, k)), z = LIFT.z + 1.4;
-    ME.x = x * T; ME.y = z * T; SKI.ph = 'lift'; SKI.p = { x, z, y: liftY(x) - 2.0, h: -Math.PI / 2 }; if (hud) hud.textContent = `🚡 Zirveye çıkılıyor… ${P.n}`; if (pn - SKI.pub > 400) { SKI.pub = pn; sendPos(true); } return; }
+    ME.x = x * T; ME.y = z * T; SKI.ph = 'lift'; SKI.p = { x, z, y: liftY(x) - 3.25, h: -Math.PI / 2 }; if (hud) hud.textContent = `🚡 Zirveye çıkılıyor… ${P.n}`; if (pn - SKI.pub > 400) { SKI.pub = pn; sendPos(true); } return; }
   if (pn < SKI.t0) {   // iniş noktasından pistin başına
     const k = (pn - SKI.lift - LIFT_T) / GLIDE_T, q = k * k * (3 - 2 * k), A = { x: LIFT.x1, z: LIFT.z + 1.4 }, B = pisteAt(0, P), x = A.x + (B.x - A.x) * q, z = A.z + (B.z - A.z) * q;
     if (SKI.ph !== 'glide') { SKI.ph = 'glide'; pub({ sk: 1 }); skiBig(P.n + '<br><span style="font-size:22px">Kapılardan geç, ağaçlara dikkat!</span>', 1800); }
-    ME.x = x * T; ME.y = z * T; const ya = liftY(LIFT.x1) - 2.0, yb = mtnH(x, z); SKI.p = { x, z, y: Math.max(ya + (yb - ya) * q, yb), h: Math.atan2(B.tx, B.tz) }; SKI.x = B.x; SKI.z = B.z; SKI.h = Math.atan2(B.tx, B.tz); return; }
+    ME.x = x * T; ME.y = z * T; const ya = liftY(LIFT.x1) - 3.25, yb = mtnH(x, z); SKI.p = { x, z, y: Math.max(ya + (yb - ya) * q, yb), h: Math.atan2(B.tx, B.tz) }; SKI.x = B.x; SKI.z = B.z; SKI.h = Math.atan2(B.tx, B.tz); return; }
   SKI.ph = 'ski'; const K = SKI.keys;
   let st = SKI.jx; if (K.arrowleft || K.a) st = -1; if (K.arrowright || K.d) st = 1; if (Math.abs(st) < 0.06) st = 0;
   const gas = SKI.gas || K.arrowup || K.w, brk = SKI.brk || K.arrowdown || K.s || K[' '];
@@ -12772,7 +12779,7 @@ function skiStep2(dt) {
   SKI.steer += (st - SKI.steer) * Math.min(1, dt * 7);
   const [ni, nd] = skiNearIdx(P, SKI.x, SKI.z, SKI.idx, 160), onP = nd < P.w / 2 + 0.3; if (onP && ni > SKI.idx) SKI.idx = ni;
   const pt = pisteAt(P[SKI.idx].s, P), th = Math.atan2(pt.tx, pt.tz);
-  SKI.h += SKI.steer * (P === PISTES.k ? 2.3 : 2.0) * dt;
+  SKI.h -= SKI.steer * (P === PISTES.k ? 2.4 : 2.1) * dt;
   if (!st) { let d = th - SKI.h; d = Math.atan2(Math.sin(d), Math.cos(d)); SKI.h += d * Math.min(1, dt * 0.7); }   // hafif yardım
   const fx = Math.sin(SKI.h), fz = Math.cos(SKI.h), e = 0.6, gX = (mtnH(SKI.x + e, SKI.z) - mtnH(SKI.x - e, SKI.z)) / (2 * e), gZ = (mtnH(SKI.x, SKI.z + e) - mtnH(SKI.x, SKI.z - e)) / (2 * e), down = -(gX * fx + gZ * fz);
   const vm = onP ? P.vm : 4;
@@ -12820,7 +12827,8 @@ async function skiPrizeCheck() {          // geçen haftanın birincisi kendi ö
 { let tries = 0; const iv = setInterval(() => { if (typeof db === 'undefined' || !db || !ME || !myId) { if (++tries > 900) clearInterval(iv); return; } clearInterval(iv); setTimeout(skiPrizeCheck, 8000); setInterval(skiPrizeCheck, 15 * 60000); }, 1000); }
 // düşme pozu (benim ve başkalarının)
 syncPerson = (f => function (id, p, me, t) { f.apply(this, arguments); const m = peopleMesh[id]; if (!m || !m.g.visible) return;
-  const fl = me ? (SKI.on && SKI.fall && performance.now() < SKI.fall) : (p.skf && now() - p.skf < 2000); if (fl) { m.g.rotation.z = 1.35; m.g.position.y += 0.25; } })(syncPerson);
+  const fl = me ? (SKI.on && SKI.fall && performance.now() < SKI.fall) : (p.skf && now() - p.skf < 2000); if (fl) { m.g.rotation.z = 1.35; m.g.position.y += 0.25; }
+  const lift = me ? (SKI.on && SKI.ph === 'lift' && SKI.p) : (p.sk === 2 && m.g.position.x < -120); if (lift) { m.legL.rotation.x = m.legR.rotation.x = -1.5; m.g.rotation.set(0, -Math.PI / 2, 0); if (m.skis) m.skis.visible = true; m.armL.rotation.x = m.armR.rotation.x = -0.4; } })(syncPerson);
 // ---------- kayak yolu: gerçek yol (araçlar takılmaz), şehir yolları gibi görünür; otobüs/yol tarifi yoldan gider ----------
 XROADS.push([-104, -22, 35.9, 38.1], [-104.5, -95.5, 35.9, 44]);
 const SKI_ROAD = () => { const z = RC_37(); return [-30, -40, -50, -60, -70, -80, -90, -98].map(x => ({ x: x * T, y: z * T })).concat([{ x: -100 * T, y: (z + 3) * T }]); };
