@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KK Yönetim</title>
+<link rel="manifest" href="manifest-admin.json">
+<meta name="theme-color" content="#c0392b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KK Yönetim">
+<link rel="apple-touch-icon" href="icon-admin-192.png">
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f1a2e;color:#fff;font:600 17px system-ui;text-align:center;padding:24px;box-sizing:border-box}
+.c{max-width:360px}img{width:96px;border-radius:22px}a{display:block;margin:22px 0 10px;background:#c0392b;color:#fff;text-decoration:none;padding:15px;border-radius:14px;font-weight:800}p{opacity:.85;font-size:15px;line-height:1.5}</style></head>
+<body><div class="c"><img src="icon-admin-192.png" alt=""><h2>Komşukent Yönetim</h2>
+<a id="go" href="index.html#yonetim">🛠 Yönetim paneline gir</a>
+<p id="tip">📲 Ana ekrana eklemek için <b>şimdi</b> Safari'de <b>Paylaş → Ana Ekrana Ekle</b> de. Ana ekrandaki <b>KK Yönetim</b> simgesi her zaman paneli açar.</p></div>
+<script>
+const app = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const go = () => location.replace('index.html?v=' + Date.now().toString(36) + '#yonetim');
+if (app) { document.getElementById('tip').textContent = 'Panel açılıyor…'; setTimeout(go, 300); }
+</script></body></html>

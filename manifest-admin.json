@@ -2,7 +2,7 @@
   "name": "Komşukent Yönetim",
   "short_name": "KK Yönetim",
   "description": "Takipçilerin yaşadığı şehir oyunu: ev al, iş kur, seçim kazan!",
-  "start_url": "./index.html#yonetim",
+  "start_url": "./yonetim.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
@@ -23,5 +23,5 @@
       "purpose": "any"
     }
   ],
-  "id": "./index.html#yonetim"
+  "id": "./yonetim.html"
 }
