@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112321';
+const APP_V = '2026112322';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -11978,7 +11978,7 @@ const PISTES = {
   b: mkTrack([[-396, 100], [-372, 106], [-350, 126], [-328, 142], [-304, 140], [-284, 120], [-264, 106], [-242, 112], [-222, 132], [-200, 142], [-178, 134], [-160, 116], [-146, 106], [-134, 103]], 16),
   k: mkTrack([[-396, 64], [-374, 52], [-354, 24], [-336, -6], [-312, -22], [-290, -2], [-276, 32], [-258, 52], [-238, 32], [-222, 0], [-200, -18], [-180, 4], [-166, 36], [-150, 46], [-140, 38], [-132, 34]], 12)
 };
-PISTES.b.n = '🔵 Mavi pist'; PISTES.k.n = '⚫ Siyah pist'; PISTES.b.c = '#1e88e5'; PISTES.k.c = '#212121'; PISTES.b.vm = 10; PISTES.k.vm = 12.5;
+PISTES.b.n = '🔵 Mavi pist'; PISTES.k.n = '⚫ Siyah pist'; PISTES.b.c = '#1e88e5'; PISTES.k.c = '#212121'; PISTES.b.vm = 10; PISTES.k.vm = 12.5; PISTES.b.vb = 21; PISTES.k.vb = 19;
 PISTES.b.R = [{ s: 0.33, l: 4.5, h: 0.9 }, { s: 0.68, l: 4.5, h: 0.9 }]; PISTES.k.R = [{ s: 0.24, l: 5.5, h: 1.6 }, { s: 0.5, l: 5.5, h: 1.7 }, { s: 0.78, l: 6, h: 1.8 }];
 for (const k in PISTES) { const P = PISTES[k]; P.G = []; P.R.forEach(r => { r.s0 = r.s * P.L; r.s1 = r.s0 + r.l; }); P.FIN = P.L - 8; }
 const PISTE = PISTES.b;
@@ -11990,7 +11990,7 @@ const skiZone = (px, py) => { const x = px / T, z = py / T; return (x > -133 && 
 const inSki = (x, z) => x > -136 && x < -88 && z > 12 && z < 108;
 blocked = (f => function (x, y) { if (skiZone(x, y)) { const q = { x: x / T, y: y / T }; for (const b of [LODGE, LSTA]) if (q.x > b.x && q.x < b.x + b.w && q.y > b.y && q.y < b.y + b.h) return true; if (Math.hypot(q.x - PILE.x, q.y - PILE.z) < 2.6) return true; return false; } return f.apply(this, arguments); })(blocked);
 STOPS.push({ n: 'Kayak Merkezi', x: -100, y: 42 });
-LANDM.push({ id: 'kayak', e: '⛷', n: 'Kayak Merkezi yolu', x: -22.5, y: RC_37(), d: 'Şehrin batısından yola çık, dağdaki kayak merkezine yürü. Ya da otobüsle Kayak Merkezi durağına git.' });
+LANDM.push({ id: 'kayak', e: '⛷', n: 'Kayak Merkezi', x: -101.5, y: 54, d: 'Şehrin batısından yola çık, dağdaki kayak merkezine yürü. Ya da otobüsle Kayak Merkezi durağına git.' });
 function RC_37() { return CO + 4 * BLK + RW / 2; }
 mapBaseX = (f => function (x, rr) { f.apply(this, arguments); x.fillStyle = '#5d636b'; rr(CO, RC_37() - 1, CO + 2, RC_37() + 1); x.fillStyle = '#ffffff'; x.font = 'bold ' + (MPX * 3) + 'px system-ui'; x.fillText('⛷', (CO + 0.2) * MPX, (RC_37() - 1.6) * MPX); })(mapBaseX);
 // ---------- kar küreme araçları ve kamyonlar ----------
@@ -12055,8 +12055,8 @@ function build3W() {
       bk.castShadow = true; bk.receiveShadow = true; scene.add(bk);
       for (let s = 10; s < P.L - 10; s += 14) { const p = pisteAt(s, P); for (const sd of [-1, 1]) { const x = p.x + p.nx * sd * (W / 2 + 0.55), z = p.z + p.nz * sd * (W / 2 + 0.55); box(0.12, 1.6, 0.12, P.c, x, mtnH(x, z) + 1.4, z, null, false); } }
       // rampalar
-      for (const r of P.R) { const p = pisteAt((r.s0 + r.s1) / 2, P), ang = Math.atan2(r.h, r.l), y0 = mtnH(p.x, p.z) + 0.1; const g = new THREE.Group(); g.position.set(p.x, y0 + r.h / 2, p.z); g.rotation.order = 'YXZ'; g.rotation.y = Math.atan2(p.tx, p.tz); g.rotation.x = -ang;
-        box(W * 0.7, 0.18, Math.hypot(r.l, r.h), '#bfe3ff', 0, 0, 0, g, true); for (const sd of [-1, 1]) box(0.25, 0.3, Math.hypot(r.l, r.h), '#ff7043', sd * W * 0.35, 0.1, 0, g, false); scene.add(g); }
+      for (const r of P.R) { const p0 = pisteAt(r.s0, P), p1 = pisteAt(r.s1, P), y0 = mtnH(p0.x, p0.z) + 0.12, y1 = mtnH(p1.x, p1.z) + 0.12 + r.h, ln = Math.hypot(r.l, y1 - y0), ang = Math.atan2(y1 - y0, r.l), g = new THREE.Group(); g.position.set((p0.x + p1.x) / 2, (y0 + y1) / 2, (p0.z + p1.z) / 2); g.rotation.order = 'YXZ'; g.rotation.y = Math.atan2(p1.x - p0.x, p1.z - p0.z); g.rotation.x = -ang;
+        box(W * 0.7, 0.2, ln, '#bfe3ff', 0, 0, 0, g, true); for (const sd of [-1, 1]) box(0.25, 0.32, ln, '#ff7043', sd * W * 0.35, 0.12, 0, g, false); box(W * 0.7, 0.12, 0.3, '#ff7043', 0, 0.06, ln / 2 - 0.15, g, false); scene.add(g); }
       // başlangıç kapısı + bitiş kemeri
       const pa = (s, txt, c1) => { const p = pisteAt(s, P), y = mtnH(p.x, p.z); for (const sd of [-1, 1]) box(0.35, 4.4, 0.35, c1, p.x + p.nx * sd * (W / 2 + 0.3), y + 2.2, p.z + p.nz * sd * (W / 2 + 0.3), null, true);
         const sg = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.8, 1.3), new THREE.MeshBasicMaterial({ map: signTex(txt, c1, '#ffffff', 1024, 150), side: THREE.DoubleSide })); sg.position.set(p.x, y + 4.5, p.z); sg.rotation.y = Math.atan2(p.tx, p.tz) + Math.PI; scene.add(sg);
@@ -12789,11 +12789,11 @@ function skiMakeBots() { const P = SKI.P, rnd = skiRnd(SKI.rid), n = SKI.botN ||
   for (let i = 0; i < n; i++) { let k; do k = Math.floor(rnd() * SKI_BOTN.length); while (used.has(k) && used.size < SKI_BOTN.length); used.add(k);
     const lane = 3 - i, st = skiStartPos(P, lane), pp = pisteAt(0, P); SKI.bots.push({ id: 'skb' + i, name: SKI_BOTN[k], col: ['#e67e22', '#8e44ad', '#16a085', '#c0392b', '#2c3e50', '#d35400'][k], sk: 0.93 + rnd() * 0.1, ph: rnd() * 6.28, s: Math.max(0, (st.x - pp.x) * pp.tx + (st.z - pp.z) * pp.tz), o: ((lane % 2) ? 1 : -1) * P.w * 0.22, v: 0, y: 0, vy: 0, mis: 0, fin: 0, rnd: skiRnd(SKI.rid + i * 7919 + 1), tt: 0, last: 0 }); } }
 function skiBotStep(b, dt, P) {          // botlar: yolu takip eder, virajda yavaşlar, rampadan atlar, ara sıra hata yapar
-  if (b.fin) return; const i = Math.min(P.length - 1, Math.round(b.s / 0.5)), ka = P[Math.min(P.length - 1, i + 14)].k, tgt = P.vm * b.sk * (1 - Math.min(0.22, ka * 3.5));
+  if (b.fin) return; const i = Math.min(P.length - 1, Math.round(b.s / 0.5)), ka = P[Math.min(P.length - 1, i + 14)].k, tgt = P.vb * b.sk * (1 - Math.min(0.42, ka * 7));
   if (b.mis > 0) b.mis -= dt; else if (b.rnd() < dt * 0.05) b.mis = 1.0 + b.rnd();
   b.v += ((b.mis > 0 ? tgt * 0.5 : tgt) - b.v) * Math.min(1, dt * (b.v < tgt ? 1.4 : 2.5)); b.s += b.v * dt;
   b.o += ((Math.sin(b.s / 23 + b.ph) * P.w * 0.2) - b.o) * Math.min(1, dt * 1.5);
-  const rh = skiRampH(P, b.s); if (b.y > 0 || b.vy > 0) { b.vy -= 22 * dt; b.y += b.vy * dt; if (b.y <= rh) { b.y = rh; b.vy = 0; } } else { const R = P.R.find(r => b.s >= r.s1 && b.s - b.v * dt < r.s1); if (R) { b.y = R.h; b.vy = b.v * (R.h / R.l) * 1.3 + 2; } else b.y = rh; }
+  const rh = skiRampH(P, b.s); if (b.air) { b.vy -= 20 * dt; b.y += b.vy * dt; if (b.y <= rh && b.vy <= 0) { b.y = rh; b.vy = 0; b.air = 0; } } else { const R = P.R.find(r => b.s >= r.s1 && b.s - b.v * dt < r.s1); if (R) { b.y = R.h; b.vy = b.v * (R.h / R.l) * 1.1 + 3; b.air = 1; } else b.y = rh; }
   if (b.s >= P.FIN) { b.fin = b.tt; }
 }
 function skiBots(t) {                     // botları çiz (her karede)
@@ -12827,22 +12827,22 @@ function skiStep2(dt) {
   if (SKI.ph === 'done') { if (pn > SKI.doneT) skiEnd(false); return; }
   // ---- yarış: go-kart gibi sür, yokuş hız verir, kenar setine sürtünce yavaşla
   const K = SKI.keys; let st = SKI.jx; if (K.arrowleft || K.a) st = -1; if (K.arrowright || K.d) st = 1; if (Math.abs(st) < 0.06) st = 0;
-  const gas = SKI.gas || K.arrowup || K.w, brk = SKI.brk || K.arrowdown || K.s || K[' '], air = SKI.ay > 0.05 || SKI.vy > 0;
+  const gas = SKI.gas || K.arrowup || K.w, brk = SKI.brk || K.arrowdown || K.s || K[' '], air = !!SKI.inAir;
   SKI.steer += (st - SKI.steer) * Math.min(1, dt * 7); if (!air) SKI.h -= SKI.steer * (SKI.pk === 'k' ? 2.3 : 2.0) * dt;
   const fx = Math.sin(SKI.h), fz = Math.cos(SKI.h), e = 0.6, gX = (mtnH(SKI.x + e, SKI.z) - mtnH(SKI.x - e, SKI.z)) / (2 * e), gZ = (mtnH(SKI.x, SKI.z + e) - mtnH(SKI.x, SKI.z - e)) / (2 * e), down = -(gX * fx + gZ * fz);
-  if (!air) SKI.v += (9.8 * 0.5 * down + (gas ? 1.5 : 0) - 0.012 * SKI.v * SKI.v - (brk ? 7 : 0) - Math.abs(SKI.steer) * 0.11 * SKI.v) * dt;
-  SKI.v = Math.max(gas ? 2 : 0.5, Math.min(P.vm, SKI.v)); SKI.x += fx * SKI.v * dt; SKI.z += fz * SKI.v * dt;
+  if (!air) SKI.v += (9.8 * 0.5 * down + (gas ? 1.5 : 0) - 0.009 * SKI.v * SKI.v - (brk ? 7 : 0) - Math.abs(SKI.steer) * 0.11 * SKI.v) * dt;
+  SKI.v = Math.max(gas ? 2 : 0.5, Math.min(40, SKI.v)); SKI.x += fx * SKI.v * dt; SKI.z += fz * SKI.v * dt;
   const [ni] = skiNearIdx(P, SKI.x, SKI.z, SKI.idx, 60); if (ni > SKI.idx) SKI.idx = ni;
   const pt = pisteAt(P[SKI.idx].s, P), lat = (SKI.x - pt.x) * pt.nx + (SKI.z - pt.z) * pt.nz, lim = P.w / 2 - 0.55, sAlong = P[SKI.idx].s + (SKI.x - pt.x) * pt.tx + (SKI.z - pt.z) * pt.tz;
   if (Math.abs(lat) > lim) { const o = Math.sign(lat) * lim; SKI.x = pt.x + pt.nx * o + pt.tx * (sAlong - P[SKI.idx].s); SKI.z = pt.z + pt.nz * o + pt.tz * (sAlong - P[SKI.idx].s); SKI.v *= Math.max(0, 1 - 2.2 * dt); let d = Math.atan2(pt.tx, pt.tz) - SKI.h; d = Math.atan2(Math.sin(d), Math.cos(d)); SKI.h += d * Math.min(1, dt * 4); if (pn - (SKI.scr || 0) > 900) { SKI.scr = pn; try { navigator.vibrate && navigator.vibrate(40); } catch (e2) { } } }
   // rampa: üstünden geçince havaya
-  const rh = skiRampH(P, sAlong); if (air) { SKI.vy -= 22 * dt; SKI.ay += SKI.vy * dt; if (SKI.ay <= rh) { SKI.ay = rh; SKI.vy = 0; if (SKI.inAir) { SKI.inAir = 0; if (pn - SKI.airT > 450) skiBig('🛬 Süper iniş!', 700); } } }
-  else { const R = P.R.find(r => sAlong >= r.s1 && (SKI.lastS || 0) < r.s1); if (R && SKI.v > 3) { SKI.ay = R.h; SKI.vy = SKI.v * (R.h / R.l) * 1.3 + 2; SKI.inAir = 1; SKI.airT = pn; } else SKI.ay = rh; }
+  const rh = skiRampH(P, sAlong); if (air) { SKI.vy -= 20 * dt; SKI.ay += SKI.vy * dt; if (SKI.ay <= rh && SKI.vy <= 0) { SKI.ay = rh; SKI.vy = 0; SKI.inAir = 0; if (pn - SKI.airT > 450) skiBig('🛬 Süper iniş!', 700); } }
+  else { const R = P.R.find(r => sAlong >= r.s1 && (SKI.lastS || 0) < r.s1); if (R && SKI.v > 3) { SKI.ay = R.h; SKI.vy = SKI.v * (R.h / R.l) * 1.1 + 3; SKI.inAir = 1; SKI.airT = pn; skiBig('🚀', 500); } else SKI.ay = rh; }
   SKI.lastS = sAlong;
   // çarpışma: oyuncular + botlar → ikisi de yavaşlar
   const near = []; for (const b of SKI.bots || []) if (b.x != null && !b.fin) near.push([b.x, b.z]); for (const id in others) { const o = others[id]; if (o && o.sk && o.x != null && live(o)) near.push([o.x / T, o.y / T]); }
   for (const [ox, oz] of near) { const dx = SKI.x - ox, dz = SKI.z - oz, d = Math.hypot(dx, dz); if (d < 1.15 && d > 0.01 && !air) { SKI.v *= 0.6; SKI.x += dx / d * (1.15 - d); SKI.z += dz / d * (1.15 - d); if (pn - (SKI.hit || 0) > 1200) { SKI.hit = pn; skiBig('💥', 500); } } }
-  SKI.p = { x: SKI.x, z: SKI.z, y: mtnH(SKI.x, SKI.z) + SKI.ay, h: SKI.h }; ME.x = SKI.x * T; ME.y = SKI.z * T;
+  SKI.p = { x: SKI.x, z: SKI.z, y: mtnH(SKI.x, SKI.z) + 0.12 + SKI.ay, h: SKI.h }; ME.x = SKI.x * T; ME.y = SKI.z * T;
   const tm = pn - SKI.t0, myS = sAlong; let place = 1; for (const b of SKI.bots || []) if (b.fin ? true : b.s > myS) place++;
   for (const id in others) { const o = others[id]; if (o && o.sk && live(o) && o.x != null) { const [oi] = skiNearIdx(P, o.x / T, o.y / T, 0, P.length); if (P[oi].s > myS) place++; } }
   SKI.place = place; if (hud) hud.textContent = `${P.n} ⏱ ${(tm / 1000).toFixed(1)} • ${place}. sıra • ${Math.round(SKI.v * 3.6 * 1.6)} km/sa`;
@@ -12884,14 +12884,17 @@ async function skiPrizeCheck() {
 // kayak pozları: teleferikte oturuş (gidiş yönüne bakarak), botların zıplaması
 syncPerson = (f => function (id, p, me, t) { f.apply(this, arguments); const m = peopleMesh[id]; if (!m || !m.g.visible) return;
   const lift = me ? (SKI.on && SKI.ph === 'lift' && SKI.p) : (p.sk === 2 && m.g.position.x < -120); if (lift) { m.legL.rotation.x = m.legR.rotation.x = -1.5; m.g.rotation.set(0, -Math.PI / 2, 0); if (m.skis) m.skis.visible = true; m.armL.rotation.x = m.armR.rotation.x = -0.4; }
-  if (!me && p.ja) m.g.position.y += p.ja; if (!me && p.skh != null) m.g.rotation.y = p.skh; })(syncPerson);
+  if (!me && p.ja) m.g.position.y += p.ja; if (!me && p.skh != null) m.g.rotation.y = p.skh;
+  const onSki = me ? (SKI.on && SKI.ph !== 'lift') : (p.sk === 1 && m.g.position.x < -120);
+  if (onSki && m.skis) { const x = m.g.position.x, z = m.g.position.z, hy = m.g.rotation.y, fx = Math.sin(hy), fz = Math.cos(hy), dh = (mtnH(x + fx * 0.8, z + fz * 0.8) - mtnH(x - fx * 0.8, z - fz * 0.8)) / 1.6, a = Math.atan(dh);
+    m.skis.rotation.x = -a; m.skis.position.y = 0.06; m.g.position.y += 0.22 + Math.abs(Math.tan(a)) * 0.8; m.skis.visible = true; } })(syncPerson);
 // ---------- kayak yolu: gerçek yol (araçlar takılmaz), şehir yolları gibi görünür; otobüs/yol tarifi yoldan gider ----------
 XROADS.push([-104, -22, 35.9, 38.1], [-104.5, -95.5, 35.9, 44]);
 const SKI_ROAD = () => { const z = RC_37(); return [-30, -40, -50, -60, -70, -80, -90, -98].map(x => ({ x: x * T, y: z * T })).concat([{ x: -100 * T, y: (z + 3) * T }]); };
 navPath = (f => function (sx, sy, gx, gy, bus) {
   const W = x => x < CO + 0.2, z = RC_37();
   if (W(gx) && W(sx)) return [];
-  if (W(gx)) { const a = f.call(this, sx, sy, CO + 0.6, z, bus); if (!a) return null; return a.concat(SKI_ROAD()); }
+  if (W(gx)) { const a = f.call(this, sx, sy, CO + 0.6, z, bus); if (!a) return null; return a.concat(SKI_ROAD(), [{ x: gx * T, y: gy * T }]); }
   if (W(sx)) { const b = f.call(this, CO + 0.6, z, gx, gy, bus); if (!b) return null; return [{ x: -100 * T, y: (z + 3) * T }].concat(SKI_ROAD().reverse(), [{ x: (CO + 0.6) * T, y: z * T }], b); }
   return f.apply(this, arguments);
 })(navPath);
