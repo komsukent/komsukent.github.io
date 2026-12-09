@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112322';
+const APP_V = '2026112323';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -7247,6 +7247,7 @@ const LANDM = [
 // ---- otobüs durakları
 const STOPS = [{ n: 'Belediye', b: 'belediye' }, { n: 'AVM', b: 'avm' }, { n: 'Hastane', b: 'hastane' }, { n: 'Stadyum', x: 39, y: 115.5 }, { n: 'Sahil', x: 110, y: 40 }, { n: 'Falez', x: 102.5, y: 140 }, { n: 'Sanayi', x: 98, y: 192 }];
 function freeNear(x, y) {
+  if (x < CO - 0.5) return { x, y };   // şehir dışı (kayak merkezi): olduğu gibi
   if (!blocked(x * T, y * T)) return { x, y };
   for (let r = 1; r < 8; r++) for (let a = 0; a < 16; a++) { const nx = x + Math.cos(a * Math.PI / 8) * r * 0.5, ny = y + Math.sin(a * Math.PI / 8) * r * 0.5; if (!blocked(nx * T, ny * T) && !inWater(nx * T, ny * T)) return { x: nx, y: ny }; }
   return { x, y };
@@ -7471,6 +7472,7 @@ function mapDraw() {
 }
 function mapTap(tx, ty) {
   const P = MV.pois || mapPOIs(); let best = null, bd = Math.max(1.6, 14 / MV.s);
+  if (typeof RC_37 === 'function' && Math.hypot(tx - (CO + 1), ty - (RC_37() - 1.4)) < 3.2) { const l = LANDM.find(l => l.id === 'kayak'); if (l) { best = { k: 'l', e: l.e, n: l.n, x: l.x, y: l.y, gx: l.x, gy: l.y, d: 'Kayak evinin kapısına kadar götürür. Teleferik ve iki yarış pisti orada.', big: 1 }; MV.sel = best.n + best.k; mapCard(best); mapDraw(); return; } }
   for (const p of P) { const d = Math.hypot(p.x - tx, p.y - ty) - (p.big ? 0.8 : 0); if (d < bd) { bd = d; best = p; } }
   if (!best) { const b = BUILD.find(b => !b.sz && tx > b.x && tx < b.x + b.w && ty > b.y && ty < b.y + b.h); if (b) best = (P.find(p => p.b === b)); }
   if (!best) best = { k: 'pt', e: '📍', n: 'Seçtiğin nokta', x: tx, y: ty, gx: tx, gy: ty };
@@ -10328,7 +10330,11 @@ let tiredT = 0; setInterval(() => { if (ME && !ME.sleep && ME.energy < 1 && now(
   el.style.cssText = 'position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 40px);max-width:min(72vw,520px);background:rgba(20,28,48,.82);color:#ffd23f;font:600 11px system-ui,sans-serif;padding:4px 10px;border-radius:12px;z-index:5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .4s';
   document.body.appendChild(el); let i = 0, off = 0; el.onclick = () => { off = now() + 10 * 60000; el.style.display = 'none'; };
   const N = () => [`📰 Ekmeğe zam! Ekmek artık ${FOOD.ekmek.p} 💰`, `🏠 Ev fiyatları uçtu: ${HOUSE_PRICE.toLocaleString('tr')} 💰`, '🧾 Aidat, elektrik ve su faturaları kapıda', '🏦 Konut kredisi başladı: %20 peşinle ev sahibi ol', '🎟 Haftalık piyango bankada, çekiliş Pazartesi', `☕ Uykusuzlara müjde: kahve ${FOOD.kahve ? FOOD.kahve.p : 45} 💰`, '🏪 Dükkan açmak isteyene kötü haber: ayda sadece 1 dükkan', `🚗 Araba fiyatları ${VEH.araba.p.toLocaleString('tr')} 💰'a çıktı`, '⚖️ Faturasını ödemeyenin mülkü haczediliyor!', `🔌 ${KESIK_GUN} gün fatura ödemeyenin elektriği kesiliyor`];
-  setInterval(() => { if (!ME || off > now() || (typeof RIDE !== 'undefined' && RIDE.on)) { el.style.display = 'none'; return; } const L = N(); el.style.display = ''; el.style.opacity = 0; setTimeout(() => { el.textContent = L[i++ % L.length]; el.style.opacity = 1; }, 400); }, 9000);
+  // v123: her haber oyuncuya bir kez gösterilir (fiyat değişirse yeni haber sayılır, yine bir kez)
+  let seen = {}; try { seen = JSON.parse(localStorage.getItem('kk_news_seen') || '{}') || {}; } catch (e) { }
+  setInterval(() => { if (!ME || off > now() || (typeof RIDE !== 'undefined' && RIDE.on)) { el.style.display = 'none'; return; } const L = N().filter(t => !seen[t]);
+    if (!L.length) { el.style.display = 'none'; return; } const t = L[0]; seen[t] = 1; try { const ks = Object.keys(seen); if (ks.length > 120) ks.slice(0, ks.length - 120).forEach(k => delete seen[k]); localStorage.setItem('kk_news_seen', JSON.stringify(seen)); } catch (e) { }
+    el.style.display = ''; el.style.opacity = 0; setTimeout(() => { el.textContent = t; el.style.opacity = 1; }, 400); }, 9000);
 })();
 
 // ================= v73: Cumhurbaşkanı payı • Bakanlar • Çekiliş =================
