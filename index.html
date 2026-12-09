@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112324';
+const APP_V = '2026112325';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -3000,6 +3000,7 @@ function adminCountryHTML() {
   <button id="aLost" style="background:#16a085;margin:4px 0">🔎 Kayıp göç paketlerini bul / geri getir</button>
   <button id="aHere" style="background:#117a65;margin:4px 0">📦 Bu ülkedeki açılmamış paketler (gelen göçler)</button>
   <button id="aGz" style="background:#6d4c41;margin:4px 0">📰 Gazete: onay bekleyen haberler</button>
+  <button id="aTv" style="background:#1a5276;margin:4px 0">📺 TV: spiker, bülten ve reklam onayları</button>
   <button id="aGReq" style="background:#2874a6;margin:4px 0">🧳 Göç paketi talepleri</button>
   <button id="aGTz" style="background:#b9770e;margin:4px 0">🎁 Göç tazminatı dağıt</button>
   <button id="aOrph" style="background:#6e2c00;margin:4px 0">🏚 Sahipsiz mülkler (silinen / göç eden hesaplar)</button>
@@ -3020,6 +3021,7 @@ function adminCountryWire(el) {
   const oh = el.querySelector('#aOrph'); if (oh) oh.onclick = orphMenu;
   const gq = el.querySelector('#aGReq'); if (gq) gq.onclick = gocReqAdmin;
   const gz = el.querySelector('#aGz'); if (gz) gz.onclick = gzAdmin;
+  const tvb = el.querySelector('#aTv'); if (tvb) tvb.onclick = tvAdmin;
   const gt = el.querySelector('#aGTz'); if (gt) gt.onclick = gocTzMenu;
   const fx = el.querySelector('#aFix'); if (fx) fx.onclick = () => { if (!Object.keys(DBS).some(c => +c !== C)) return alert('Önce göç edilen ülkelere 🔌 bağlan'); gocFix(false); };
   const rg = el.querySelector('#aRzGive'); if (rg) rg.onclick = rzGive;
@@ -13084,6 +13086,174 @@ computeActs = (f => function () { const L = f.apply(this, arguments); try { if (
   setInterval(async () => { if (!ME || document.getElementById('gzV')) return; let s = 0; try { s = +localStorage.getItem('kk_gzSeen' + C) || 0; } catch (e) { } if (now() - (gzNew.t || 0) < 30 * 60000) return; gzNew.t = now(); const A = (await get(ref(db, 'gz/a')).catch(() => null))?.val() || {}, n = Object.values(A).filter(a => a && (a.at || 0) > s).length; if (n && !gzNew.shown) { gzNew.shown = 1; toast(`📰 ${gzName()}'nde ${n} yeni haber var! Sağdaki 📰 düğmesine bas`, 5000); } }, 60000); }, 1000); }
 function gzNew() { }
 
+// ================= v125: KOMŞU TV • 5 kanal (Haber, Spor, Şehir Kamerası, Seçim & Meclis, Reklam) • görüntü oyuncunun kendi telefonunda canlı çizilir (video yüklenmez) • spikerlik ve reklam oyuncuların, onay yöneticide =================
+const TV_PRICE = 1500, TV_SPOT = 300, TV_DAYAD = 2000, TV_PAY = 100, TV_SEG = 7000;
+const TV_CH = [
+  { k: 'haber', n: 'KK Haber', e: '📰', c: '#c0392b' },
+  { k: 'spor', n: 'KK Spor', e: '🏆', c: '#d35400' },
+  { k: 'sehir', n: 'Şehir Kamerası', e: '🚁', c: '#2e86de' },
+  { k: 'secim', n: 'Seçim & Meclis', e: '🗳', c: '#8e44ad' },
+  { k: 'reklam', n: 'Reklam & Alışveriş', e: '🛍', c: '#16a085' }];
+const TV = { ch: 0, seg: [], i: 0, t0: 0, last: 0, img: null, raf: 0, ov: null, tick: [], tickX: 0, tok: 0 };
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
+const tvFree = () => { try { const x = ME.x / T, z = ME.y / T, P = [BMAP.belediye, BMAP.avm].filter(Boolean).map(b => ({ x: b.x + b.w / 2, z: b.y + b.h / 2 })); const st = LANDM.find(l => l.id === 'stad'); if (st) P.push({ x: st.x, z: st.y }); return P.some(p => Math.hypot(p.x - x, p.z - z) < 18); } catch (e) { return false; } };
+async function tvHas() { if (ME.tv) return true; try { ME.tv = !!(await get(ref(db, 'players/' + myId + '/tv'))).val(); } catch (e) { } return ME.tv; }
+// --- canlı kamera: sahneyi küçük bir hedefe çizer
+function tvShot(x, z, a, d, hy, W, H) {
+  W = W || 512; H = H || 288; if (!renderer || !THREE || !scene) return null;
+  try { const rt = tvShot.rt || (tvShot.rt = new THREE.WebGLRenderTarget(W, H)), cam = tvShot.cam || (tvShot.cam = new THREE.PerspectiveCamera(50, W / H, 0.5, 500));
+    const gy = x < -120 && typeof mtnH === 'function' ? mtnH(x, z) : 0; cam.position.set(x + Math.sin(a) * d, gy + hy, z + Math.cos(a) * d); cam.lookAt(x, gy + 1.4, z); cam.updateMatrixWorld();
+    const fn = scene.fog && scene.fog.near, ff = scene.fog && scene.fog.far; if (scene.fog) { scene.fog.near = 120; scene.fog.far = 420; }
+    renderer.setRenderTarget(rt); renderer.render(scene, cam); const buf = tvShot.buf || (tvShot.buf = new Uint8Array(W * H * 4)); renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf); renderer.setRenderTarget(null);
+    if (scene.fog) { scene.fog.near = fn; scene.fog.far = ff; }
+    const c = tvShot.cv || (tvShot.cv = document.createElement('canvas')); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) im.data.set(buf.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); g.putImageData(im, 0, 0);
+    // ekrandaki oyuncuların isimleri
+    const tags = []; for (const id in others) { const o = others[id]; if (!o || !o.name || o.x == null || !live(o)) continue; const ox = o.x / T, oz = o.y / T; if (Math.hypot(ox - x, oz - z) > 26) continue;
+      const v = new THREE.Vector3(ox, (ox < -120 && typeof mtnH === 'function' ? mtnH(ox, oz) : 0) + 3, oz).project(cam); if (v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95) tags.push([(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, o.name]); }
+    if (ME && ME.x != null) { const mx = ME.x / T, mz = ME.y / T; if (Math.hypot(mx - x, mz - z) < 26) { const v = new THREE.Vector3(mx, (mx < -120 && typeof mtnH === 'function' ? mtnH(mx, mz) : 0) + 3, mz).project(cam); if (v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95) tags.push([(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, ME.name]); } }
+    g.font = '700 13px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; const used = [];
+    for (const [tx, ty, n] of tags.slice(0, 12)) { const w = Math.min(160, g.measureText(n).width + 14); let yy = ty; for (let k = 0; k < 4 && used.some(u => Math.abs(u[0] - tx) < (u[2] + w) / 2 && Math.abs(u[1] - yy) < 20); k++) yy -= 22; used.push([tx, yy, w]);
+      g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.roundRect(tx - w / 2, yy - 10, w, 20, 10); g.fill(); g.fillStyle = '#1a1a2e'; g.fillText(n.length > 20 ? n.slice(0, 19) + '…' : n, tx, yy + 1); }
+    return c; } catch (e) { return null; }
+}
+// --- yayın akışı (her kanal için bölümler)
+const tvPlotLoc = k => { const P = PMAP[k]; return P ? { x: P.x + P.w / 2, z: P.y + P.h / 2 } : null; };
+async function tvNewsItems() {
+  const [A, E, B] = await Promise.all(['gz/a', 'gz/e', 'tv/b'].map(p => get(ref(db, p)).then(s => s.val() || {}).catch(() => ({})))), T0 = now(), L = [];
+  for (const b of Object.values(B)) if (b && T0 - (b.at || b.t) < GZ_DAY) L.push({ t: b.at || b.t, ti: b.ti, b: b.b, sp: b.n, loc: b.ph || null, cat: 'Bülten' });
+  for (const a of Object.values(A)) if (a && T0 - (a.at || a.t) < GZ_WEEK && !a.poll) L.push({ t: a.at || a.t, ti: a.ti, b: a.b, by: a.n, loc: a.ph || null, cat: a.cat || 'Gündem' });
+  for (const e of Object.values(E)) if (e && T0 - e.t < 2 * GZ_DAY) { const tx = gzStrip(e.h); if (/ yerleşti/.test(tx)) continue; const em = GZ_OK.find(x => tx.startsWith(x)); L.push({ t: e.t, ti: em ? tx.replace(em, '').trim() : tx, cat: em ? (GZ_CAT[em] || ['Gündem'])[0] : 'Gündem', e: em }); }
+  const pl = (typeof plots === 'object' && plots) || {};
+  for (const [k, o] of Object.entries(pl)) if (o && o.bs && T0 - o.bs < 2 * GZ_DAY && !String(o.id || '').startsWith('T') && PMAP[k]) L.push({ t: o.bs, ti: o.type === 'ev' ? `${o.name} yeni evine kavuştu` : o.type === 'apt' ? `${o.fl || o.name} Apartmanı yükseliyor` : `${o.shop || 'Yeni dükkân'} kapılarını açtı`, loc: tvPlotLoc(k), cat: o.type === 'ev' || o.type === 'apt' ? 'Emlak' : 'Ekonomi' });
+  return L.sort((a, b) => (b.sp ? 1 : 0) - (a.sp ? 1 : 0) || b.t - a.t);
+}
+const tvSpots = () => { const L = [...LANDM.filter(l => l.id !== 'yeni').map(l => ({ x: l.x, z: l.y, n: l.e + ' ' + l.n }))]; for (const id of ['belediye', 'avm', 'cumhur', 'banka', 'hastane', 'konser', 'cami']) { const b = BMAP[id]; if (b) L.push({ x: b.x + b.w / 2, z: b.y + b.h / 2, n: '📍 ' + b.n }); } if (typeof LODGE === 'object') L.push({ x: LODGE.x + LODGE.w / 2, z: LODGE.y + LODGE.h / 2, n: '⛷ Kayak Merkezi' }); return L; };
+async function tvBuild(ch) {
+  const k = TV_CH[ch].k, S = [], T0 = now(), bel = BMAP.belediye ? { x: BMAP.belediye.x + BMAP.belediye.w / 2, z: BMAP.belediye.y + BMAP.belediye.h / 2 } : tvSpots()[0];
+  const news = await tvNewsItems().catch(() => []); TV.tick = news.slice(0, 15).map(n => n.ti).filter(Boolean); if (!TV.tick.length) TV.tick = [`${ctryName(C)} TV yayında! Haberlerin burada çıksın, gazeteci ol 🎙`];
+  const spots = tvSpots(), rs = i => spots[(i + Math.floor(T0 / 60000)) % spots.length];
+  if (k === 'haber') { news.slice(0, 10).forEach((n, i) => S.push({ loc: n.loc || rs(i), ti: n.ti, sub: n.sp ? `🎙 Spiker ${n.sp}` : n.by ? `✍️ Muhabir ${n.by}` : n.cat, body: n.b || '', sp: n.sp, dur: n.sp || n.b ? 10000 : TV_SEG }));
+    if (!S.length) S.push({ loc: bel, ti: 'Bugün şehir sakin', sub: 'Haberin varsa gazeteci ol, spiker ol!' }); }
+  else if (k === 'spor') {
+    const sk = Object.entries(others).filter(([, o]) => o && o.sk && o.x != null && live(o)).slice(0, 4);
+    for (const [id, o] of sk) S.push({ follow: id, ti: `⛷ CANLI: ${o.name} pistte!`, sub: 'Kayak merkezinden canlı yayın', dur: 9000 });
+    const [KY, KA] = await Promise.all(['kayak', 'kart'].map(p => get(ref(db, p)).then(s => s.val() || {}).catch(() => ({})))), w = SKW(), lw = lotoWeek();
+    const top = (O, f, wk) => Object.values(O).filter(o => o && o.w === wk && o[f] > 0).sort((a, b) => a[f] - b[f]).slice(0, 5).map((o, i) => `${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${o.n} — ${(o[f] / 1000).toFixed(1)} sn`);
+    const lod = typeof LODGE === 'object' ? { x: LODGE.x + LODGE.w / 2, z: LODGE.y + LODGE.h / 2 } : rs(0), st = LANDM.find(l => l.id === 'stad');
+    S.push({ loc: lod, ti: '🔵 Mavi pist • haftanın en hızlıları', sub: 'KK Spor', list: top(KY, 'tb', w), dur: 8000 });
+    S.push({ loc: lod, ti: '⚫ Siyah pist • haftanın en hızlıları', sub: 'KK Spor', list: top(KY, 'tk', w), dur: 8000 });
+    S.push({ loc: st ? { x: st.x, z: st.y } : rs(1), ti: '🏎 Go-kart • haftanın en hızlıları', sub: 'KK Spor', list: top(KA, 't', lw), dur: 8000 });
+    if (!sk.length) S.push({ loc: lod, ti: 'Şu an pistte kimse yok', sub: 'Kayak merkezine git, canlı yayına sen çık!', dur: 6000 }); }
+  else if (k === 'sehir') { const sh = [...spots].sort(() => Math.random() - 0.5); sh.forEach(p => S.push({ loc: p, ti: p.n, sub: '🚁 Şehir kamerası • canlı', orbit: 1, dur: 8000 })); }
+  else if (k === 'secim') {
+    for (const [r, e] of Object.entries(elections || {})) { if (!e || !e.cands) continue; const cs = Object.values(e.cands).filter(c => c && c.name).sort((a, b) => (b.votes || 0) - (a.votes || 0)), tot = cs.reduce((s, c) => s + (c.votes || 0), 0) || 1, left = (e.ends || 0) - T0;
+      S.push({ loc: bel, ti: `🗳 ${(ROLES[r] || {}).n || r} seçimi`, sub: left > 0 ? `Sandıklar açık • ${Math.ceil(left / 60000)} dk kaldı` : 'Sonuçlar', bars: cs.slice(0, 5).map(c => [c.name, Math.round((c.votes || 0) * 100 / tot)]), dur: 10000 }); }
+    const ps = Object.values(parties || {}).filter(p => p && p.name).map(p => ({ p, m: Object.keys(p.members || {}).length })).sort((a, b) => b.m - a.m);
+    if (ps.length) S.push({ loc: bel, ti: '🏛 Partiler • üye sayısı', sub: 'Meclis', bars: ps.slice(0, 5).map(x => [x.p.name, x.m, 1]), dur: 9000 });
+    for (const x of ps.slice(0, 3)) S.push({ loc: bel, ti: `🏛 ${x.p.name}`, sub: `Genel Başkan: ${x.p.leaderName || '—'} • ${x.m} üye`, body: (x.p.vaat || x.p.prom || ''), dur: 7000 });
+    if (!S.length) S.push({ loc: bel, ti: 'Şu an seçim yok', sub: 'Parti kur, aday ol, ekranlara çık!' }); }
+  else if (k === 'reklam') {
+    const AD = (await get(ref(db, 'tv/ad')).catch(() => null))?.val() || {}, L = Object.values(AD).filter(a => a && a.st === 'ok' && a.until > T0).sort(() => Math.random() - 0.5);
+    for (const a of L.slice(0, 8)) S.push({ loc: (a.pk && tvPlotLoc(a.pk)) || rs(3), ti: `📢 ${a.shop}`, sub: 'Reklam', body: a.txt, ad: 1, dur: 9000 });
+    if (!L.length) S.push({ loc: BMAP.avm ? { x: BMAP.avm.x + 4, z: BMAP.avm.y + 4 } : rs(2), ti: '📢 Reklamın burada olsun!', sub: 'Dükkân sahipleri: TV menüsünden reklam ver', body: `30 sn spot ${TV_SPOT} 💰 • Tam gün ${TV_DAYAD.toLocaleString('tr')} 💰`, ad: 1, dur: 8000 }); }
+  return S;
+}
+// --- ekran çizimi
+function tvWrap(g, s, x, y, mw, lh, max) { const w = String(s || '').split(' '); let line = '', n = 0; for (const word of w) { const t = line ? line + ' ' + word : word; if (g.measureText(t).width > mw && line) { g.fillText(line, x, y + n * lh); line = word; if (++n >= max) return; } else line = t; } if (line && n < max) g.fillText(line, x, y + n * lh); }
+function tvDraw() {
+  const ov = TV.ov; if (!ov || !document.body.contains(ov)) { TV.raf = 0; return; } TV.raf = requestAnimationFrame(tvDraw);
+  const cv = ov.querySelector('#tvC'), g = cv.getContext('2d'), W = cv.width, H = cv.height, T0 = now(), ch = TV_CH[TV.ch], sg = TV.seg[TV.i];
+  if (!sg) { g.fillStyle = '#111'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '700 22px system-ui'; g.textAlign = 'center'; g.fillText('📡 Yayın yükleniyor…', W / 2, H / 2); return; }
+  if (T0 - TV.t0 > (sg.dur || TV_SEG)) { TV.i++; TV.t0 = T0; if (TV.i >= TV.seg.length) { TV.i = 0; tvLoad(TV.ch, true); } return; }
+  const ph = (T0 - TV.t0) / (sg.dur || TV_SEG);
+  if (T0 - TV.last > 240) { TV.last = T0; let x, z, a = 0.78 + ph * 0.6, d = 16, hy = 9;
+    if (sg.follow) { const o = others[sg.follow]; if (o && o.x != null) { x = o.x / T; z = o.y / T; d = 9; hy = 5; a = 1.2; } else { TV.t0 = 0; return; } } else if (sg.loc) { x = sg.loc.x; z = sg.loc.z; if (sg.orbit) { a = T0 / 4000; d = 22; hy = 13; } }
+    const c = x != null ? tvShot(x, z, a, d, hy) : null; if (c) { TV.img = TV.img || document.createElement('canvas'); TV.img.width = c.width; TV.img.height = c.height; TV.img.getContext('2d').drawImage(c, 0, 0); } }
+  if (TV.img) g.drawImage(TV.img, 0, 0, W, H); else { g.fillStyle = ch.c; g.fillRect(0, 0, W, H); }
+  // üst: logo + CANLI
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = ch.c; g.beginPath(); g.roundRect(10, 10, 150, 30, 8); g.fill(); g.fillStyle = '#fff'; g.font = '800 15px system-ui'; g.fillText(`${ch.e} ${ch.n}`, 18, 26);
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.roundRect(W - 82, 12, 72, 26, 13); g.fill(); g.fillStyle = Math.floor(T0 / 600) % 2 ? '#ff3b3b' : '#a00'; g.beginPath(); g.arc(W - 68, 25, 5, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '800 13px system-ui'; g.fillText('CANLI', W - 58, 26);
+  // liste / grafik paneli
+  if (sg.list || sg.bars) { const n = (sg.list || sg.bars).length || 1, ph_ = Math.max(70, 26 + n * 26); g.fillStyle = 'rgba(10,12,30,.78)'; g.beginPath(); g.roundRect(W * 0.14, 52, W * 0.72, ph_, 12); g.fill(); g.font = '700 15px system-ui'; g.fillStyle = '#fff';
+    if (sg.list) { if (!sg.list.length) g.fillText('Bu hafta henüz derece yok — ilk sen ol!', W * 0.17, 78); sg.list.forEach((s, i) => g.fillText(s, W * 0.17, 74 + i * 26)); }
+    else sg.bars.forEach(([nm, v, raw], i) => { const y = 66 + i * 26, bw = W * 0.3; g.fillStyle = '#fff'; g.fillText(nm.length > 16 ? nm.slice(0, 15) + '…' : nm, W * 0.17, y + 8); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(W * 0.46, y, bw, 16); const mx = raw ? Math.max(...sg.bars.map(b => b[1]), 1) : 100; g.fillStyle = ['#ffd23f', '#4fc3f7', '#ef5350', '#66bb6a', '#ce93d8'][i % 5]; g.fillRect(W * 0.46, y, bw * Math.min(1, v / mx) * Math.min(1, ph * 3), 16); g.fillStyle = '#fff'; g.fillText(raw ? String(v) : '%' + v, W * 0.46 + bw + 8, y + 8); }); }
+  // spiker / reklam kutusu
+  if (sg.body) { g.font = (sg.ad ? '800 22px' : '600 15px') + ' system-ui'; g.fillStyle = sg.ad ? 'rgba(255,210,63,.95)' : 'rgba(255,255,255,.93)'; const bh = sg.ad ? 92 : 78, by = H - 78 - bh; g.beginPath(); g.roundRect(14, by, W - 28, bh, 12); g.fill();
+    g.fillStyle = sg.ad ? '#7a1f00' : '#1a1a2e'; const txt = sg.sp ? sg.body.slice(0, Math.floor(sg.body.length * Math.min(1, ph * 1.6))) : sg.body; if (sg.ad) { g.textAlign = 'center'; tvWrap(g, txt, W / 2, by + 30, W - 60, 28, 2); g.textAlign = 'left'; } else tvWrap(g, txt, 26, by + 20, W - 56, 19, 3); }
+  // alt bant: başlık + kayan haberler
+  g.fillStyle = ch.c; g.fillRect(0, H - 74, W, 44); g.fillStyle = '#fff'; g.font = '800 18px system-ui'; g.textAlign = 'left'; const ti = String(sg.ti || ''); g.fillText(ti.length > 46 ? ti.slice(0, 45) + '…' : ti, 14, H - 58);
+  g.font = '600 12px system-ui'; g.fillStyle = '#ffe9a8'; g.fillText(String(sg.sub || ''), 14, H - 39);
+  g.fillStyle = '#111'; g.fillRect(0, H - 30, W, 30); g.fillStyle = '#ffd23f'; g.fillRect(0, H - 30, 64, 30); g.fillStyle = '#111'; g.font = '800 12px system-ui'; g.fillText('SON DK', 8, H - 15);
+  const tk = TV.tick.join('   •   '); g.save(); g.beginPath(); g.rect(64, H - 30, W - 64, 30); g.clip(); g.fillStyle = '#fff'; g.font = '600 14px system-ui'; const tw = g.measureText(tk).width + 80; TV.tickX = (TV.tickX + 1.3) % tw; g.fillText(tk, W - TV.tickX, H - 15); g.fillText(tk, W - TV.tickX + tw, H - 15); g.restore();
+}
+async function tvLoad(ch, keep) { const tok = ++TV.tok; try { const S = await tvBuild(ch); if (TV.ch !== ch || tok !== TV.tok) return; TV.seg = S.length ? S : TV.seg; if (!keep) TV.i = 0; TV.t0 = now(); if (!keep) TV.img = null; TV.last = 0; } catch (e) { } }
+// --- aç / kapa
+async function tvOpen() {
+  if (!ME || !db) return; const free = tvFree();
+  if (!free && !(await tvHas())) return modal('📺 Televizyon', [{ label: `📺 Evime TV al (${TV_PRICE.toLocaleString('tr')} 💰)`, cls: 'blue', fn: tvBuy }],
+    `<p>5 kanal canlı yayında: <b>KK Haber, KK Spor, Şehir Kamerası, Seçim & Meclis, Reklam & Alışveriş</b>. Şehirde ne olursa anında ekranda!</p><p>📍 Belediye meydanı, AVM ve stadyum yanındaki dev ekranlardan <b>ücretsiz</b> izleyebilirsin.</p>`);
+  TV.ov && TV.ov.remove(); const ov = document.createElement('div'); ov.id = 'tvV'; TV.ov = ov;
+  ov.style.cssText = 'position:fixed;inset:0;z-index:120;background:rgba(8,10,20,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) 10px 12px';
+  ov.innerHTML = `<div style="width:min(100%,760px)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="color:#fff;font:800 18px system-ui">📺 ${esc(ctryName(C))} TV${free && !ME.tv ? ' • dev ekran' : ''}</b><button id="tvX" style="border:0;background:#c0392b;color:#fff;font:700 15px system-ui;border-radius:20px;padding:8px 14px">✕</button></div>
+   <div style="border:8px solid #222;border-radius:14px;background:#000;box-shadow:0 0 0 2px #444"><canvas id="tvC" width="640" height="360" style="width:100%;display:block;border-radius:6px"></canvas></div>
+   <div id="tvB" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${TV_CH.map((c, i) => `<button data-ch="${i}" style="flex:1;min-width:110px;border:0;border-radius:10px;padding:10px 6px;font:700 13px system-ui;color:#fff;background:${c.c}">${i + 1} ${c.e} ${esc(c.n)}</button>`).join('')}</div>
+   <div style="display:flex;gap:6px;margin-top:8px"><button id="tvSp" style="flex:1;border:0;border-radius:10px;padding:10px;font:700 13px system-ui;background:#34495e;color:#fff">🎙 Spikerlik</button>${ME.shop ? `<button id="tvAd" style="flex:1;border:0;border-radius:10px;padding:10px;font:700 13px system-ui;background:#16a085;color:#fff">📢 TV'ye reklam ver</button>` : ''}</div></div>`;
+  document.body.appendChild(ov);
+  const hl = () => ov.querySelectorAll('[data-ch]').forEach(b => b.style.outline = +b.dataset.ch === TV.ch ? '3px solid #ffd23f' : 'none');
+  ov.querySelector('#tvX').onclick = () => { ov.remove(); TV.ov = null; };
+  ov.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { TV.ch = +b.dataset.ch; TV.seg = []; hl(); tvLoad(TV.ch); });
+  ov.querySelector('#tvSp').onclick = tvSpMenu; const ad = ov.querySelector('#tvAd'); if (ad) ad.onclick = tvAdMenu;
+  hl(); TV.seg = []; tvLoad(TV.ch); if (!TV.raf) TV.raf = requestAnimationFrame(tvDraw);
+}
+async function tvBuy() { if (await tvHas()) { closeModal(); return tvOpen(); } if (!spend(TV_PRICE)) return; ME.tv = true; saveMe(); try { await update(ref(db, 'players/' + myId), { tv: 1 }); } catch (e) { } if (typeof cbkAdd === 'function') cbkAdd(TV_PRICE); closeModal(); toast('📺 Televizyonun kuruldu! İyi seyirler', 3500); tvOpen(); }
+// --- spikerlik: başvuru → onay → bülten yaz → onaylanınca +100 💰
+let tvLastB = 0;
+async function tvSpMenu() {
+  const me = (await get(ref(db, 'tv/sp/' + myId)).catch(() => null))?.val();
+  if (!me) return modal('🎙 Spiker ol', [{ label: '📨 Spikerlik başvurusu yap', cls: 'blue', fn: async () => { try { await set(ref(db, 'tv/sp/' + myId), { n: ME.name, st: 'ask', t: now() }); closeModal(); toast('📨 Başvurun yöneticiye gitti', 3500); } catch (e) { toast('Gönderilemedi'); } } }],
+    `<p>Spikerler <b>KK Haber</b>'de bülten okur. Onaylanan her bülten <b>+${TV_PAY} 💰</b>. Ek iştir, meslek hakkını yemez.</p>`);
+  if (me.st === 'ask') return modal('🎙 Spikerlik', [], '<p>⏳ Başvurun yönetici onayı bekliyor.</p>');
+  if (me.st !== 'ok') return modal('🎙 Spikerlik', [], '<p>Başvurun bu sefer kabul edilmedi.</p>');
+  const cd = tvLastB + 120000 - now();
+  modal('🎙 Spiker masası', [{ label: cd > 0 ? `✍️ Yeni bülten ${Math.ceil(cd / 1000)} sn sonra` : `✍️ Bülten yaz (onaylanınca +${TV_PAY} 💰)`, cls: cd > 0 ? 'gray' : 'blue', disabled: cd > 0, fn: tvWriteB }],
+    '<p>Yazdığın bülten yönetici onayından sonra 24 saat boyunca <b>KK Haber</b>\'de senin adınla okunur. İstersen önce bulunduğun yerde 📸 kamera açısı seç: bülten oradan canlı yayınlanır.</p>');
+}
+function tvWriteB() {
+  modal('✍️ Bülten', [{ label: '📨 Onaya gönder', cls: 'blue', fn: async () => {
+    const g = id => cleanText(String((document.getElementById(id) || {}).value || '').replace(/\s+/g, ' ').trim()), ti = g('tvTi').slice(0, 70), b = g('tvBd').slice(0, 260), here = (document.getElementById('tvHere') || {}).checked;
+    if (ti.length < 6) return toast('Başlığı biraz uzat'); if (b.length < 20) return toast('Bülten en az 20 harf olsun');
+    try { await push(ref(db, 'tv/q'), Object.assign({ by: myId, n: ME.name, ti, b, t: now() }, here ? { ph: { x: Math.round(ME.x / T * 10) / 10, z: Math.round(ME.y / T * 10) / 10 } } : {})); tvLastB = now(); closeModal(); toast('📨 Bülten onaya gitti', 3500); } catch (e) { toast('Gönderilemedi'); } } }],
+    `<input id="tvTi" maxlength="70" placeholder="Başlık"><textarea id="tvBd" maxlength="260" rows="4" placeholder="Ekranda okunacak metin (en az 20 harf)" style="margin-top:6px;width:100%;border-radius:8px;padding:8px"></textarea><label style="display:block;margin-top:6px"><input type="checkbox" id="tvHere" checked> 📍 Bulunduğum yerden canlı yayınla</label>`);
+}
+// --- reklam: dükkân sahibi öder, yönetici onaylar (reddedilirse para geri)
+function tvAdMenu() {
+  const sh = ME.shop && plots[ME.shop]; if (!sh) return toast('Önce bir dükkânın olmalı');
+  const go = (price, dur, lab) => async () => { const v = cleanText(String(document.getElementById('tvAdT').value || '').replace(/\s+/g, ' ').trim().slice(0, 70)); if (v.length < 5) return toast('Reklam yazısını biraz uzat');
+    if (!spend(price)) return; saveMe(); try { await push(ref(db, 'tv/ad'), { by: myId, n: ME.name, shop: sh.shop || ME.name, pk: ME.shop, txt: v, price, dur, kind: lab, st: 'q', t: now() }); closeModal(); toast('📢 Reklamın onaya gitti. Onaylanınca yayına girer, reddedilirse paran iade edilir', 5000); } catch (e) { ME.money += price; hud(); toast('Olmadı, tekrar dene'); } };
+  modal('📢 TV reklamı', [{ label: `⏱ 30 sn spot • 3 saat yayında (${TV_SPOT} 💰)`, cls: 'blue', fn: go(TV_SPOT, 3 * 3600e3, 'spot') }, { label: `📅 Tam gün • 24 saat yayında (${TV_DAYAD.toLocaleString('tr')} 💰)`, cls: 'blue', fn: go(TV_DAYAD, GZ_DAY, 'gün') }],
+    `<p><b>${esc(sh.shop || '')}</b> reklamın <b>Reklam & Alışveriş</b> kanalında, dükkânının canlı görüntüsüyle döner.</p><input id="tvAdT" maxlength="70" placeholder="ör. Bu akşam tüm pizzalar yarı fiyat!">`);
+}
+// --- yönetici: spiker başvuruları, bültenler, reklamlar
+async function tvAdmin() {
+  tvClean(); const [SP, Q, AD] = await Promise.all(['tv/sp', 'tv/q', 'tv/ad'].map(p => get(ref(db, p)).then(s => s.val() || {}).catch(() => ({}))));
+  const sp = Object.entries(SP).filter(([, v]) => v && v.st === 'ask'), q = Object.entries(Q).filter(([, v]) => v).sort((a, b) => a[1].t - b[1].t), ad = Object.entries(AD).filter(([, v]) => v && v.st === 'q').sort((a, b) => a[1].t - b[1].t);
+  if (sp.length) { const [id, v] = sp[0]; return modal(`🎙 Spiker başvurusu (${sp.length})`, [
+    { label: `✅ ${esc(v.n)} spiker olsun`, cls: 'blue', fn: async () => { await update(ref(db, 'tv/sp/' + id), { st: 'ok' }).catch(() => { }); notify(id, '🎙 Spikerlik başvurun kabul edildi! 📺 TV → Spikerlik'); tvAdmin(); } },
+    { label: '❌ Reddet', cls: 'red', fn: async () => { await update(ref(db, 'tv/sp/' + id), { st: 'no' }).catch(() => { }); notify(id, '🎙 Spikerlik başvurun bu sefer kabul edilmedi'); tvAdmin(); } }], `<p>${gzAgo(v.t)}</p>`); }
+  if (q.length) { const [k, v] = q[0]; return modal(`🎙 Bülten onayı (${q.length})`, [
+    { label: `✅ Yayınla (+${TV_PAY} 💰 ${esc(v.n)}'e)`, cls: 'blue', fn: async () => { try { await set(ref(db, 'tv/b/' + k), Object.assign({}, v, { at: now() })); await remove(ref(db, 'tv/q/' + k)); await runTransaction(ref(db, 'players/' + v.by + '/money'), m => Math.floor((m || 0) + TV_PAY)).catch(() => { }); notify(v.by, `🎙 Bültenin KK Haber'de yayında! +${TV_PAY} 💰`); tvAdmin(); } catch (e) { alert('Olmadı: ' + (e.message || e)); } } },
+    { label: '❌ Reddet', cls: 'red', fn: async () => { await remove(ref(db, 'tv/q/' + k)).catch(() => { }); notify(v.by, '🎙 Bültenin bu sefer yayına giremedi'); tvAdmin(); } }], `<p style="font-size:12px;color:#666">${esc(v.n)} • ${gzAgo(v.t)}</p><h3 style="margin:6px 0">${esc(v.ti)}</h3><p>${esc(v.b)}</p>`); }
+  if (ad.length) { const [k, v] = ad[0]; return modal(`📢 Reklam onayı (${ad.length})`, [
+    { label: `✅ Yayına al (${v.kind === 'gün' ? '24 saat' : '3 saat'})`, cls: 'blue', fn: async () => { try { await update(ref(db, 'tv/ad/' + k), { st: 'ok', from: now(), until: now() + (v.dur || 3 * 3600e3) }); if (typeof cbkAdd === 'function') cbkAdd(v.price || 0); notify(v.by, '📢 TV reklamın yayında! 📺 Reklam & Alışveriş kanalı'); tvAdmin(); } catch (e) { alert('Olmadı'); } } },
+    { label: `❌ Reddet (${v.price} 💰 iade)`, cls: 'red', fn: async () => { await runTransaction(ref(db, 'players/' + v.by + '/money'), m => Math.floor((m || 0) + (v.price || 0))).catch(() => { }); await remove(ref(db, 'tv/ad/' + k)).catch(() => { }); notify(v.by, `📢 TV reklamın yayına alınmadı, ${v.price} 💰 iade edildi`); tvAdmin(); } }],
+    `<p style="font-size:12px;color:#666">${esc(v.n)} • ${esc(v.shop)} • ${v.price} 💰</p><h3 style="margin:6px 0">${esc(v.txt)}</h3>`); }
+  alert('📺 TV: onay bekleyen bir şey yok 👍');
+}
+async function tvClean() { if (!IS_ADMIN || !db) return; const T0 = now();
+  for (const [p, f] of [['tv/b', v => T0 - (v.at || v.t) > GZ_DAY], ['tv/ad', v => v.st === 'ok' && v.until < T0], ['tv/q', v => T0 - v.t > GZ_WEEK]]) { const D = (await get(ref(db, p)).catch(() => null))?.val() || {}, u = {}; for (const [k, v] of Object.entries(D)) if (!v || f(v)) u[k] = null; if (Object.keys(u).length) update(ref(db, p), u).catch(() => { }); } }
+// --- düğme: yan menüde gazetenin yanında
+(function () { const side = document.getElementById('side'); if (!side || document.getElementById('bTv')) return; const b = document.createElement('button'); b.id = 'bTv'; b.textContent = '📺'; b.title = 'Televizyon'; b.onclick = () => ME && tvOpen(); const g = document.getElementById('bGz'); side.insertBefore(b, g ? g.nextSibling : side.firstChild); })();
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
