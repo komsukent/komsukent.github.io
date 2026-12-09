@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e88e5">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,7 +182,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112329';
+const APP_V = '2026112330';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -3007,6 +3010,7 @@ function adminCountryHTML() {
   <button id="aTv" style="background:#1a5276;margin:4px 0">📺 TV: spiker, bülten ve reklam onayları</button>
   <button id="aTvOz" style="background:#e84393;margin:4px 0">🎬 TV: KK Özel duyurusu (yeni video)</button>
   <button id="aBug" style="background:#b03a2e;margin:4px 0">🐞 Hata bildirimleri ve ödüller</button>
+  <button id="aVid" style="background:#d35400;margin:4px 0">🎬 Video için isim listesi</button>
   <button id="aGReq" style="background:#2874a6;margin:4px 0">🧳 Göç paketi talepleri</button>
   <button id="aGTz" style="background:#b9770e;margin:4px 0">🎁 Göç tazminatı dağıt</button>
   <button id="aOrph" style="background:#6e2c00;margin:4px 0">🏚 Sahipsiz mülkler (silinen / göç eden hesaplar)</button>
@@ -3030,6 +3034,7 @@ function adminCountryWire(el) {
   const tvb = el.querySelector('#aTv'); if (tvb) tvb.onclick = tvAdmin;
   const tvo = el.querySelector('#aTvOz'); if (tvo) tvo.onclick = tvOzelMenu;
   const bgb = el.querySelector('#aBug'); if (bgb) bgb.onclick = bugAdmin;
+  const vdb = el.querySelector('#aVid'); if (vdb) vdb.onclick = vidNames;
   const gt = el.querySelector('#aGTz'); if (gt) gt.onclick = gocTzMenu;
   const fx = el.querySelector('#aFix'); if (fx) fx.onclick = () => { if (!Object.keys(DBS).some(c => +c !== C)) return alert('Önce göç edilen ülkelere 🔌 bağlan'); gocFix(false); };
   const rg = el.querySelector('#aRzGive'); if (rg) rg.onclick = rzGive;
@@ -13420,6 +13425,35 @@ async function bugAdmin() {
     { label: '❌ Hata değil', cls: 'red', fn: () => done('no', 0, 'hata bulunamadı') }],
     `<p style="font-size:12px;color:#666">${esc(v.n)} • ${gzAgo(v.t)} • oyuncunun dediği: ${(BUG_R[v.lv] || BUG_R.k)[1]} • o anki parası: ${(v.m || 0).toLocaleString('tr')} 💰</p><p style="white-space:pre-wrap">${esc(v.tx)}</p><p style="font-size:12px;color:#666">Açıktan kazandığı parayı geri almak istersen önce oyuncular listesinden parasını düzelt, sonra ödülü ver.</p>`);
 }
+// ================= v130: 🎬 Video için isim listesi (yönetici) • 🎁 Günlük giriş ödülü (7 gün seri) • uygulama olarak yükleme (PWA) =================
+async function vidNames() {
+  const T0 = now(), H = {}, add = (n, t, w) => { n = String(n || '').trim(); if (!n || /^T\d/.test(n)) return; const k = n.toLowerCase(); if (!H[k] || H[k].t < t) H[k] = { n, t: t || 0, w }; };
+  for (const o of Object.values(plots || {})) if (o && o.name && (o.type === 'ev' || o.type === 'apt')) add(o.name, o.bs || o.t || 0, o.type === 'ev' ? '🏡 ev' : '🏢 apartman');
+  for (const o of Object.values(plots || {})) if (o && o.name && o.type !== 'ev' && o.type !== 'apt') add(o.name, o.bs || o.t || 0, '🏪 ' + (o.shop || 'dükkân'));
+  for (const v of Object.values(VILLAS || {})) if (v && v.name) add(v.name, v.t || 0, '🏖 villa');
+  for (const k in APT || {}) for (const d of ['d1', 'd2', 'd3', 'd4']) { const f = (APT[k] || {})[d]; if (f && f.n) add(f.n, f.t || 0, '🏢 daire'); }
+  const L = Object.values(H).sort((a, b) => b.t - a.t), txt = L.map(x => `${x.n} — ${x.w}`).join('\n');
+  modal(`🎬 Video için isim listesi (${L.length})`, [
+    { label: '📋 Hepsini kopyala', cls: 'blue', fn: async () => { try { await navigator.clipboard.writeText(`Komşukent ${ctryName(C)} • ev/dükkân sahipleri (yeniden eskiye):\n` + txt); toast('📋 Kopyalandı, Claude\'a yapıştır'); } catch (e) { const ta = document.getElementById('vnT'); if (ta) { ta.select(); document.execCommand('copy'); toast('📋 Kopyalandı'); } } } }],
+    `<p style="font-size:13px">Oyunda evi, villası, dairesi ya da dükkânı olan oyuncular, en yeniden eskiye. Kopyalayıp bana yapıştır; daha önce videoya çıkmamış olanları ben seçerim.</p><textarea id="vnT" rows="10" style="width:100%;font-size:12px;border-radius:8px;padding:6px" readonly>${esc(txt)}</textarea>`);
+}
+// --- günlük giriş ödülü: her gün gir, seri büyüsün; bir gün kaçırırsan baştan
+const DL_PAY = [50, 100, 150, 250, 400, 600, 1000];
+const dlDay = (t = now()) => new Date(t + 3 * 3600e3).toISOString().slice(0, 10);
+async function dlCheck() {
+  if (!ME || !db || !myId || KK_DEAD) return; const today = dlDay(), yest = dlDay(now() - 864e5);
+  const cur = (await get(ref(db, 'players/' + myId + '/dl')).catch(() => null))?.val() || null; if (cur && cur.d === today) return;
+  const s = cur && cur.d === yest ? (cur.s % 7) + 1 : 1, pay = DL_PAY[s - 1];
+  const r = await runTransaction(ref(db, 'players/' + myId + '/dl'), c => c && c.d === today ? undefined : { d: today, s }).catch(() => null); if (!r || !r.committed) return;
+  earn(pay, `🎁 Günlük ödül (${s}. gün)`);
+  modal('🎁 Günlük giriş ödülü', [{ label: `🎉 +${pay} 💰 aldım!`, cls: 'blue', fn: closeModal }],
+    `<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;margin:6px 0">${DL_PAY.map((p, i) => `<div style="width:62px;padding:8px 2px;border-radius:12px;text-align:center;font:700 12px system-ui;background:${i + 1 < s ? '#2ecc71' : i + 1 === s ? '#f1c40f' : '#34495e'};color:${i + 1 === s ? '#3d2c00' : '#fff'};${i + 1 === s ? 'transform:scale(1.12);box-shadow:0 0 12px #f1c40f' : ''}">${i + 1}. gün<br><span style="font-size:15px">${i === 6 ? '🎁' : '💰'}</span><br>${p.toLocaleString('tr')}</div>`).join('')}</div>
+    <p style="text-align:center">${s < 7 ? `Yarın da gir, <b>${DL_PAY[s].toLocaleString('tr')} 💰</b> seni bekliyor! Bir gün kaçırırsan seri baştan başlar.` : '🏆 7 günü tamamladın! Yarın seri yeniden başlıyor.'}</p>`);
+}
+{ let tries = 0; const iv = setInterval(() => { if (typeof db === 'undefined' || !db || !ME || !myId || !ME.name) { if (++tries > 1200) clearInterval(iv); return; } clearInterval(iv); setTimeout(dlCheck, 4000); }, 1000); }
+setInterval(() => { try { if (ME && db && myId) { const k = dlDay(); if (dlCheck.k && dlCheck.k !== k) dlCheck(); dlCheck.k = k; } } catch (e) { } }, 60000);   // gece yarısı oyunda kalan da alır
+// --- uygulama olarak yükleme (ana ekrana ekle / Play Store hazırlığı)
+try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
