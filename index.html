@@ -179,7 +179,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112328';
+const APP_V = '2026112329';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -791,6 +791,7 @@ function accountMenu() {
   if (Object.keys(COUNTRIES).some(c => +c !== C && ctryOn(+c))) items.push({ label: '🧳 Göç paketim gelmedi', fn: gocReqMenu });
   if (Object.keys(COUNTRIES).some(c => +c !== C && ctryOn(+c))) items.push(ME.gocUsed ? { label: '🌍 Göç hakkını kullandın', disabled: true } : { label: '🌍 Ülke değiştir (1 hakkın var)', fn: gocMenu });
   if (mods[myId]) items.unshift({ label: '🚩 Sohbet şikayetleri', fn: modReports });
+  items.push({ label: '🐞 Hata bildir (ödüllü)', cls: 'blue', fn: bugMenu });
   items.push({ label: '📄 Gizlilik ve KVKK', fn: privMenu }, { label: '🗑 Hesabımı ve verilerimi sil', cls: 'red', fn: deleteMyAccount });
   items.push({ label: '🚪 Çıkış yap', fn: async () => { await remove(ref(db, 'online/' + myId)); if (myZone) await remove(ref(db, 'pos/' + myZone + '/' + myId)); await AU.signOut(auth); location.reload(); } });
   modal('👤 Hesabım', items, `<p>${u.isAnonymous ? 'Misafir hesap: başka cihazdan girersen ilerlemen görünmez. Kaybetmemek için Google\'a bağla.' : '✅ Google hesabınla giriş yaptın, ilerlemen her cihazda kayıtlı.'}${mods[myId] ? '<br>🛡 Moderatörsün: oyunculara dokunarak sustur/at yapabilirsin.' : ''}</p>`);
@@ -3005,6 +3006,7 @@ function adminCountryHTML() {
   <button id="aGz" style="background:#6d4c41;margin:4px 0">📰 Gazete: onay bekleyen haberler</button>
   <button id="aTv" style="background:#1a5276;margin:4px 0">📺 TV: spiker, bülten ve reklam onayları</button>
   <button id="aTvOz" style="background:#e84393;margin:4px 0">🎬 TV: KK Özel duyurusu (yeni video)</button>
+  <button id="aBug" style="background:#b03a2e;margin:4px 0">🐞 Hata bildirimleri ve ödüller</button>
   <button id="aGReq" style="background:#2874a6;margin:4px 0">🧳 Göç paketi talepleri</button>
   <button id="aGTz" style="background:#b9770e;margin:4px 0">🎁 Göç tazminatı dağıt</button>
   <button id="aOrph" style="background:#6e2c00;margin:4px 0">🏚 Sahipsiz mülkler (silinen / göç eden hesaplar)</button>
@@ -3027,6 +3029,7 @@ function adminCountryWire(el) {
   const gz = el.querySelector('#aGz'); if (gz) gz.onclick = gzAdmin;
   const tvb = el.querySelector('#aTv'); if (tvb) tvb.onclick = tvAdmin;
   const tvo = el.querySelector('#aTvOz'); if (tvo) tvo.onclick = tvOzelMenu;
+  const bgb = el.querySelector('#aBug'); if (bgb) bgb.onclick = bugAdmin;
   const gt = el.querySelector('#aGTz'); if (gt) gt.onclick = gocTzMenu;
   const fx = el.querySelector('#aFix'); if (fx) fx.onclick = () => { if (!Object.keys(DBS).some(c => +c !== C)) return alert('Önce göç edilen ülkelere 🔌 bağlan'); gocFix(false); };
   const rg = el.querySelector('#aRzGive'); if (rg) rg.onclick = rzGive;
@@ -13390,6 +13393,33 @@ startTask = (f => function (kind, ms, where, done, label) {
   }
   return f.call(this, kind, ms, where, done, label);
 })(startTask);
+// ================= v129: 🐞 HATA BİLDİR • oyuncu açık bildirir, yönetici ödül verir (küçük 1.000 / orta 5.000 / büyük 10.000) =================
+const BUG_R = { k: [1000, '🟢 Küçük hata'], o: [5000, '🟡 Orta açık'], b: [10000, '🔴 Büyük açık'] };
+const BUG_RULES = `<p><b>🐞 Hata avcısı ödülleri</b></p><p>🟢 <b>Küçük hata</b> (görüntü bozukluğu, yanlış yazı): <b>1.000 💰</b><br>🟡 <b>Orta açık</b> (bir şeyi bedava ya da fazladan almak): <b>5.000 💰</b><br>🔴 <b>Büyük açık</b> (sınırsız para/enerji, başkasının hesabına müdahale): <b>10.000 💰</b></p><p style="font-size:13px;opacity:.85">• Açığı sadece buradan bildir, kimseye anlatma.<br>• Açıktan kazandığın para geri alınır, ödül ondan sonra verilir.<br>• Aynı açığı ilk bildiren ödülü alır.<br>• Açığı bildirmeden kullanmaya devam eden ödül alamaz.</p>`;
+async function bugMenu() {
+  const mine = (await get(ref(db, 'bug/' + myId)).catch(() => null))?.val() || {}, L = Object.values(mine).filter(Boolean).sort((a, b) => b.t - a.t).slice(0, 5);
+  const st = v => v.st === 'q' ? '⏳ inceleniyor' : v.st === 'ok' ? `✅ ödül: ${(v.pay || 0).toLocaleString('tr')} 💰` : '❌ ödül çıkmadı' + (v.why ? ` (${esc(v.why)})` : '');
+  const last = (() => { try { return +localStorage.getItem('kk_bug') || 0; } catch (e) { return 0; } })(), cd = last + 5 * 60000 - now();
+  modal('🐞 Hata bildir', [{ label: cd > 0 ? `⏳ ${Math.ceil(cd / 60000)} dk sonra yeni bildirim` : '📨 Gönder', cls: cd > 0 ? 'gray' : 'blue', disabled: cd > 0, fn: async () => {
+    const tx = cleanText(String((document.getElementById('bugT') || {}).value || '').replace(/\s+/g, ' ').trim()).slice(0, 600), lv = (document.getElementById('bugL') || {}).value || 'k';
+    if (tx.length < 15) return toast('Biraz daha anlat: ne yaptın, ne oldu?');
+    try { await push(ref(db, 'bug/' + myId), { n: ME.name, tx, lv, t: now(), st: 'q', m: Math.floor(ME.money) }); try { localStorage.setItem('kk_bug', now()); } catch (e) { } closeModal(); toast('🐞 Bildirimin yöneticiye gitti, teşekkürler!', 4000); } catch (e) { toast('Gönderilemedi'); } } }],
+    BUG_RULES + `<select id="bugL" style="width:100%;margin:6px 0;padding:8px;border-radius:8px">${Object.entries(BUG_R).map(([k, v]) => `<option value="${k}">${v[1]}</option>`).join('')}</select>
+    <textarea id="bugT" maxlength="600" rows="4" placeholder="Ne yaptın, ne oldu? Adım adım yaz (ör. hastanede mesaiye 4 kere basınca 4 maaş geldi)" style="width:100%;border-radius:8px;padding:8px"></textarea>
+    ${L.length ? '<p style="margin-top:8px"><b>Bildirimlerim</b><br>' + L.map(v => `• ${esc(v.tx.slice(0, 40))}… — ${st(v)}`).join('<br>') + '</p>' : ''}`);
+}
+async function bugAdmin() {
+  const A = (await get(ref(db, 'bug')).catch(() => null))?.val() || {}, Q = [];
+  for (const [u, M] of Object.entries(A)) for (const [k, v] of Object.entries(M || {})) if (v && v.st === 'q') Q.push([u, k, v]);
+  Q.sort((a, b) => a[2].t - b[2].t); if (!Q.length) return alert('🐞 Bekleyen hata bildirimi yok 👍');
+  const [u, k, v] = Q[0], done = async (st, pay, why) => { try { if (pay) await runTransaction(ref(db, 'players/' + u + '/money'), m => Math.floor((m || 0) + pay)); await update(ref(db, `bug/${u}/${k}`), { st, pay: pay || 0, why: why || null, at: now() });
+      notify(u, pay ? `🐞 Hata bildirimin için teşekkürler! +${pay.toLocaleString('tr')} 💰 ödül` : `🐞 Hata bildirimin incelendi: ödül çıkmadı${why ? ' (' + why + ')' : ''}`); bugAdmin(); } catch (e) { alert('Olmadı: ' + (e.message || e)); } };
+  modal(`🐞 Hata bildirimi (${Q.length})`, [
+    ...Object.entries(BUG_R).map(([lk, [amt, lab]]) => ({ label: `✅ ${lab}: ${amt.toLocaleString('tr')} 💰 öde`, cls: 'blue', fn: () => done('ok', amt) })),
+    { label: '❌ Zaten biliniyor / önceden bildirildi', cls: 'red', fn: () => done('no', 0, 'daha önce bildirilmiş') },
+    { label: '❌ Hata değil', cls: 'red', fn: () => done('no', 0, 'hata bulunamadı') }],
+    `<p style="font-size:12px;color:#666">${esc(v.n)} • ${gzAgo(v.t)} • oyuncunun dediği: ${(BUG_R[v.lv] || BUG_R.k)[1]} • o anki parası: ${(v.m || 0).toLocaleString('tr')} 💰</p><p style="white-space:pre-wrap">${esc(v.tx)}</p><p style="font-size:12px;color:#666">Açıktan kazandığı parayı geri almak istersen önce oyuncular listesinden parasını düzelt, sonra ödülü ver.</p>`);
+}
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
