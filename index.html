@@ -179,7 +179,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112327';
+const APP_V = '2026112328';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -13360,6 +13360,36 @@ async function tvClean() { if (!IS_ADMIN || !db) return; const T0 = now(), keep 
   for (const [p, f] of [['tv/b', v => T0 - (v.at || v.t) > GZ_DAY], ['tv/ad', v => v.st === 'ok' && v.until < T0], ['tv/q', v => T0 - v.t > GZ_WEEK], ['tv/w', v => T0 - (v.t || 0) > 3600e3], ['tv/onair', v => T0 - v > 3600e3]]) { const D = (await get(ref(db, p)).catch(() => null))?.val() || {}, u = {}; for (const [k, v] of Object.entries(D)) if (!v || f(v)) u[k] = null; if (Object.keys(u).length) update(ref(db, p), u).catch(() => { }); } }
 // --- düğme: yan menüde gazetenin yanında
 (function () { const side = document.getElementById('side'); if (!side || document.getElementById('bTv')) return; const b = document.createElement('button'); b.id = 'bTv'; b.textContent = '📺'; b.title = 'Televizyon'; b.onclick = () => ME && tvOpen(); const g = document.getElementById('bGz'); side.insertBefore(b, g ? g.nextSibling : side.firstChild); })();
+// ================= v128: AÇIK KAPATMA • tek oturum (aynı hesap 2 sekme/cihazda para kasamaz) • mesai/iş ödemesi kilidi • otomatik tıklayıcıya karşı aynı ödeme tekrarı engeli =================
+let KK_DEAD = false;
+const KK_SID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+function kkFreeze(why) {
+  if (KK_DEAD) return; KK_DEAD = true; try { task = null; } catch (e) { }
+  const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(8,12,24,.97);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;font:600 17px system-ui';
+  o.innerHTML = `<div style="font-size:54px">📱</div><p style="max-width:340px">${why}</p><button style="margin-top:14px;border:0;border-radius:12px;padding:14px 22px;font:800 16px system-ui;background:#2e86de;color:#fff">🔄 Burada oyna</button>`;
+  o.querySelector('button').onclick = () => location.reload(); document.body.appendChild(o);
+}
+// aynı tarayıcıda ikinci sekme açılınca eskisi durur
+try { const bc = new BroadcastChannel('kk_tab_' + C); bc.onmessage = e => { if (e.data && e.data.sid !== KK_SID && e.data.t === 'new') kkFreeze('Oyun başka bir sekmede açıldı. Aynı anda tek sekmede oynanabilir.'); }; bc.postMessage({ t: 'new', sid: KK_SID }); } catch (e) { }
+// aynı hesap başka cihazda/sekmede açılınca eskisi durur (yönetici hariç)
+{ let tries = 0; const iv = setInterval(() => { if (typeof db === 'undefined' || !db || !ME || !myId) { if (++tries > 1200) clearInterval(iv); return; } clearInterval(iv); if (IS_ADMIN) return;
+  set(ref(db, 'players/' + myId + '/sess'), KK_SID).then(() => onValue(ref(db, 'players/' + myId + '/sess'), s => { const v = s.val(); if (v && v !== KK_SID && !IS_ADMIN) kkFreeze('Hesabın başka bir yerde açıldı. Aynı hesapla aynı anda tek yerden oynanabilir.'); })).catch(() => { }); }, 1000); }
+// donmuş oturum para yazamaz, kazanamaz
+earn = (f => function (a, why) { if (KK_DEAD) return; const k = a + '|' + (why || ''), t = now(); earn.last = earn.last || {}; if (why && earn.last[k] > t - 1200) return; if (why) earn.last[k] = t; return f.apply(this, arguments); })(earn);
+syncMoney = (f => function () { if (KK_DEAD) return; return f.apply(this, arguments); })(syncMoney);
+saveMe = (f => function () { if (KK_DEAD) return; return f.apply(this, arguments); })(saveMe);
+// iş/mesai: ödeme ancak gerçekten süresi dolunca, enerji yetiyorsa ve son ödemeden beri yeterli zaman geçtiyse (sekmeler arası da)
+startTask = (f => function (kind, ms, where, done, label) {
+  if (kind === 'work' && typeof done === 'function') {
+    const t0 = now(), d0 = done; done = function () {
+      if (KK_DEAD) return; const T0 = now(); let last = 0; try { last = +localStorage.getItem('kk_work_' + C) || 0; } catch (e) { }
+      if (T0 - t0 < ms * 0.95) return toast('⏳ Mesai tamamlanmadı');
+      if (T0 - last < ms * 0.9) return toast('⏳ Az önce mesai yaptın, biraz bekle');
+      if (ME.energy < 1) return toast('😴 Enerjin bitti, önce dinlen ya da ye');
+      try { localStorage.setItem('kk_work_' + C, T0); } catch (e) { } return d0.apply(this, arguments); };
+  }
+  return f.call(this, kind, ms, where, done, label);
+})(startTask);
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
