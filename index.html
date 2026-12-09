@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112323';
+const APP_V = '2026112324';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -2999,6 +2999,7 @@ function adminCountryHTML() {
   ${Object.entries(GOCQ).slice(0, 20).map(([k, j]) => `<div class="row" style="align-items:center;gap:6px;margin:3px 0"><span style="flex:1;font-size:13px">${esc(j.req.n || 'Komşu')} • ${esc(ctryName(j.src))} → ${esc(ctryName(j.req.to))}${j.ok ? ' ⏳' : ''}</span><button data-gok="${esc(k)}" style="background:#27ae60;padding:4px 10px">✅</button><button data-gno="${esc(k)}" style="background:#c0392b;padding:4px 10px">❌</button></div>`).join('')}
   <button id="aLost" style="background:#16a085;margin:4px 0">🔎 Kayıp göç paketlerini bul / geri getir</button>
   <button id="aHere" style="background:#117a65;margin:4px 0">📦 Bu ülkedeki açılmamış paketler (gelen göçler)</button>
+  <button id="aGz" style="background:#6d4c41;margin:4px 0">📰 Gazete: onay bekleyen haberler</button>
   <button id="aGReq" style="background:#2874a6;margin:4px 0">🧳 Göç paketi talepleri</button>
   <button id="aGTz" style="background:#b9770e;margin:4px 0">🎁 Göç tazminatı dağıt</button>
   <button id="aOrph" style="background:#6e2c00;margin:4px 0">🏚 Sahipsiz mülkler (silinen / göç eden hesaplar)</button>
@@ -3018,6 +3019,7 @@ function adminCountryWire(el) {
   const lh = el.querySelector('#aHere'); if (lh) lh.onclick = herePkgMenu;
   const oh = el.querySelector('#aOrph'); if (oh) oh.onclick = orphMenu;
   const gq = el.querySelector('#aGReq'); if (gq) gq.onclick = gocReqAdmin;
+  const gz = el.querySelector('#aGz'); if (gz) gz.onclick = gzAdmin;
   const gt = el.querySelector('#aGTz'); if (gt) gt.onclick = gocTzMenu;
   const fx = el.querySelector('#aFix'); if (fx) fx.onclick = () => { if (!Object.keys(DBS).some(c => +c !== C)) return alert('Önce göç edilen ülkelere 🔌 bağlan'); gocFix(false); };
   const rg = el.querySelector('#aRzGive'); if (rg) rg.onclick = rzGive;
@@ -12904,6 +12906,184 @@ navPath = (f => function (sx, sy, gx, gy, bus) {
   if (W(sx)) { const b = f.call(this, CO + 0.6, z, gx, gy, bus); if (!b) return null; return [{ x: -100 * T, y: (z + 3) * T }].concat(SKI_ROAD().reverse(), [{ x: (CO + 0.6) * T, y: z * T }], b); }
   return f.apply(this, arguments);
 })(navPath);
+// ================= v124: GAZETE • her ülkenin kendi gazetesi (5 💰), oyundaki olaylardan otomatik haberler + oyun içinden çekilen resimler • gazeteciler: haber, foto, röportaj, görev, anket, reklam, satış payı • yönetici onayı =================
+const GZ_PRICE = 5, GZ_PAY = 100, GZ_PHOTO = 50, GZ_AD = 250, GZ_DAY = 864e5, GZ_WEEK = 7 * 864e5;
+const gzName = () => ctryName(C) + ' Gazetesi';
+const gzStrip = h => String(h || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+const GZ_OK = ['🌍', '🏛', '🎉', '🗳', '🏬', '🏢', '🎤', '🪧', '📣', '🏆', '⚔️', '🏳️', '🤝', '🎖', '⛷', '🎁', '🎟', '🚗', '↩️', '🐾'];
+const GZ_CAT = { '🌍': ['Göç', '#2e86de'], '🏛': ['Siyaset', '#8e44ad'], '🎉': ['Seçim', '#c0392b'], '🗳': ['Seçim', '#c0392b'], '🪧': ['Siyaset', '#8e44ad'], '📣': ['Siyaset', '#8e44ad'], '🏬': ['Ekonomi', '#16a085'], '🏢': ['Ekonomi', '#16a085'], '🚗': ['Yaşam', '#e67e22'], '🏆': ['Spor', '#d35400'], '⛷': ['Spor', '#d35400'], '⚔️': ['Dünya', '#2c3e50'], '🏳️': ['Dünya', '#2c3e50'], '🤝': ['Dünya', '#2c3e50'], '🎖': ['Gündem', '#7f8c8d'], '🎤': ['Kültür', '#e84393'], '🎁': ['Gündem', '#7f8c8d'], '🎟': ['Şans', '#f39c12'], '↩️': ['Göç', '#2e86de'], '🐾': ['Yaşam', '#e67e22'], '👋': ['Yeni komşular', '#27ae60'] };
+// oyundaki önemli olaylar gazetenin arşivine de düşsün
+say = (f => function (html, global, k) { f.apply(this, arguments); try { if (!global || !db || k === 'chat') return; const t = gzStrip(html); if (GZ_OK.some(e => t.startsWith(e)) || / yerleşti/.test(t)) push(ref(db, 'gz/e'), { h: String(html).slice(0, 400), t: serverTimestamp() }).catch(() => { }); } catch (e) { } })(say);
+// --- oyunun içinden fotoğraf (sadece okuyanın telefonunda çizilir, yüklenmez)
+function gzShot(x, z, h, W, H) {
+  W = W || 480; H = H || 270; if (!renderer || !THREE || !scene) return null;
+  try { const rt = gzShot.rt && gzShot.rt.width === W ? gzShot.rt : (gzShot.rt = new THREE.WebGLRenderTarget(W, H)), cam = gzShot.cam || (gzShot.cam = new THREE.PerspectiveCamera(48, 16 / 9, 0.5, 500));
+    const a = h != null ? h : 0.78, d = 15, gy = (x < -120 ? mtnH(x, z) : 0); cam.aspect = W / H; cam.updateProjectionMatrix(); cam.position.set(x + Math.sin(a) * d, gy + 9.5, z + Math.cos(a) * d); cam.lookAt(x, gy + 1.6, z);
+    const fogN = scene.fog && scene.fog.near, fogF = scene.fog && scene.fog.far; if (scene.fog) { scene.fog.near = 120; scene.fog.far = 400; }
+    renderer.setRenderTarget(rt); renderer.render(scene, cam); const buf = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf); renderer.setRenderTarget(null);
+    if (scene.fog) { scene.fog.near = fogN; scene.fog.far = fogF; }
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) im.data.set(buf.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); g.putImageData(im, 0, 0); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return null; }
+}
+function gzCard(e, col, lab) {     // yeri olmayan haber için renkli kapak
+  const c = document.createElement('canvas'); c.width = 480; c.height = 270; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 480, 270); gr.addColorStop(0, col || '#34495e'); gr.addColorStop(1, '#111827'); g.fillStyle = gr; g.fillRect(0, 0, 480, 270);
+  g.globalAlpha = 0.12; g.fillStyle = '#fff'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(60 + i * 55, 40 + (i % 3) * 90, 30 + (i % 4) * 12, 0, 7); g.fill(); } g.globalAlpha = 1;
+  g.font = '120px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e || '📰', 240, 120); g.font = 'bold 30px Georgia,serif'; g.fillStyle = '#fff'; g.fillText((lab || '').toLocaleUpperCase('tr'), 240, 225); return c.toDataURL('image/jpeg', 0.85);
+}
+const gzAgo = t => { const m = Math.max(1, Math.round((now() - t) / 60000)); return m < 60 ? m + ' dk önce' : m < 1440 ? Math.round(m / 60) + ' sa önce' : Math.round(m / 1440) + ' gün önce'; };
+const gzToday = () => new Date(now() + 3 * 3600e3).toISOString().slice(0, 10);
+// --- gazeteyi al ve aç
+async function gzOpen() {
+  if (!ME || !db) return; const day = gzToday();
+  if (ME.gzDay !== day) { if (!spend(GZ_PRICE)) return toast(`📰 Gazete ${GZ_PRICE} 💰`); ME.gzDay = day; saveMe(); gzSalePay(); }
+  const [A, E, AD, V] = await Promise.all(['gz/a', 'gz/e', 'gz/ad', 'gz/v'].map(p => get(ref(db, p)).then(s => s.val() || {}).catch(() => ({}))));
+  const T0 = now(), items = [];
+  for (const [id, a] of Object.entries(A)) if (a && T0 - (a.at || a.t) < GZ_WEEK) items.push({ id, j: 1, t: a.at || a.t, ti: a.ti, b: a.b, by: a.n, cat: a.cat || 'Gündem', col: '#c0392b', e: a.poll ? '📊' : a.iv ? '🎤' : '📰', ph: a.ph, iv: a.iv, poll: a.poll });
+  let newc = 0; const evs = Object.values(E).filter(e => e && T0 - e.t < GZ_WEEK).sort((a, b) => b.t - a.t);
+  for (const e of evs) { const tx = gzStrip(e.h); if (/ yerleşti/.test(tx)) { if (T0 - e.t < GZ_DAY) newc++; continue; } const em = GZ_OK.find(x => tx.startsWith(x)) || '📰', [cat, col] = GZ_CAT[em] || ['Gündem', '#7f8c8d']; items.push({ t: e.t, ti: tx.replace(em, '').trim(), h: e.h, cat, col, e: em }); }
+  if (newc) items.push({ t: T0 - 60000, ti: `Şehrimize bugün ${newc} yeni komşu geldi, hoş geldiniz!`, cat: 'Yeni komşular', col: '#27ae60', e: '👋' });
+  const pl = (typeof plots === 'object' && plots) || {};
+  Object.entries(pl).filter(([k, o]) => o && o.bs && T0 - o.bs < GZ_WEEK && !String(o.id || '').startsWith('T') && PMAP[k]).sort((a, b) => b[1].bs - a[1].bs).slice(0, 14).forEach(([k, o]) => { const P = PMAP[k], loc = { x: P.x + P.w / 2, z: P.y + P.h / 2 };
+    if (o.type === 'ev') items.push({ t: o.bs, ti: `${o.name} yeni evine kavuştu`, b: 'Mahallemize yeni bir ev daha yükseldi. Komşularından hayırlı olsun!', cat: 'Emlak', col: '#16a085', e: '🏡', loc });
+    else if (o.type === 'apt') items.push({ t: o.bs, ti: `${o.fl || o.name} Apartmanı yükseliyor`, b: 'Şehrin siluetine yeni bir apartman eklendi. Daireler sahiplerini bekliyor.', cat: 'Emlak', col: '#16a085', e: '🏢', loc });
+    else items.push({ t: o.bs, ti: `${o.shop || 'Yeni dükkân'} kapılarını açtı`, b: `${o.name}${o.shopType ? ' (' + o.shopType + ')' : ''} yeni işini açtı. Açılışa herkes davetli!`, cat: 'Ekonomi', col: '#16a085', e: '🏪', loc }); });
+  items.sort((a, b) => b.t - a.t);
+  const man = items.find(i => i.j && T0 - i.t < GZ_DAY) || items.find(i => ['Seçim', 'Siyaset', 'Dünya'].includes(i.cat)) || items[0];
+  const rest = items.filter(i => i !== man).slice(0, 30), ads = Object.values(AD).filter(a => a && a.until > T0).slice(0, 4);
+  const cnt = {}; for (const a of Object.values(A)) if (a && T0 - (a.at || a.t) < GZ_WEEK) cnt[a.n] = (cnt[a.n] || 0) + 1; const star = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+  const polls = items.filter(i => i.poll);
+  const d = new Date(T0), dstr = d.toLocaleDateString('tr', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+  const pv = (i, big) => `<div class="gzi" data-k="${i.loc ? 'L' : i.ph ? 'P' : 'C'}" data-x="${(i.loc || i.ph || {}).x || 0}" data-z="${(i.loc || i.ph || {}).z || 0}" data-h="${(i.ph || {}).h ?? ''}" data-e="${i.e}" data-c="${i.col}" data-l="${esc(i.cat)}" style="aspect-ratio:16/9;background:#ddd center/cover;border-radius:${big ? 6 : 4}px"></div>`;
+  const card = i => `<div style="break-inside:avoid;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid #c9bfa8">${pv(i)}<div style="font:700 11px system-ui;color:${i.col};margin:6px 0 2px;letter-spacing:.5px">${esc(i.cat).toLocaleUpperCase('tr')} • ${gzAgo(i.t)}</div><div style="font:700 17px/1.25 Georgia,serif">${esc(i.ti || '')}</div>${i.b ? `<div style="font:14px/1.4 Georgia,serif;margin-top:4px;color:#333">${esc(i.b).slice(0, 320)}</div>` : ''}${i.iv ? gzIvHtml(i.iv) : ''}${i.poll ? gzPollHtml(i, V) : ''}${i.by ? `<div style="font:italic 12px Georgia,serif;color:#666;margin-top:4px">✍️ Muhabir: ${esc(i.by)}</div>` : ''}</div>`;
+  const ov = document.createElement('div'); ov.id = 'gzV'; ov.style.cssText = 'position:fixed;inset:0;z-index:120;background:#f4efe3;color:#1a1a1a;overflow:auto;-webkit-overflow-scrolling:touch';
+  ov.innerHTML = `<div style="max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 14px 40px">
+   <div style="display:flex;justify-content:flex-end"><button id="gzX" style="border:0;background:#c0392b;color:#fff;font:700 15px system-ui;border-radius:20px;padding:8px 14px">✕ Kapat</button></div>
+   <div style="text-align:center;border-bottom:4px double #1a1a1a;padding-bottom:6px"><div style="font:900 clamp(30px,9vw,54px)/1 Georgia,serif;letter-spacing:1px">${esc(gzName()).toLocaleUpperCase('tr')}</div>
+   <div style="font:12px system-ui;color:#444;margin-top:6px">${dstr} • Fiyatı ${GZ_PRICE} 💰 • ${items.length} haber</div></div>
+   ${man ? `<div style="margin:14px 0;padding-bottom:14px;border-bottom:2px solid #1a1a1a"><div style="font:700 12px system-ui;color:${man.col};letter-spacing:1px">MANŞET • ${esc(man.cat).toLocaleUpperCase('tr')}</div><div style="font:900 clamp(24px,6.5vw,38px)/1.1 Georgia,serif;margin:6px 0 10px">${esc(man.ti || '')}</div>${pv(man, 1)}${man.b ? `<div style="font:16px/1.5 Georgia,serif;margin-top:8px">${esc(man.b)}</div>` : ''}${man.iv ? gzIvHtml(man.iv) : ''}${man.poll ? gzPollHtml(man, V) : ''}${man.by ? `<div style="font:italic 13px Georgia,serif;color:#555;margin-top:6px">✍️ Muhabir: ${esc(man.by)}</div>` : ''}</div>` : '<p>Bu hafta henüz haber yok.</p>'}
+   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+     <div style="flex:1;min-width:200px;background:#fff8e6;border:1px solid #c9bfa8;padding:10px;border-radius:6px"><b style="font:700 14px Georgia,serif">💸 Piyasa</b><div style="font:13px/1.5 system-ui;margin-top:4px">${gzMarket().map(esc).join('<br>')}</div></div>
+     <div style="flex:1;min-width:200px;background:#eef6ff;border:1px solid #c9bfa8;padding:10px;border-radius:6px"><b style="font:700 14px Georgia,serif">✍️ Haftanın gazetecisi</b><div style="font:14px Georgia,serif;margin-top:4px">${star ? `🏆 <b>${esc(star[0])}</b> (${star[1]} haber)` : 'Bu hafta henüz gazeteci haberi yok. Gazeteci ol, adın burada çıksın!'}</div></div></div>
+   ${ads.length ? `<div style="margin-bottom:14px;padding:10px;border:2px dashed #1a1a1a;border-radius:6px"><b style="font:700 13px system-ui">📢 REKLAMLAR</b>${ads.map(a => `<div style="margin-top:6px;font:15px Georgia,serif"><b>${esc(a.shop)}</b> — ${esc(a.txt)}</div>`).join('')}</div>` : ''}
+   <div style="column-width:260px;column-gap:18px">${rest.map(card).join('')}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${ME.shop ? `<button id="gzAd" style="flex:1;border:0;background:#16a085;color:#fff;font:700 14px system-ui;border-radius:10px;padding:11px">📢 Dükkânıma reklam ver (${GZ_AD} 💰 / 3 gün)</button>` : ''}${ME.job === 'Gazeteci' ? `<button id="gzDesk" style="flex:1;border:0;background:#2c3e50;color:#fff;font:700 14px system-ui;border-radius:10px;padding:11px">🗞 Gazeteci masası</button>` : ''}</div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('#gzX').onclick = () => ov.remove(); const ad = ov.querySelector('#gzAd'); if (ad) ad.onclick = gzAdMenu; const dk = ov.querySelector('#gzDesk'); if (dk) dk.onclick = () => { ov.remove(); gzDesk(); };
+  ov.querySelectorAll('[data-poll]').forEach(b => b.onclick = () => gzVote(b.dataset.poll, +b.dataset.o, b));
+  // resimler: sırayla, oyunu dondurmadan
+  const els = [...ov.querySelectorAll('.gzi')]; let k = 0; const step = () => { if (!document.body.contains(ov) || k >= els.length) return; const el = els[k++]; let src = null;
+    if (el.dataset.k !== 'C' && k <= 14) src = gzShot(+el.dataset.x, +el.dataset.z, el.dataset.h === '' ? null : +el.dataset.h); if (!src) src = gzCard(el.dataset.e, el.dataset.c, el.dataset.l); el.style.backgroundImage = `url(${src})`; setTimeout(step, 40); }; setTimeout(step, 60);
+  ME.gzSeen = T0; try { localStorage.setItem('kk_gzSeen' + C, T0); } catch (e) { }
+}
+function gzMarket() { try { return [`🍞 Ekmek ${FOOD.ekmek.p} 💰`, `🏠 Ev ${HOUSE_PRICE.toLocaleString('tr')} 💰`, `🏪 Dükkân ${SHOP_PRICE.toLocaleString('tr')} 💰`]; } catch (e) { return ['Fiyatlar yükleniyor…']; } }
+function gzIvHtml(iv) { return `<div style="background:#fff;border-left:4px solid #e84393;padding:6px 10px;margin-top:6px;font:14px/1.4 Georgia,serif">🎤 <b>Röportaj: ${esc(iv.toN || '')}</b>${(iv.qa || []).map(([q, a]) => `<div style="margin-top:4px"><b>— ${esc(q)}</b><br>${esc(a)}</div>`).join('')}</div>`; }
+function gzPollHtml(i, V) { const vs = Object.values((V || {})[i.id] || {}), tot = vs.length || 0, mine = ((V || {})[i.id] || {})[myId];
+  return `<div style="background:#fff;border:1px solid #c9bfa8;padding:8px;margin-top:6px;border-radius:6px;font:14px Georgia,serif"><b>📊 ${esc(i.poll.q)}</b>${i.poll.o.map((o, k) => { const n = vs.filter(v => v === k).length, p = tot ? Math.round(n * 100 / tot) : 0; return `<button data-poll="${i.id}" data-o="${k}" style="display:block;width:100%;text-align:left;margin-top:5px;border:1px solid #999;border-radius:6px;padding:6px;background:linear-gradient(90deg,#ffd23f88 ${mine != null ? p : 0}%,#fff 0);font:14px system-ui">${mine === k ? '✅ ' : ''}${esc(o)}${mine != null ? ` — %${p}` : ''}</button>`; }).join('')}<div style="font:12px system-ui;color:#666;margin-top:4px">${tot} oy</div></div>`; }
+async function gzVote(pid, o, b) { if (!db) return; try { await set(ref(db, `gz/v/${pid}/${myId}`), o); toast('📊 Oyun kaydedildi'); b.parentElement.querySelectorAll('button').forEach(x => x.style.opacity = x === b ? 1 : 0.6); } catch (e) { toast('Oy verilemedi'); } }
+// --- satış payı: 2 💰 kasaya, 3 💰 son 24 saatte haberi çıkan gazetecilere
+async function gzSalePay() { try { if (typeof cbkAdd === 'function') cbkAdd(2); const A = (await get(ref(db, 'gz/a')).catch(() => null))?.val() || {}, ids = [...new Set(Object.values(A).filter(a => a && now() - (a.at || 0) < GZ_DAY).map(a => a.by))].filter(Boolean);
+  if (!ids.length) { if (typeof cbkAdd === 'function') cbkAdd(3); return; } const share = Math.round(300 / ids.length) / 100; for (const id of ids) runTransaction(ref(db, 'gz/pool/' + id), x => Math.round(((x || 0) + share) * 100) / 100).catch(() => { }); } catch (e) { } }
+async function gzPoolClaim() { if (!db || !ME || !myId) return; try { let got = 0; await runTransaction(ref(db, 'gz/pool/' + myId), x => { got = Math.floor(x || 0); return got > 0 ? Math.round(((x || 0) - got) * 100) / 100 : undefined; }); if (got > 0) earn(got, '📰 Gazete satışlarından payın'); } catch (e) { } }
+// --- reklam (dükkân sahibi): yarısı kasaya, yarısı bu haftanın gazetecilerine
+function gzAdMenu() {
+  const sh = ME.shop && plots[ME.shop]; if (!sh) return toast('Önce bir dükkânın olmalı'); 
+  modal('📢 Gazeteye reklam ver', [{ label: `📢 Yayınla (${GZ_AD} 💰 • 3 gün)`, cls: 'blue', fn: async () => { const v = cleanText(String(document.getElementById('gzAdT').value || '').replace(/\s+/g, ' ').trim().slice(0, 90)); if (v.length < 5) return toast('Reklam yazısını biraz uzat');
+    if (!spend(GZ_AD)) return; saveMe(); try { await push(ref(db, 'gz/ad'), { by: myId, n: ME.name, shop: sh.shop || ME.name, txt: v, t: now(), until: now() + 3 * GZ_DAY });
+      const A = (await get(ref(db, 'gz/a')).catch(() => null))?.val() || {}, ids = [...new Set(Object.values(A).filter(a => a && now() - (a.at || 0) < GZ_WEEK).map(a => a.by))].filter(Boolean), half = GZ_AD / 2;
+      if (typeof cbkAdd === 'function') cbkAdd(ids.length ? half : GZ_AD); if (ids.length) for (const id of ids) runTransaction(ref(db, 'gz/pool/' + id), x => Math.round(((x || 0) + half / ids.length) * 100) / 100).catch(() => { });
+      closeModal(); toast('📢 Reklamın gazetede! 3 gün boyunca herkes görecek', 4000); const g = document.getElementById('gzV'); if (g) g.remove(); } catch (e) { toast('Olmadı, tekrar dene'); } } }],
+    `<p><b>${esc(sh.shop || '')}</b> için kısa bir reklam yaz.</p><input id="gzAdT" maxlength="90" placeholder="ör. Bugün tüm simitler 2 💰!">`);
+}
+// --- gazeteci masası
+let gzLast = 0;
+function gzDesk() {
+  if (ME.job !== 'Gazeteci') return toast('Bu masa gazeteciler için'); const T0 = now(), cd = gzLast + 120000 - T0, tk = ME.gzTask && ME.gzTask.until > T0 ? ME.gzTask : null, ph = ME.gzPh && T0 - ME.gzPh.t < 3600e3 ? ME.gzPh : null;
+  modal('🗞 Gazeteci masası', [
+    { label: cd > 0 ? `✍️ Yeni haber ${Math.ceil(cd / 1000)} sn sonra` : `✍️ Haber yaz (onaylanınca +${GZ_PAY} 💰${ph ? `, fotoğraflı +${GZ_PHOTO}` : ''})`, cls: cd > 0 ? 'gray' : 'blue', disabled: cd > 0, fn: () => gzWrite() },
+    { label: '📸 Fotoğraf çek (bulunduğun yer)', fn: gzPhoto },
+    { label: tk ? `🚨 Görev: ${tk.n} (${Math.ceil((tk.until - T0) / 60000)} dk)` : '🚨 Sıcak haber görevi al', cls: tk ? 'gray' : '', fn: gzTaskMenu },
+    { label: '🎤 Röportaj iste', fn: gzIvAsk },
+    { label: '🎤 Röportajlarım', fn: gzIvMine },
+    { label: '📊 Anket aç', fn: () => gzWrite('poll') },
+    { label: '📰 Gazeteyi oku', cls: 'gray', fn: () => { closeModal(); gzOpen(); } }
+  ], `<p>Haberlerin yönetici onayından sonra gazetede çıkar. Onaylanan her haber <b>+${GZ_PAY} 💰</b>, fotoğraflıysa <b>+${GZ_PHOTO} 💰</b>. Gazete satışlarından ve reklamlardan da pay alırsın.</p>${ph ? `<p>📸 Elinde ${Math.round((T0 - ph.t) / 60000)} dk önce çekilmiş bir fotoğraf var, sıradaki haberine eklenecek.</p>` : ''}`);
+}
+function gzPhoto() {
+  const x = ME.x / T, z = ME.y / T, h = Math.atan2(camera3.position.x - x, camera3.position.z - z); ME.gzPh = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, h: Math.round(h * 100) / 100, t: now() };
+  const src = gzShot(x, z, h); const tk = ME.gzTask; let extra = '';
+  if (tk && tk.until > now() && Math.hypot(tk.x - x, tk.z - z) < 12) { ME.gzTask = null; earn(60, '🚨 Görev tamam! Sıcak haberi ilk sen yakaladın'); extra = '<p>✅ Görev tamamlandı (+60 💰). Şimdi haberini yaz!</p>'; ME.gzDraft = tk.ti; }
+  modal('📸 Fotoğraf çekildi', [{ label: '✍️ Bu fotoğrafla haber yaz', cls: 'blue', fn: () => gzWrite() }], `${src ? `<img src="${src}" style="width:100%;border-radius:8px">` : ''}${extra}<p>Fotoğraf 1 saat boyunca sıradaki haberine eklenir.</p>`);
+}
+function gzTaskMenu() {
+  const T0 = now(), pl = (typeof plots === 'object' && plots) || {};
+  const L = Object.entries(pl).filter(([k, o]) => o && o.bs && T0 - o.bs < 6 * 3600e3 && PMAP[k] && !String(o.id || '').startsWith('T')).sort((a, b) => b[1].bs - a[1].bs).slice(0, 5);
+  const evs = L.map(([k, o]) => { const P = PMAP[k]; return { x: P.x + P.w / 2, z: P.y + P.h / 2, n: o.type === 'ev' ? `${o.name}'in yeni evi` : o.type === 'apt' ? `${o.fl || o.name} Apt.` : `${o.shop || 'Yeni dükkân'} açıldı`, ti: o.type === 'ev' ? `${o.name} yeni evine taşındı` : o.type === 'apt' ? `${o.fl || o.name} Apartmanı yükseliyor` : `${o.shop || 'Yeni dükkân'} kapılarını açtı` }; });
+  for (const b of BUILD) if (b.id === 'belediye' || b.id === 'adalet' || b.id === 'konser') evs.push({ x: b.x + b.w / 2, z: b.y + b.h / 2, n: b.n + ' önünde neler oluyor?', ti: b.n + ' önünden izlenimler' });
+  modal('🚨 Sıcak haber görevleri', evs.slice(0, 6).map(e => ({ label: `📍 ${esc(e.n)} (15 dk, +60 💰)`, fn: () => { ME.gzTask = Object.assign({}, e, { until: now() + 15 * 60000 }); closeModal(); if (typeof navTo === 'function') navTo(e.x, e.z, e.n); toast('🚨 Oraya git, 📸 fotoğraf çek!', 4000); } })), '<p>Olay yerine 15 dakikada git ve masadan 📸 fotoğraf çek. Görev tamamlanınca +60 💰, haberin de hazır olur.</p>');
+}
+function gzWrite(kind) {
+  const poll = kind === 'poll', ph = ME.gzPh && now() - ME.gzPh.t < 3600e3 ? ME.gzPh : null;
+  modal(poll ? '📊 Anket aç' : '✍️ Haber yaz', [{ label: '📨 Onaya gönder', cls: 'blue', fn: async () => {
+    const g = id => cleanText(String((document.getElementById(id) || {}).value || '').replace(/\s+/g, ' ').trim());
+    const ti = g('gzTi').slice(0, 80), b = poll ? '' : g('gzB').slice(0, 600), cat = poll ? 'Anket' : (document.getElementById('gzC') || {}).value || 'Gündem';
+    if (ti.length < 6) return toast(poll ? 'Anket sorusunu yaz' : 'Başlığı biraz uzat'); if (!poll && b.length < 20) return toast('Haber metni en az 20 harf olsun');
+    const o = poll ? [g('gzO1'), g('gzO2'), g('gzO3'), g('gzO4')].map(x => x.slice(0, 40)).filter(x => x.length) : null; if (poll && o.length < 2) return toast('En az 2 seçenek yaz');
+    try { await push(ref(db, 'gz/q'), Object.assign({ by: myId, n: ME.name, ti, b, cat, t: now() }, ph && !poll ? { ph: { x: ph.x, z: ph.z, h: ph.h } } : {}, poll ? { poll: { q: ti, o } } : {})); gzLast = now(); if (ph && !poll) ME.gzPh = null; ME.gzDraft = null; closeModal(); toast('📨 Yönetici onayına gönderildi. Onaylanınca ödeme hesabına geçer', 4500); } catch (e) { toast('Gönderilemedi'); } } }],
+    poll ? `<input id="gzTi" maxlength="80" placeholder="Soru: ör. Şehre sıradaki ne açılsın?">${[1, 2, 3, 4].map(i => `<input id="gzO${i}" maxlength="40" placeholder="${i}. seçenek${i > 2 ? ' (isteğe bağlı)' : ''}" style="margin-top:6px">`).join('')}`
+      : `<input id="gzTi" maxlength="80" placeholder="Başlık" value="${esc(ME.gzDraft || '')}"><select id="gzC" style="margin-top:6px;width:100%;padding:8px;border-radius:8px">${['Gündem', 'Siyaset', 'Ekonomi', 'Spor', 'Kültür', 'Yaşam', 'Magazin'].map(c => `<option>${c}</option>`).join('')}</select><textarea id="gzB" maxlength="600" rows="5" placeholder="Haberin (en az 20 harf)" style="margin-top:6px;width:100%;border-radius:8px;padding:8px"></textarea>${ph ? '<p>📸 Fotoğrafın habere eklenecek (+50 💰).</p>' : '<p>İpucu: önce 📸 fotoğraf çekersen haberin resimli çıkar ve +50 💰 kazanırsın.</p>'}`);
+}
+// --- röportaj: gazeteci sorar, oyuncu isterse cevaplar
+async function gzIvAsk() {
+  const on = Object.entries(others).filter(([, o]) => o && o.name && live(o)).slice(0, 30);
+  modal('🎤 Kiminle röportaj?', on.map(([id, o]) => ({ label: `👤 ${esc(o.name)}${o.job ? ' • ' + esc(o.job) : ''}`, fn: () => {
+    modal(`🎤 ${esc(o.name)} için 3 soru`, [{ label: '📨 Soruları gönder', cls: 'blue', fn: async () => { const q = [1, 2, 3].map(i => cleanText(String(document.getElementById('gzQ' + i).value || '').trim()).slice(0, 120)).filter(x => x.length > 3); if (!q.length) return toast('En az 1 soru yaz');
+      try { await push(ref(db, 'gz/iv'), { by: myId, byN: ME.name, to: id, toN: o.name, q, st: 'ask', t: now() }); notify(id, `🎤 Gazeteci ${ME.name} seninle röportaj yapmak istiyor! Eylemler menüsünden cevaplayabilirsin`); closeModal(); toast('🎤 Sorular gönderildi'); } catch (e) { toast('Gönderilemedi'); } } }],
+      [1, 2, 3].map(i => `<input id="gzQ${i}" maxlength="120" placeholder="${i}. soru" style="margin-top:6px">`).join(''));
+  } })), on.length ? '<p>Şu an oyunda olan biri seç. Kabul ederse cevapları haberin olur.</p>' : '<p>Şu an oyunda kimse yok.</p>');
+}
+async function gzIvMine() {
+  const I = (await get(ref(db, 'gz/iv')).catch(() => null))?.val() || {}, L = Object.entries(I).filter(([, v]) => v && v.by === myId).sort((a, b) => b[1].t - a[1].t).slice(0, 12);
+  modal('🎤 Röportajlarım', L.map(([k, v]) => ({ label: `${v.st === 'ok' ? '✅' : v.st === 'no' ? '❌' : '⏳'} ${esc(v.toN)} — ${v.st === 'ok' ? 'cevapladı, haberleştir' : v.st === 'no' ? 'reddetti' : 'cevap bekleniyor'}`, cls: v.st === 'ok' ? 'blue' : 'gray', fn: async () => {
+    if (v.st !== 'ok') return; const ph = ME.gzPh && now() - ME.gzPh.t < 3600e3 ? ME.gzPh : null;
+    try { await push(ref(db, 'gz/q'), Object.assign({ by: myId, n: ME.name, ti: `${v.toN} ${['anlattı', 'gazetemize konuştu', 'sorularımızı cevapladı'][Math.floor(Math.random() * 3)]}`, b: '', cat: 'Röportaj', t: now(), iv: { toN: v.toN, qa: v.q.map((q, i) => [q, (v.a || [])[i] || '']) } }, ph ? { ph: { x: ph.x, z: ph.z, h: ph.h } } : {})); await remove(ref(db, 'gz/iv/' + k)); closeModal(); toast('📨 Röportaj onaya gönderildi'); } catch (e) { toast('Olmadı'); } } })), L.length ? '' : '<p>Henüz röportaj yok.</p>');
+}
+async function gzIvCheck() { if (!db || !ME || !myId) return; try { const I = (await get(ref(db, 'gz/iv')).catch(() => null))?.val() || {}; gzIvCheck.L = Object.entries(I).filter(([, v]) => v && v.to === myId && v.st === 'ask'); } catch (e) { } }
+function gzIvAnswer(k, v) {
+  modal(`🎤 ${esc(v.byN)} soruyor`, [{ label: '✅ Cevapla ve gönder', cls: 'blue', fn: async () => { const a = v.q.map((_, i) => cleanText(String(document.getElementById('gzA' + i).value || '').trim()).slice(0, 200)); if (a.some(x => x.length < 2)) return toast('Her soruya kısa da olsa cevap yaz');
+      try { await update(ref(db, 'gz/iv/' + k), { a, st: 'ok', at: now() }); gzIvCheck.L = (gzIvCheck.L || []).filter(x => x[0] !== k); notify(v.by, `🎤 ${ME.name} röportaj sorularını cevapladı!`); closeModal(); toast('🎤 Cevapların gazeteciye gitti. Belki manşet olursun!'); } catch (e) { toast('Gönderilemedi'); } } },
+    { label: '❌ İstemiyorum', cls: 'red', fn: async () => { try { await update(ref(db, 'gz/iv/' + k), { st: 'no' }); } catch (e) { } gzIvCheck.L = (gzIvCheck.L || []).filter(x => x[0] !== k); closeModal(); } }],
+    v.q.map((q, i) => `<p><b>${esc(q)}</b></p><input id="gzA${i}" maxlength="200" placeholder="Cevabın">`).join(''));
+}
+// --- yönetici onayı
+async function gzAdmin() {
+  const Q = (await get(ref(db, 'gz/q')).catch(() => null))?.val() || {}, L = Object.entries(Q).filter(([, v]) => v).sort((a, b) => a[1].t - b[1].t);
+  gzClean();
+  if (!L.length) return alert('Onay bekleyen haber yok 👍');
+  const [k, v] = L[0], src = v.ph ? gzShot(v.ph.x, v.ph.z, v.ph.h) : null;
+  modal(`📰 Onay bekleyen (${L.length})`, [
+    { label: `✅ Onayla (+${GZ_PAY + (v.ph ? GZ_PHOTO : 0)} 💰 ${esc(v.n)}'e)`, cls: 'blue', fn: async () => { try { const pay = GZ_PAY + (v.ph ? GZ_PHOTO : 0); await set(ref(db, 'gz/a/' + k), Object.assign({}, v, { at: now() })); await remove(ref(db, 'gz/q/' + k));
+        await runTransaction(ref(db, 'players/' + v.by + '/money'), m => Math.floor((m || 0) + pay)).catch(() => { }); notify(v.by, `📰 Haberin gazetede yayınlandı! +${pay} 💰`); gzAdmin(); } catch (e) { alert('Olmadı: ' + (e.message || e)); } } },
+    { label: '❌ Reddet', cls: 'red', fn: async () => { await remove(ref(db, 'gz/q/' + k)).catch(() => { }); notify(v.by, '📰 Haberin bu sefer gazeteye giremedi. Bir dahakine!'); gzAdmin(); } }
+  ], `<p style="font-size:12px;color:#666">${esc(v.n)} • ${esc(v.cat || '')} • ${gzAgo(v.t)}</p>${src ? `<img src="${src}" style="width:100%;border-radius:8px">` : ''}<h3 style="margin:6px 0">${esc(v.ti)}</h3>${v.b ? `<p>${esc(v.b)}</p>` : ''}${v.iv ? gzIvHtml(v.iv) : ''}${v.poll ? `<p>📊 ${v.poll.o.map(esc).join(' / ')}</p>` : ''}`);
+}
+async function gzClean() {          // 7 günden eskiler silinir
+  if (!IS_ADMIN || !db) return; const T0 = now();
+  for (const [p, f] of [['gz/a', v => v.at || v.t], ['gz/e', v => v.t], ['gz/iv', v => v.t], ['gz/ad', v => v.until - 3 * GZ_DAY + GZ_WEEK], ['gz/q', v => v.t]]) {
+    const D = (await get(ref(db, p)).catch(() => null))?.val() || {}, u = {}; for (const [k, v] of Object.entries(D)) if (!v || T0 - (f(v) || 0) > GZ_WEEK) u[k] = null; if (Object.keys(u).length) update(ref(db, p), u).catch(() => { }); }
+}
+// --- haftanın gazetecisine ödül (geçen haftanın en çok haberi onaylananı, bir kez)
+async function gzWeekPrize() { if (!db || !ME || ME.job !== 'Gazeteci') return; const w = lotoWeek() - 1; if ((ME.gzPrz || 0) >= w) return;
+  const A = (await get(ref(db, 'gz/a')).catch(() => null))?.val() || {}, cnt = {}; for (const a of Object.values(A)) if (a && lotoWeek(a.at || a.t) === w) cnt[a.by] = (cnt[a.by] || 0) + 1;
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (top && top[0] === myId) { ME.gzPrz = w; earn(500, '🏆 Geçen haftanın gazetecisi sensin!'); say(`🏆 <b>${esc(ME.name)}</b> geçen haftanın gazetecisi seçildi!`, true); } }
+// --- bağlantılar: menü düğmesi, eylemler, yönetici paneli, haber bandı
+(function () { const side = document.getElementById('side'); if (!side || document.getElementById('bGz')) return; const b = document.createElement('button'); b.id = 'bGz'; b.textContent = '📰'; b.title = 'Gazete'; b.onclick = () => ME && gzOpen(); const m = document.getElementById('bMap'); side.insertBefore(b, m ? m.nextSibling : side.firstChild); })();
+newsMenu = function () { gzDesk(); };
+computeActs = (f => function () { const L = f.apply(this, arguments); try { if (ME && gzIvCheck.L && gzIvCheck.L.length) { const [k, v] = gzIvCheck.L[0]; L.unshift({ label: `🎤 ${esc(v.byN)} röportaj istiyor (${gzIvCheck.L.length})`, cls: 'blue', fn: () => gzIvAnswer(k, v) }); }
+  for (const it of L) if (it && typeof it.label === 'string' && it.label.startsWith('📰 Haber yap')) { it.label = '🗞 Gazeteci masası'; it.fn = gzDesk; it.disabled = false; it.cls = 'blue'; it.dyn = false; } } catch (e) { } return L; })(computeActs);
+{ let tries = 0; const iv = setInterval(() => { if (typeof db === 'undefined' || !db || !ME || !myId) { if (++tries > 900) clearInterval(iv); return; } clearInterval(iv); setTimeout(() => { gzIvCheck(); gzPoolClaim(); gzWeekPrize(); }, 6000); setInterval(gzIvCheck, 90000); setInterval(gzPoolClaim, 10 * 60000);
+  setInterval(async () => { if (!ME || document.getElementById('gzV')) return; let s = 0; try { s = +localStorage.getItem('kk_gzSeen' + C) || 0; } catch (e) { } if (now() - (gzNew.t || 0) < 30 * 60000) return; gzNew.t = now(); const A = (await get(ref(db, 'gz/a')).catch(() => null))?.val() || {}, n = Object.values(A).filter(a => a && (a.at || 0) > s).length; if (n && !gzNew.shown) { gzNew.shown = 1; toast(`📰 ${gzName()}'nde ${n} yeni haber var! Sağdaki 📰 düğmesine bas`, 5000); } }, 60000); }, 1000); }
+function gzNew() { }
+
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
