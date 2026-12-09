@@ -178,7 +178,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112320';
+const APP_V = '2026112321';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -10957,7 +10957,6 @@ function bc3D() {
   const g = new THREE.Group(); scene.add(g);
   const gr = new THREE.Mesh(new THREE.PlaneGeometry(150, 125), mat('#7cc06a')); gr.rotation.x = -Math.PI / 2; gr.position.set(-105, -0.03, 227.5); gr.receiveShadow = true; g.add(gr);
   const lake = new THREE.Mesh(new THREE.CircleGeometry(22, 40), mat('#3ea6dd')); lake.rotation.x = -Math.PI / 2; lake.position.set(-110, 0.02, 195); g.add(lake);
-  for (let i = 0; i < 12; i++) { const a = Math.PI * (0.6 + 0.8 * i / 11), r = 170 + (i % 3) * 25, h = 40 + (i * 37) % 35, m = new THREE.Mesh(new THREE.ConeGeometry(h * 0.9, h, 7), mat(i % 2 ? '#7d8c7a' : '#8e9e88')); m.position.set(-88 + Math.cos(a) * r, h / 2 - 2, 224 + Math.sin(a) * r); g.add(m); }
   const tc = new THREE.InstancedMesh(new THREE.ConeGeometry(1.4, 4, 7), mat('#1e8449'), 200), o = new THREE.Object3D(); let n = 0;
   for (let i = 0; i < 3000 && n < 200; i++) { const x = -178 + Math.random() * 146, z = 168 + Math.random() * 118; if (x > -153 && x < -27 && z > 218 && z < 259) continue; if (x > -50 && z > 210 && z < 232) continue; if (Math.hypot(x + 110, z - 195) < 24) continue; const s = 0.7 + Math.random() * 0.8; o.position.set(x, 2 * s, z); o.scale.set(s, s, s); o.updateMatrix(); tc.setMatrixAt(n++, o.matrix); }
   tc.count = n; g.add(tc);
@@ -11958,12 +11957,12 @@ function snowDepth() {
 const snowCover = () => Math.min(1, snowDepth() / 0.06);
 // ---------- dağ ----------
 // v120: KAYAK MERKEZİ SIFIRDAN • batıda karlı, ağaçsız geniş bir yamaç (tepe batıda), üstünde go-kart pisti gibi 2 kenarlı kayak yolu
-const SKA = { X0: -400, X1: -150, Z0: -45, Z1: 205, SL: 0.26 };
+const SKA = { X0: -400, X1: -150, Z0: -45, Z1: 150, SL: 0.5 };
 const MTN = { x: -300, z: 82, R: 160, H: SKA.SL * (SKA.X1 - SKA.X0) };     // (eski adlar: kamera/yer hesapları için)
 function mtnH(x, z) {
   if (x >= SKA.X1) return 0; const h = SKA.SL * (SKA.X1 - Math.max(SKA.X0, x)); let f = 1;
   if (x < SKA.X0 - 34) f *= Math.max(0, 1 - (SKA.X0 - 34 - x) / 26);
-  if (z < SKA.Z0) f *= Math.max(0, 1 - (SKA.Z0 - z) / 26); if (z > SKA.Z1) f *= Math.max(0, 1 - (z - SKA.Z1) / 26);
+  if (z < SKA.Z0) f *= Math.max(0, 1 - (SKA.Z0 - z) / 18); if (z > SKA.Z1) f *= Math.max(0, 1 - (z - SKA.Z1) / 16);
   return h * f * f * (3 - 2 * f);
 }
 function mkTrack(C, w) {        // kontrol noktalarından yumuşak yol (Catmull-Rom), 0,5 aralıkla
@@ -11976,7 +11975,7 @@ function mkTrack(C, w) {        // kontrol noktalarından yumuşak yol (Catmull-
   return P;
 }
 const PISTES = {
-  b: mkTrack([[-396, 100], [-372, 108], [-348, 132], [-324, 164], [-296, 176], [-270, 156], [-252, 124], [-230, 108], [-206, 128], [-186, 160], [-166, 168], [-150, 146], [-140, 124], [-132, 116]], 16),
+  b: mkTrack([[-396, 100], [-372, 106], [-350, 126], [-328, 142], [-304, 140], [-284, 120], [-264, 106], [-242, 112], [-222, 132], [-200, 142], [-178, 134], [-160, 116], [-146, 106], [-134, 103]], 16),
   k: mkTrack([[-396, 64], [-374, 52], [-354, 24], [-336, -6], [-312, -22], [-290, -2], [-276, 32], [-258, 52], [-238, 32], [-222, 0], [-200, -18], [-180, 4], [-166, 36], [-150, 46], [-140, 38], [-132, 34]], 12)
 };
 PISTES.b.n = '🔵 Mavi pist'; PISTES.k.n = '⚫ Siyah pist'; PISTES.b.c = '#1e88e5'; PISTES.k.c = '#212121'; PISTES.b.vm = 10; PISTES.k.vm = 12.5;
@@ -11985,7 +11984,7 @@ for (const k in PISTES) { const P = PISTES[k]; P.G = []; P.R.forEach(r => { r.s0
 const PISTE = PISTES.b;
 const PW = 16;
 function pisteAt(s, P) { P = P || PISTE; s = Math.max(0, Math.min(P.L - 0.01, s)); let lo = 0, hi = P.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].s <= s) lo = m; else hi = m; } const a = P[lo], b = P[Math.min(P.length - 1, lo + 1)], seg = (b.s - a.s) || 1, k = (s - a.s) / seg, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, tl = Math.hypot(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / tl, tz = (b.z - a.z) / tl; return { x, z, tx, tz, nx: -tz, nz: tx }; }
-const LIFT = { x0: -124, x1: -406, z: 82 };
+const LIFT = { x0: -124, x1: -408, z: 82 };
 const LODGE = { x: -115, y: 50, w: 10, h: 8 }, LSTA = { x: -126, y: 79.5, w: 5, h: 5 }, PILE = { x: -121, z: 28 };
 const skiZone = (px, py) => { const x = px / T, z = py / T; return (x > -133 && x < -92 && z > 14 && z < 106) || (x > -96 && x < -23.1 && z > 32 && z < 42); };
 const inSki = (x, z) => x > -136 && x < -88 && z > 12 && z < 108;
@@ -12060,13 +12059,13 @@ function build3W() {
         box(W * 0.7, 0.18, Math.hypot(r.l, r.h), '#bfe3ff', 0, 0, 0, g, true); for (const sd of [-1, 1]) box(0.25, 0.3, Math.hypot(r.l, r.h), '#ff7043', sd * W * 0.35, 0.1, 0, g, false); scene.add(g); }
       // başlangıç kapısı + bitiş kemeri
       const pa = (s, txt, c1) => { const p = pisteAt(s, P), y = mtnH(p.x, p.z); for (const sd of [-1, 1]) box(0.35, 4.4, 0.35, c1, p.x + p.nx * sd * (W / 2 + 0.3), y + 2.2, p.z + p.nz * sd * (W / 2 + 0.3), null, true);
-        const sg = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.8, 1.3), new THREE.MeshBasicMaterial({ map: signTex(txt, c1, '#ffffff', 1024, 150), side: THREE.DoubleSide })); sg.position.set(p.x, y + 4.5, p.z); sg.rotation.y = Math.atan2(p.tx, p.tz); scene.add(sg);
+        const sg = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.8, 1.3), new THREE.MeshBasicMaterial({ map: signTex(txt, c1, '#ffffff', 1024, 150), side: THREE.DoubleSide })); sg.position.set(p.x, y + 4.5, p.z); sg.rotation.y = Math.atan2(p.tx, p.tz) + Math.PI; scene.add(sg);
         const ln = box(W, 0.03, 0.5, '#ffffff', p.x, y + 0.14, p.z, null, false); ln.rotation.y = Math.atan2(p.tx, p.tz); };
       pa(3, 'BAŞLANGIÇ • ' + P.n.toLocaleUpperCase('tr'), P.c); pa(P.FIN, '🏁 BİTİŞ', '#e53935'); } }
   // tepe platformu (teleferikten inilen yer)
   { const y = mtnH(-410, 82); box(26, 0.5, 56, '#eef4fa', -410, y - 0.05, 82, null, false); }
   // teleferik: düz hat, etrafında hiçbir şey yok; koltuklar istasyonların dışında döner
-  { const n = 10; W3.lt = []; for (let i = 0; i <= n; i++) { const x = LIFT.x0 + (LIFT.x1 - LIFT.x0) * i / n, y = mtnH(x, LIFT.z), h = i === 0 || i === n ? 6.5 : 8.5; box(0.55, h, 0.55, '#78909c', x, y + h / 2, LIFT.z, null, true); box(4.6, 0.3, 0.4, '#546e7a', x, y + h, LIFT.z, null, false); W3.lt.push([x, y + h - 0.1]); }
+  { const n = 10; W3.lt = []; for (let i = 0; i <= n; i++) { const x = LIFT.x0 + (LIFT.x1 - LIFT.x0) * i / n, y = mtnH(x, LIFT.z), h = i === 0 ? 7 : i === n ? 10.5 : 9.5; box(0.55, h, 0.55, '#78909c', x, y + h / 2, LIFT.z, null, true); box(4.6, 0.3, 0.4, '#546e7a', x, y + h, LIFT.z, null, false); W3.lt.push([x, y + h - 0.1]); }
     for (const sd of [-1.6, 1.6]) for (let i = 0; i < n; i++) { const [xa, ya] = W3.lt[i], [xb, yb] = W3.lt[i + 1], c = box(Math.hypot(xb - xa, yb - ya), 0.05, 0.05, '#263238', (xa + xb) / 2, (ya + yb) / 2, LIFT.z + sd, null, false); c.rotation.z = Math.atan2(yb - ya, xb - xa); }
     W3.ch = []; for (let i = 0; i < 26; i++) { const g = new THREE.Group(), cl = ['#e53935', '#1e88e5', '#fdd835'][i % 3]; box(0.06, 2.6, 0.06, '#263238', 0, -1.3, 0, g, false); box(1.4, 0.12, 0.6, cl, 0, -2.65, 0, g); box(1.4, 0.6, 0.1, cl, 0, -2.35, -0.28, g); box(1.4, 0.06, 0.06, '#263238', 0, -2.0, 0.3, g, false); scene.add(g); W3.ch.push(g); }
     W3.myCh = W3.ch[0].clone(); scene.add(W3.myCh); W3.myCh.visible = false;
@@ -12077,7 +12076,7 @@ function build3W() {
     for (const sd of [-1, 1]) { const r = box(L.w + 0.8, 0.25, L.h / 2 + 1.2, '#f5f9fd', cx, 4.6, cz + sd * L.h / 4, null, true); r.rotation.x = sd * 0.62; }
     box(0.12, 2.0, 1.6, '#3e2723', L.x + L.w + 0.02, 1.0, cz, null, false); for (const dz of [-2.6, 2.6]) box(0.1, 1.1, 1.4, '#ffe9a8', L.x + L.w + 0.02, 2.0, cz + dz, null, false, winMat);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.45), new THREE.MeshBasicMaterial({ map: signTex('⛷ ' + nm + ' KAYAK MERKEZİ', '#c62828', '#ffffff', 1024, 182), side: THREE.DoubleSide })); const sxp = L.x + L.w + 4.2; sg.position.set(sxp, 3.6, cz); sg.rotation.y = Math.PI / 2; scene.add(sg); box(0.12, 0.1, 8.3, '#455a64', sxp - 0.05, 4.35, cz, null, false); for (const dz of [-4.1, 4.1]) box(0.18, 4.4, 0.18, '#455a64', sxp - 0.05, 2.2, cz + dz, null, true);
-    const big = new THREE.Mesh(new THREE.PlaneGeometry(46, 8), new THREE.MeshBasicMaterial({ map: signTex(nm, '#ffffff', '#c62828', 1024, 178), transparent: true })); const bx = -138, bz = 82; big.position.set(bx, mtnH(bx, bz) + 9, bz); big.rotation.y = Math.PI / 2; scene.add(big);
+    
     const gate = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.1), new THREE.MeshBasicMaterial({ map: signTex('⛷ ' + nm + ' KAYAK MERKEZİ ➜', '#1565c0', '#ffffff', 1024, 160) })); gate.position.set(-26, 3.2, RC[4] - 2.2); gate.rotation.y = 0; scene.add(gate); box(0.12, 3.2, 0.12, '#455a64', -29.4, 1.6, RC[4] - 2.25, null, false); box(0.12, 3.2, 0.12, '#455a64', -22.6, 1.6, RC[4] - 2.25, null, false); }
   // kar yığını (kamyonların döktüğü)
   { const p = new THREE.Mesh(new THREE.SphereGeometry(2.6, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), sm); p.position.set(PILE.x, 0, PILE.z); p.scale.y = 0.7; scene.add(p); W3.pile = p; }
@@ -12129,7 +12128,7 @@ syncPerson = (f => function (id, p, me, t) {
 // ---------- kayak (oyuncu) ----------
 const SKI = { on: false };
 // v103: her şey oyuncu gözünden — teleferik koltuğundan zirveye, iniş noktasından piste, sonra kayak
-const LIFT_T = 15000, GLIDE_T = 1800;
+const LIFT_T = 17000, GLIDE_T = 1800;
 function liftY(x) { const L = W3.lt; if (!L || !L.length) return mtnH(x, LIFT.z) + 7.9; for (let i = 1; i < L.length; i++) { const [xa, ya] = L[i - 1], [xb, yb] = L[i]; if ((x - xa) * (x - xb) <= 0) return ya + (yb - ya) * ((x - xa) / ((xb - xa) || 1)); } return x > L[0][0] ? L[0][1] : L[L.length - 1][1]; }
 function skiStep(dt) { return skiStep2(dt); }
 function skiCam() {
