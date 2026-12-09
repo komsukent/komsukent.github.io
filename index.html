@@ -179,7 +179,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112326';
+const APP_V = '2026112327';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -422,7 +422,7 @@ async function enter2(mode) {
     try { localStorage.removeItem('kk_hops'); localStorage.removeItem('kk_tmode'); } catch (e) { }
     prev = prev || {};
     const job = JOBS.includes(prev.job) || prev.job === 'Cumhurbaşkanı' ? prev.job : 'İşsiz';
-    ME = { name, job, color: myColor, money: prev.money ?? (isG ? 300 : 100), energy: prev.energy ?? 100, home: prev.home ?? null, shop: prev.shop ?? null,
+    ME = { name, job, color: myColor, money: prev.money ?? (isG ? 300 : 100), energy: Math.max(0, Math.min(100, +(prev.energy ?? 100) || 0)), home: prev.home ?? null, shop: prev.shop ?? null,
       acc: prev.acc || {}, wear: prev.wear || {}, m: prev.m || {}, inv: prev.inv || {}, veh: prev.veh || {}, q: prev.q || {}, dq: prev.dq ? { d: prev.dq.d, c: prev.dq.c || {}, got: prev.dq.got || {}, bonus: prev.dq.bonus || 0 } : null, fan: prev.fan || null, fpw: prev.fpw || 50, ftr: prev.ftr || 0, lvl: prev.lvl || 0, sick: prev.sick || 0,
       play: prev.play || 0, pleft: prev.pleft || 0, jobDay: prev.jobDay || '', payDay: prev.payDay || '', jobChanged: prev.jobChanged || 0, jx: prev.jxv === 1 ? (prev.jx || 0) : (prev.jx || 0) + 1, jxv: 1, pet: prev.pet || null, bio: prev.bio || '', gocUsed: prev.gocUsed || 0, cbPd: prev.cbPd || '', preJob: prev.preJob || '', kd: undefined, stealDay: prev.stealDay || null, islah: prev.islah || 0, islahN: prev.islahN || 0, pd: prev.pd || {}, joined: prev.joined || now(), taxDay: prev.taxDay || '', drive: null, inside: null, bag: 0,
       x: prev.x ?? (SPAWN.x + (Math.random() - .5) * 200), y: prev.y ?? SPAWN.y, wanted: 0, jail: 0, ride: null, pv: prev.pv || null, kmb: prev.kmb || null, ust: prev.ust || 0, ehl: prev.ehl || 0, ehlc: prev.ehlc || 0, eko: prev.eko || {} };
@@ -460,6 +460,7 @@ const pub = o => (ME && ME.sleep) ? Promise.resolve() : update(ref(db, 'online/'
 
 function hud() {
   if (!ME) return;
+  { const e = +ME.energy; ME.energy = isFinite(e) ? Math.max(0, Math.min(100, e)) : 0; }   // v127: enerji asla 100'ü geçmez
   const r = myRole();
   document.getElementById('me').onclick = accountMenu;
   document.getElementById('me').textContent = '@' + ME.name + ' • ' + (r ? '👑 ' + ROLES[r].n : ME.job === 'Cumhurbaşkanı' ? '🏛 Cumhurbaşkanı' : ME.job);
@@ -612,6 +613,7 @@ async function syncMoney() {
 }
 function saveMe() {
   if (!ME) return;
+  { const e = +ME.energy; ME.energy = isFinite(e) ? Math.max(0, Math.min(100, e)) : 0; }
   syncMoney();
   update(ref(db, 'players/' + myId), { v: 3, seen: serverTimestamp(), inv: ME.inv, veh: ME.veh, q: ME.q, dq: ME.dq || null, lvl: ME.lvl, sick: ME.sick, play: ME.play, pd: ME.pd, joined: ME.joined, taxDay: ME.taxDay, energy: Math.round(ME.energy), home: ME.home, shop: ME.shop, acc: ME.acc, wear: ME.wear, m: ME.m, x: Math.round(ME.x), y: Math.round(ME.y), name: ME.name, color: ME.color, job: ME.job, gocUsed: ME.gocUsed || 0, jx: ME.jx || 0, jxv: ME.jxv || 0, kmb: ME.kmb || null, ust: ME.ust || 0, ehl: ME.ehl || 0, ehlc: ME.ehlc || 0 });
 }
@@ -887,7 +889,7 @@ const BMENU = {
     { n: 'Saç rengi', info: 'Boya 60 💰', items: Object.entries(HCOL).map(([c, n]) => ({ e: '🎨', n, on: (ME.wear.hc || '#3b2a1e') === c, r: '60 💰', off: ME.money < 60, fn: () => { if (!spend(60)) return; ME.wear.hc = c; stat('hair'); pub({ wear: ME.wear }); saveMe(); payJob(['Kuaför', 'Berber'], 30, `🎨 ${ME.name} saçını boyattı`); } })) },
     { n: 'Manikür', items: [{ e: '💅', n: 'Manikür', r: '50 💰 • +10⚡', off: ME.money < 50, fn: () => { if (!spend(50)) return; ME.energy = Math.min(100, ME.energy + 10); payJob(['Manikürcü'], 25, `💅 ${ME.name} manikür yaptırdı`); toast('💅 Tırnakların harika!'); } }] }]) },
   hastane: { btn: '🏥 Hastaneye gir', open: () => shopScreen('🏥 Hastane', '#2e86de', [{ n: 'Muayene', info: ME.sick ? '🤒 Hastasın! Muayene ol, iyileş.' : 'Sağlıklısın 👍 Check-up enerjini doldurur.', items: [
-    { e: '🩺', n: ME.sick ? 'Muayene + ilaç' : 'Check-up', r: '60 💰', off: ME.money < 60, fn: () => { if (!spend(60)) return; ME.sick = 0; ME.energy = 100; pub({ sick: 0 }); saveMe(); const d = payJob(['Doktor', 'Hemşire', 'Eczacı'], 40, `🩺 ${ME.name}'i muayene ettin`); toast(`💊 İyileştin! ${d ? 'Doktor: ' + d : ''}`); hud(); } }] }]) },
+    { e: '🩺', n: ME.sick ? 'Muayene + ilaç' : 'Check-up', r: '60 💰', off: ME.money < 60, fn: () => { const cw = (() => { try { return +localStorage.getItem('kk_chk') || 0; } catch (e) { return 0; } })(), cd = cw + (ME.sick ? 120000 : 600000) - now(); if (cd > 0) return toast(`🩺 Az önce muayene oldun. ${Math.ceil(cd / 60000)} dk sonra tekrar gel`); if (!spend(60)) return; try { localStorage.setItem('kk_chk', now()); } catch (e) { } ME.sick = 0; ME.energy = 100; pub({ sick: 0 }); saveMe(); const d = payJob(['Doktor', 'Hemşire', 'Eczacı'], 40, `🩺 ${ME.name}'i muayene ettin`); toast(`💊 İyileştin! ${d ? 'Doktor: ' + d : ''}`); hud(); } }] }]) },
   okul: { btn: '📚 Okula gir', open: () => shopScreen('📚 Okul', '#b7950b', [{ n: 'Dersler', info: `Mesleğinde seviye atla, maaşın %10 artsın. Seviye: ${ME.lvl || 0}/5${ME.sick ? '<br>🤒 <b>Hastasın:</b> hasta iken maaş yarıya düşer. Hastaneye git, tedavi ol.' : ''}`, items: [
     { e: '📖', n: `Ders al (Sv ${(ME.lvl || 0) + 1})`, r: (ME.lvl || 0) >= 5 ? 'Tamamlandı' : (150 * ((ME.lvl || 0) + 1)) + ' 💰', off: (ME.lvl || 0) >= 5 || ME.money < 150 * ((ME.lvl || 0) + 1), fn: () => { if (!spend(150 * ((ME.lvl || 0) + 1))) return; ME.lvl = (ME.lvl || 0) + 1; saveMe(); payJob(['Öğretmen'], 50, `📚 ${ME.name}'e ders verdin`); toast(`🎓 Seviye ${ME.lvl}! Maaşın %${ME.lvl * 10} arttı`); } }] }]) },
   cami: { btn: '🕌 Camiye gir', open: () => { const fri = new Date().getDay() === 5, imam = ME.job === 'İmam', n = nearOthers(260).length;
@@ -3090,6 +3092,7 @@ async function bringBack(uid, p, cache) {
   });
   if (p._stay) ['job', 'energy', 'lvl', 'play', 'pd', 'jx', 'q', 'joined'].forEach(k => { if (p[k] != null) supd[P + k] = p[k]; });
   ['energy', 'acc', 'wear', 'm', 'inv', 'veh', 'lvl', 'pet', 'bio', 'jobChanged', 'jx', 'play', 'pd', 'q', 'joined'].forEach(k => { const v = pick(k); if (v !== null) supd[P + k] = v; });
+  if (supd[P + 'energy'] != null) supd[P + 'energy'] = Math.max(0, Math.min(100, +supd[P + 'energy'] || 0));
   if (Object.keys(tupd).length) await update(ref(T), tupd);
   await update(ref(db), supd);
   if (bk) await bankMergeTo(db, uid, bk).catch(() => { });
