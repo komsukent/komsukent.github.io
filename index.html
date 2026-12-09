@@ -182,7 +182,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112330';
+const APP_V = '2026112331';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
@@ -13454,6 +13454,21 @@ async function dlCheck() {
 setInterval(() => { try { if (ME && db && myId) { const k = dlDay(); if (dlCheck.k && dlCheck.k !== k) dlCheck(); dlCheck.k = k; } } catch (e) { } }, 60000);   // gece yarısı oyunda kalan da alır
 // --- uygulama olarak yükleme (ana ekrana ekle / Play Store hazırlığı)
 try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
+// ================= v131: 📅 Günlük ödül düğmesi (seriyi her zaman gör) =================
+function dlBoxes(s, got) { return `<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;margin:6px 0">${DL_PAY.map((p, i) => `<div style="width:62px;padding:8px 2px;border-radius:12px;text-align:center;font:700 12px system-ui;background:${i + 1 < s || (i + 1 === s && got) ? '#2ecc71' : i + 1 === s ? '#f1c40f' : '#34495e'};color:#fff;${i + 1 === s ? 'transform:scale(1.12);box-shadow:0 0 12px #f1c40f' : ''}">${i + 1}. gün<br><span style="font-size:15px">${i + 1 < s || (i + 1 === s && got) ? '✅' : i === 6 ? '🎁' : '💰'}</span><br>${p.toLocaleString('tr')}</div>`).join('')}</div>`; }
+async function dlShow() {
+  const cur = (await get(ref(db, 'players/' + myId + '/dl')).catch(() => null))?.val() || null, today = dlDay(), yest = dlDay(now() - 864e5);
+  if (!cur || (cur.d !== today)) return dlCheck();
+  const s = cur.s, nx = s % 7 + 1, left = new Date(today + 'T00:00:00+03:00').getTime() + 864e5 - now();
+  modal('📅 Günlük giriş ödülü', [{ label: 'Tamam', cls: 'blue', fn: closeModal }], dlBoxes(s, true) +
+    `<p style="text-align:center">✅ Bugünün ödülünü aldın (<b>${s}. gün</b>).<br>Yarın gir, <b>${DL_PAY[nx - 1].toLocaleString('tr')} 💰</b> al!<br><span style="opacity:.8;font-size:13px">⏳ Yeni ödüle ${Math.floor(left / 3600e3)} sa ${Math.floor(left % 3600e3 / 60000)} dk • bir gün kaçırırsan seri baştan başlar</span></p>`);
+}
+const dlBtn = document.createElement('div'); dlBtn.className = 'ui'; dlBtn.textContent = '📅 Günlük ödül';
+dlBtn.style.cssText = 'position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 66px);background:linear-gradient(90deg,#00b894,#0984e3);color:#fff;font:800 12px system-ui,sans-serif;padding:5px 12px;border-radius:14px;z-index:5;display:none;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer';
+dlBtn.onclick = () => ME && dlShow(); document.body.appendChild(dlBtn);
+setInterval(async () => { try { if (!ME || !db || !myId) return; dlBtn.style.display = ''; dlBtn.style.top = `calc(max(8px,env(safe-area-inset-top)) + ${ckBtn.style.display === 'none' ? 66 : 98}px)`;
+  if (!dlBtn._t || now() - dlBtn._t > 60000) { dlBtn._t = now(); const c = (await get(ref(db, 'players/' + myId + '/dl')).catch(() => null))?.val(); dlBtn.textContent = c && c.d === dlDay() ? `📅 Seri ${c.s}/7 ✅` : '📅 Günlük ödülün hazır!'; } } catch (e) { } }, 3000);
+dlCheck = (f => async function () { const r = await f.apply(this, arguments); dlBtn._t = 0; return r; })(dlCheck);
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
