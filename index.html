@@ -182,9 +182,10 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112332';
+const APP_V = '2026112333';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
+try { if (ADMIN) { const l = document.querySelector('link[rel=manifest]'); if (l) l.href = 'manifest-admin.json'; const ti = document.createElement('meta'); ti.name = 'apple-mobile-web-app-title'; ti.content = 'KK Yönetim'; document.head.appendChild(ti); const ai = document.querySelector('link[rel=apple-touch-icon]'); if (ai) ai.href = 'icon-admin-192.png'; } } catch (e) { }
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
 let auth = null, AU = {}, authResolve; const authReady = new Promise(r => authResolve = r);
 const IN_APP = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Snapchat/i.test(navigator.userAgent);
