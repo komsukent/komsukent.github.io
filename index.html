@@ -180,11 +180,13 @@ const COUNTRIES = {
     appId: "1:800185498407:web:7cc3f26b0f97a1d2188702" } },
 };
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
-const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
+const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } try { const u2 = +new URLSearchParams(location.search).get('c'), tr = JSON.parse(localStorage.getItem('kk_trip') || 'null'); if (tr && location.hash !== '#yonetim') { if (tr.st === 'out' && Date.now() > tr.until) { tr.st = 'back'; localStorage.setItem('kk_trip', JSON.stringify(tr)); c = tr.home; } else if (tr.st === 'out' && !u2) c = tr.to; else if (tr.st === 'back' && !u2) c = tr.home; } } catch (e) { } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112333';
+const APP_V = '2026112334';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
+let TRIP = (() => { try { return JSON.parse(localStorage.getItem('kk_trip') || 'null'); } catch (e) { return null; } })();
+const VISIT = !!(!ADMIN && TRIP && TRIP.st === 'out' && TRIP.to === C && TRIP.home !== C);
 try { if (ADMIN) { const l = document.querySelector('link[rel=manifest]'); if (l) l.href = 'manifest-admin.json'; const ti = document.createElement('meta'); ti.name = 'apple-mobile-web-app-title'; ti.content = 'KK Yönetim'; document.head.appendChild(ti); const ai = document.querySelector('link[rel=apple-touch-icon]'); if (ai) ai.href = 'icon-admin-192.png'; } } catch (e) { }
 let goOffline, goOnline, db, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo;
 let auth = null, AU = {}, authResolve; const authReady = new Promise(r => authResolve = r);
@@ -345,6 +347,8 @@ let AUTO_T = null, AUTO_M = ''; try { AUTO_T = localStorage.getItem('kk_tcode');
 if (AUTO_T && !ADMIN) fbReady.then(() => authReady).then(u => {
   if (!u && AUTO_M === 'google') { errEl.textContent = '🌍 Yeni ülkene hoş geldin! Eşyaların ve paran seni bekliyor. Aşağıdaki "Google ile giriş" butonuna bas 👇'; return; }
   errEl.textContent = '🌍 Yeni ülkene taşınıyorsun…'; setTimeout(() => enter(u ? 'resume' : 'guest'), 700); }).catch(() => { });
+if (VISIT) fbReady.then(() => authReady).then(() => { errEl.textContent = '✈️ İniş yapılıyor…'; setTimeout(() => enter('visit'), 300); }).catch(() => { });
+else if (!ADMIN && TRIP && TRIP.st === 'back' && TRIP.home === C) fbReady.then(() => authReady).then(u => { if (u) { errEl.textContent = '🛬 Evine dönüyorsun…'; setTimeout(() => enter('resume'), 400); } else errEl.textContent = '🛬 Hoş geldin! Giriş yap, seyahat cüzdanın seni bekliyor 👇'; }).catch(() => { });
 LB[0].onclick = () => enter('google'); LB[1].onclick = () => enter('guest'); LB[2].onclick = () => enter('resume');
 LB[3].onclick = async () => { await fbReady; await AU.signOut(auth); LB[0].style.display = LB[1].style.display = 'block'; LB[2].style.display = LB[3].style.display = 'none'; };
 const AUTH_ERR = { 'auth/popup-blocked': 'Açılır pencere engellendi. Tekrar dene ya da misafir oyna.', 'auth/popup-closed-by-user': 'Giriş penceresi kapatıldı.', 'auth/cancelled-popup-request': 'Giriş iptal edildi.', 'auth/operation-not-supported-in-this-environment': 'Bu tarayıcıda Google girişi çalışmıyor. Safari ya da Chrome\'da aç, veya misafir oyna.', 'auth/web-storage-unsupported': 'Bu tarayıcıda giriş çalışmıyor. Safari ya da Chrome\'da aç.', 'auth/network-request-failed': 'İnternet bağlantısını kontrol et.', 'auth/admin-restricted-operation': 'Misafir girişi kapalı.', 'PERMISSION_DENIED': 'Erişim reddedildi.' };
@@ -355,6 +359,7 @@ async function enter(mode) {
   catch (e) { lbDisable(false); errEl.textContent = AUTH_ERR[e.code] || (e.code ? 'Bağlanamadı: ' + e.code : e.message); }
 }
 async function enter2(mode) {
+  if (VISIT) return visitEnter();
   let name = clean(document.getElementById('name').value);
   if (name.length < 2 && mode === 'guest') { errEl.textContent = 'Instagram ya da TikTok kullanıcı adını yaz'; return; }
   let kk = 0; try { kk = +localStorage.getItem('kk_kick') || 0; } catch (e) { }
@@ -13470,6 +13475,155 @@ dlBtn.onclick = () => ME && dlShow(); document.body.appendChild(dlBtn);
 setInterval(async () => { try { if (!ME || !db || !myId) return; dlBtn.style.display = ''; dlBtn.style.top = `calc(max(8px,env(safe-area-inset-top)) + ${ckBtn.style.display === 'none' ? 66 : 98}px)`;
   if (!dlBtn._t || now() - dlBtn._t > 60000) { dlBtn._t = now(); const c = (await get(ref(db, 'players/' + myId + '/dl')).catch(() => null))?.val(); dlBtn.textContent = c && c.d === dlDay() ? `📅 Seri ${c.s}/7 ✅` : '📅 Günlük ödülün hazır!'; } } catch (e) { } }, 3000);
 dlCheck = (f => async function () { const r = await f.apply(this, arguments); dlBtn._t = 0; return r; })(dlCheck);
+// ================= v134: ✈️ ÜLKELER ARASI UÇUŞ • bilet + seyahat cüzdanı • 3D binme, kalkış, bulutların üstünde uçuş, iniş • 2 saat vize • ziyaretçi çalışamaz/mülk alamaz =================
+const FLY_TICKET = 750, VISA_MS = 2 * 3600e3, VIS_MAX_BUY = 3000, VIS_CAP = 15;
+var FLY = { on: false };
+const tripSave = () => { try { localStorage.setItem('kk_trip', JSON.stringify(TRIP)); } catch (e) { } };
+const AIRSTOP = { x: 103.3, z: 240 }, DOOR = { x: 93.6, z: RWZ - 1.6 };
+let flyBanner = null;
+function flyUI(on, txt) {
+  document.body.classList.toggle('flying', !!on);
+  if (!flyBanner) { flyBanner = document.createElement('div'); flyBanner.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);z-index:20;background:rgba(10,20,40,.72);color:#fff;font:800 13px system-ui;padding:7px 14px;border-radius:16px;pointer-events:none;white-space:nowrap;transition:opacity .6s'; document.body.appendChild(flyBanner);
+    const st = document.createElement('style'); st.textContent = 'body.flying .ui,body.flying #acts,body.flying #joy,body.flying #joyHint{visibility:hidden!important}#flyFade{position:fixed;inset:0;z-index:19;pointer-events:none;background:#fff;opacity:0;transition:opacity .9s}'; document.head.appendChild(st);
+    const f = document.createElement('div'); f.id = 'flyFade'; document.body.appendChild(f); }
+  flyBanner.style.display = on && txt ? '' : 'none'; if (txt) flyBanner.textContent = txt;
+}
+const flyFade = v => { const f = document.getElementById('flyFade'); if (f) f.style.opacity = v; };
+function flyClouds(cx, n = 46) {
+  const G = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.93 }), geo = new THREE.SphereGeometry(1, 10, 8);
+  for (let i = 0; i < n; i++) { const c = new THREE.Group(), x = cx - Math.random() * 230 + 20, z = RWZ + (Math.random() - 0.5) * 70, y = 40 + Math.random() * 12;
+    for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(geo, mat); m.position.set((k - 1.5) * 2.6 + Math.random(), Math.random() * 1.2, Math.random() * 2); const s = 2.4 + Math.random() * 2.2; m.scale.set(s * 1.4, s * 0.6, s); c.add(m); }
+    c.position.set(x, y, z); G.add(c); }
+  scene.add(G); return G;
+}
+function flyEnd() { try { if (FLY.plane) scene.remove(FLY.plane); if (FLY.clouds) scene.remove(FLY.clouds); } catch (e) { } FLY = { on: false }; flyUI(false); flyFade(0); }
+// kalkış: terminalden uçağa yürü → bin → pistte hızlan → havalan → bulutların üstüne çık
+function flyDepart(title, done) {
+  if (FLY.on) return; closeModal(); target = null; task = null;
+  ME.inside = null; ME.drive = null; ME.ride = null; ME.x = AIRSTOP.x * T; ME.y = AIRSTOP.z * T; try { sendPos(true); } catch (e) { }
+  const p = planeMesh('yolcu'); p.rotation.y = -Math.PI / 2; p.position.set(96, 1.27, RWZ); scene.add(p);
+  FLY = { on: true, k: 'dep', t0: performance.now(), plane: p, done, title, hide: false }; flyUI(true, title);
+}
+// iniş: denizden alçalarak gelir → piste konar → yavaşlar → kapıdan inip terminale yürür
+function flyArrive(title, done) {
+  if (FLY.on) return; closeModal(); target = null; task = null;
+  const p = planeMesh('yolcu'); p.rotation.y = -Math.PI / 2; p.position.set(230, 42, RWZ); scene.add(p);
+  FLY = { on: true, k: 'arr', t0: performance.now(), plane: p, done, title, hide: true, clouds: flyClouds(300, 26) }; flyUI(true, title); flyFade(0.85); setTimeout(() => flyFade(0), 300);
+}
+function flyCam() {
+  const F = FLY, p = F.plane; if (!p) return; const s = (performance.now() - F.t0) / 1000, cp = camera3.position;
+  if (F.k === 'dep') {
+    if (s < 3) { const u = Math.min(1, s / 2.8); ME.x = (AIRSTOP.x + (DOOR.x - AIRSTOP.x) * u) * T; ME.y = (AIRSTOP.z + (DOOR.z - AIRSTOP.z) * u) * T;
+      cp.set(ME.x / T + 9, 6, ME.y / T - 9); camera3.lookAt(ME.x / T - 2, 1.4, ME.y / T + 3); return; }
+    if (!F.hide) { F.hide = true; flyUI(true, F.title + ' • kalkışa hazırlanıyor'); }
+    const c = Math.max(0, s - 3.6) * 1.35; let x, h = 1.0, pt = 0;
+    if (c < 11) x = 96 - 0.38 * c * c; else { const u = c - 11; x = 96 - 0.38 * 121 - 8.4 * u - 0.6 * u * u; h = 1 + u * u * 0.34 + u * 0.8; pt = Math.min(0.3, u * 0.06); }
+    if (c > 11 && !F.up) { F.up = 1; flyUI(true, F.title + ' • havalandık ✈️'); }
+    if (c > 17) { const u = c - 17; h = Math.min(54, 1 + 36 * 0.34 + 4.8 + u * 9); pt = Math.max(0.05, 0.3 - u * 0.05); if (!F.clouds) F.clouds = flyClouds(x - 20); }
+    if (c > 19 && !F.cr) { F.cr = 1; flyUI(true, F.title + ' • bulutların üstündeyiz ☁️'); }
+    p.position.set(x, h + 0.27, RWZ + (c > 17 ? Math.sin((c - 17) * 0.6) * 1.5 : 0)); p.rotation.x = -pt; p.rotation.z = c > 17 ? Math.sin((c - 17) * 0.6) * 0.08 : 0;
+    const back = c < 11 ? 12 : 15; cp.set(x + back, h + (c < 11 ? 4 : 5), RWZ - (c < 11 ? 10 : 12)); camera3.lookAt(x - 3, h + 0.6, RWZ);
+    if (c > 24.5 && !F.fade) { F.fade = 1; flyFade(1); setTimeout(() => { const d = F.done; flyEnd(); flyFade(1); d && d(); }, 1000); }
+    return;
+  }
+  // iniş
+  let x, h, pt = 0; const u = Math.min(1, s / 13);
+  if (s < 13) { x = 230 - 135 * u; h = 1.2 + 41 * (1 - u) * (1 - u); pt = -0.08; if (s > 4 && F.clouds) { scene.remove(F.clouds); F.clouds = null; } if (s > 4 && !F.a1) { F.a1 = 1; flyUI(true, F.title + ' • alçalıyoruz'); } }
+  else if (s < 19) { const v = (s - 13) / 6; x = 95 - 37 * (1 - (1 - v) * (1 - v)); h = 1.2; if (!F.a2) { F.a2 = 1; flyUI(true, F.title + ' • iniş yaptık 🛬'); } }
+  else { x = 58; h = 1.2; }
+  p.position.set(x, h + 0.05, RWZ); p.rotation.x = pt;
+  if (s < 19) { cp.set(x + 14, h + 5, RWZ - 13); camera3.lookAt(x - 4, h + 0.5, RWZ); return; }
+  if (F.hide) { F.hide = false; ME.x = (58 + 2.6) * T; ME.y = (RWZ - 1.6) * T; }
+  const w = Math.min(1, (s - 19.5) / 4); ME.x = ((60.6) + (AIRSTOP.x - 60.6) * w) * T; ME.y = ((RWZ - 1.6) + (AIRSTOP.z - RWZ + 1.6) * w) * T;
+  cp.set(ME.x / T + 10, 8, ME.y / T - 10); camera3.lookAt(ME.x / T, 1, ME.y / T);
+  if (s > 24 && !F.fin) { F.fin = 1; const d = F.done; setTimeout(() => { flyEnd(); try { sendPos(true); setZone(true); } catch (e) { } d && d(); }, 200); }
+}
+syncPerson = (f => function (id, p, me, t) { const r = f.apply(this, arguments); try { if (id === myId && FLY.on && peopleMesh[myId]) { const pm = peopleMesh[myId]; pm.g.visible = !FLY.hide; if (pm.label) pm.label.style.display = FLY.hide ? 'none' : ''; } } catch (e) { } return r; })(syncPerson);
+computeActs = (f => function () { if (FLY.on) return []; return f.apply(this, arguments); })(computeActs);
+// --- bilet gişesi
+function flyTicketMenu() {
+  if (VISIT) return flyHomeMenu();
+  const L = Object.keys(COUNTRIES).map(Number).filter(c => c !== C && ctryOn(c));
+  if (!L.length) return toast('Şu an uçuş yok');
+  modal('🎫 Uçak bileti', L.map(c => ({ label: `${COUNTRIES[c].f} ${COUNTRIES[c].n}'e uç (${FLY_TICKET} 💰)`, cls: 'blue', fn: () => flyWallet(c) })),
+    `<p>✈️ Bilet: <b>${FLY_TICKET} 💰</b> • Vize: <b>2 saat</b></p><p style="font-size:13px;opacity:.85">Gittiğin ülkede ziyaretçisin: gezer, sohbet eder, yer içer, eğlenirsin. Çalışamaz, ev/dükkân alamazsın. Harcamalarını <b>seyahat cüzdanından</b> yaparsın; dönüşte kalan para hesabına geri gelir. Evin, mesleğin, paran burada güvende kalır.</p>`);
+}
+function flyWallet(to) {
+  const max = Math.max(0, Math.floor(ME.money - FLY_TICKET));
+  if (max < 0 || ME.money < FLY_TICKET) return toast(`Bilet için ${FLY_TICKET} 💰 lazım`);
+  modal(`💼 Seyahat cüzdanı • ${COUNTRIES[to].n}`, [{ label: '🛫 Uçağa bin', cls: 'blue', fn: () => { const w = Math.max(0, Math.min(max, Math.floor(+document.getElementById('flyW').value || 0))); flyGo(to, w); } }],
+    `<p>Yanına ne kadar para alacaksın? (en fazla <b>${max.toLocaleString('tr')} 💰</b>)</p><input id="flyW" type="number" inputmode="numeric" min="0" max="${max}" value="${Math.min(max, 1000)}" style="width:100%;font-size:20px;padding:10px;border-radius:10px"><p style="font-size:12px;opacity:.8">Dönüşte harcamadığın para hesabına geri yatar.</p>`);
+}
+async function flyGo(to, w) {
+  if (FLY.on) return; if (ME.money < FLY_TICKET + w) return toast('Para yetmiyor');
+  if (!spend(FLY_TICKET + w)) return; if (typeof cbkAdd === 'function') cbkAdd(Math.round(FLY_TICKET * 0.5)); try { payJob(['Pilot', 'Hostes', 'Hava Trafik Kontrolörü'], 60, `✈️ ${ME.name}'in uçuşunda görev yaptın`); } catch (e) { }
+  const t0 = now(); try { await set(ref(db, 'trips/' + myId), { to, w, t0, until: t0 + VISA_MS, st: 'out' }); } catch (e) { ME.money += FLY_TICKET + w; hud(); return toast('Bilet kesilemedi, tekrar dene'); }
+  TRIP = { home: C, to, w, wl: w, t0, until: t0 + VISA_MS, st: 'out', name: ME.name, color: ME.color, energy: ME.energy }; tripSave();
+  saveMe(); const tEnd = now() + 6000; while (now() < tEnd && MBASE !== null && Math.abs(Math.floor(ME.money) - MBASE) >= 1) { await new Promise(r => setTimeout(r, 300)); try { syncMoney(); } catch (e) { } }
+  say(`✈️ <b>${esc(ME.name)}</b> ${esc(COUNTRIES[to].n)}'e uçtu!`, true);
+  flyDepart(`✈️ KK${100 + C * 10 + to} • ${COUNTRIES[C].n} → ${COUNTRIES[to].n}`, () => { try { remove(ref(db, 'online/' + myId)); } catch (e) { } location.href = location.pathname + '?c=' + to; });
+}
+// --- ziyaretçi: dönüş
+function flyHomeMenu() {
+  const left = Math.max(0, TRIP.until - now());
+  modal(`✈️ ${COUNTRIES[C].n} ziyareti`, [{ label: `🛫 ${COUNTRIES[TRIP.home].n}'e dönüş uçuşu`, cls: 'blue', fn: flyHome }, { label: 'Kapat', cls: 'gray', fn: closeModal }],
+    `<p>⏳ Vizen: <b>${Math.floor(left / 3600e3)} sa ${Math.floor(left % 3600e3 / 60000)} dk</b><br>💼 Seyahat cüzdanın: <b>${Math.floor(ME.money).toLocaleString('tr')} 💰</b></p><p style="font-size:13px;opacity:.85">Dönüşte kalan para hesabına geri yatar.</p>`);
+}
+function flyHome() {
+  if (!VISIT || FLY.on) return; TRIP.wl = Math.max(0, Math.floor(ME.money)); tripSave();
+  say(`🛫 <b>${esc(ME.name)}</b> ${esc(COUNTRIES[TRIP.home].n)}'e döndü`, true);
+  flyDepart(`✈️ KK${100 + C * 10 + TRIP.home} • ${COUNTRIES[C].n} → ${COUNTRIES[TRIP.home].n}`, () => { TRIP.wl = Math.max(0, Math.floor(ME.money)); TRIP.st = 'back'; tripSave(); try { remove(ref(db, 'online/' + myId)); } catch (e) { } location.href = location.pathname + '?c=' + TRIP.home; });
+}
+airportMenu = function () {
+  if (VISIT) return flyHomeMenu();
+  const c = (Date.now() / 1000) % AIR_CYC, nxt = c < 1 ? 0 : AIR_CYC - c;
+  const L = [{ label: `🎫 Uçak bileti al (${FLY_TICKET} 💰) • diğer ülkelere uç`, cls: 'blue', fn: flyTicketMenu }, { label: `🛫 Sıradaki kalkış: ${Math.ceil(nxt)} sn sonra • pistin yanına gel, izle`, cls: 'gray', disabled: true }];
+  if (isCB()) L.splice(1, 0, { label: '📦 Kargo uçağıyla dünya borsasından ithalat', cls: 'blue', fn: () => borsaBuyMenu('depo') });
+  modal(`✈️ ${esc(ctryName(C))} Havalimanı`, L, '<p>Bilet al, uçağa bin, diğer ülkeleri gez! Pilot, Hostes ve Hava Trafik Kontrolörü olarak terminalde mesai yapabilirsin.</p>');
+};
+// --- ziyaretçi girişi (gidilen ülkede, misafir hesabıyla)
+async function visitEnter() {
+  try { lbDisable(true); } catch (e) { } errEl.textContent = '✈️ İniş yapılıyor…';
+  await withTimeout(fbReady, 12000, 'Sunucuya ulaşılamadı'); await authReady;
+  if (auth.currentUser && !auth.currentUser.isAnonymous) { try { await AU.signOut(auth); } catch (e) { } }
+  if (!auth.currentUser) await AU.signInAnonymously(auth);
+  myId = auth.currentUser.uid;
+  const on = (await get(ref(db, 'online')).catch(() => null))?.val() || {}, vc = Object.entries(on).filter(([k, v]) => k !== myId && v && v.vis).length;
+  if (vc >= VIS_CAP) { TRIP.st = 'back'; TRIP.wl = TRIP.wl ?? TRIP.w; TRIP.full = 1; tripSave(); errEl.textContent = `🛬 ${COUNTRIES[C].n} hava sahası şu an dolu (en fazla ${VIS_CAP} ziyaretçi). Uçağın geri dönüyor, paran iade ediliyor…`; setTimeout(() => location.href = location.pathname + '?c=' + TRIP.home, 3500); return; }
+  const name = String(TRIP.name || 'Komşu') + ' ✈️'; myColor = TRIP.color || myColor;
+  ME = { name, job: 'Turist', color: myColor, money: Math.max(0, Math.floor(TRIP.wl ?? TRIP.w)), energy: Math.max(0, Math.min(100, +TRIP.energy || 60)), home: null, shop: null, acc: {}, wear: {}, m: {}, inv: {}, veh: {}, q: {}, dq: null, fan: null, fpw: 50, ftr: 0, lvl: 0, sick: 0,
+    play: 0, pleft: 0, jobDay: '', payDay: '', jobChanged: 1, jx: 0, jxv: 1, pet: null, bio: `${COUNTRIES[TRIP.home].n}'ten ziyaretçi`, gocUsed: 1, cbPd: '', preJob: '', kd: undefined, stealDay: null, islah: 0, islahN: 0, pd: {}, joined: now(), taxDay: '', drive: null, inside: null, bag: 0,
+    x: AIRSTOP.x * T, y: AIRSTOP.z * T, wanted: 0, jail: 0, ride: null, pv: null, kmb: null, ust: 0, ehl: 0, ehlc: 0, eko: {}, vis: TRIP.home };
+  await update(ref(db, 'players/' + myId), { name, job: 'Turist', color: myColor, money: 0, energy: ME.energy, vis: TRIP.home, seen: serverTimestamp() });
+  const oref = ref(db, 'online/' + myId); onDisconnect(oref).remove(); await set(oref, profile());
+  set(ref(db, 'hb/' + myId), serverTimestamp()).catch(() => { }); setZone(true);
+  say(`✈️ <b>${esc(name)}</b> ${esc(COUNTRIES[TRIP.home].n)}'ten ziyarete geldi!`, true);
+  document.getElementById('panel').style.display = 'none'; cam.x = ME.x; cam.y = ME.y; loginT = now();
+  afterLogin(); listenCommon(); listenPlayer(); socialListen(); hud();
+}
+profile = (f => function () { const p = f.apply(this, arguments); if (VISIT && TRIP) p.vis = TRIP.home; return p; })(profile);
+if (VISIT) {
+  spend = (f => function (a) { if (a > VIS_MAX_BUY) { toast(`✈️ Ziyaretçiler ${VIS_MAX_BUY.toLocaleString('tr')} 💰 üstü alım yapamaz. Ev, dükkân, araç kendi ülkende alınır`, 4500); return false; } return f.apply(this, arguments); })(spend);
+  startTask = (f => function (kind) { if (kind === 'work') return toast('✈️ Ziyaretçiler bu ülkede çalışamaz. Gez, eğlen, yemek ye 😊', 3500); return f.apply(this, arguments); })(startTask);
+  jobPicker = async function () { toast('✈️ Ziyaretçiler meslek seçemez'); };
+  setInterval(() => { try { if (!ME || FLY.on) return; TRIP.wl = Math.max(0, Math.floor(ME.money)); tripSave(); if (now() > TRIP.until) { toast('⏳ Vizen doldu, dönüş uçağın kalkıyor', 4000); flyHome(); } } catch (e) { } }, 5000);
+  const vb = document.createElement('div'); vb.className = 'ui'; vb.style.cssText = 'position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 130px);background:linear-gradient(90deg,#6c5ce7,#0984e3);color:#fff;font:800 12px system-ui,sans-serif;padding:5px 12px;border-radius:14px;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;display:none';
+  vb.onclick = () => ME && !FLY.on && flyHomeMenu(); document.body.appendChild(vb);
+  setInterval(() => { if (!ME) return; vb.style.display = ''; const l = Math.max(0, TRIP.until - now()); vb.textContent = `✈️ Ziyaretçi • ${Math.floor(l / 3600e3)}:${String(Math.floor(l % 3600e3 / 60000)).padStart(2, '0')} • 💼 ${Math.floor(ME.money).toLocaleString('tr')}`; }, 1000);
+}
+// --- giriş sonrası: iniş sahnesi + dönüşte cüzdanı hesaba yatır
+afterLogin = (f => function () { const r = f.apply(this, arguments); try {
+  if (VISIT) setTimeout(() => flyArrive(`🛬 ${COUNTRIES[C].n}'e hoş geldin!`, () => toast(`✈️ ${COUNTRIES[C].n}'desin! Vizen 2 saat. Dönmek için sol üstteki ✈️ düğmesine bas`, 6000)), 600);
+  else if (TRIP && TRIP.st === 'back' && TRIP.home === C) setTimeout(() => flyArrive(`🛬 ${COUNTRIES[C].n}'e dönüş`, tripCredit), 600);
+} catch (e) { } return r; })(afterLogin);
+async function tripCredit() {
+  try { const srv = (await get(ref(db, 'trips/' + myId)).catch(() => null))?.val(); if (!srv || srv.st !== 'out') { try { localStorage.removeItem('kk_trip'); } catch (e) { } return; }
+    const back = Math.max(0, Math.min(Math.floor(TRIP.wl ?? 0), srv.w || 0));
+    const r = await runTransaction(ref(db, 'trips/' + myId), c => c && c.st === 'out' ? Object.assign({}, c, { st: 'home', back, at: now() }) : undefined).catch(() => null);
+    if (r && r.committed) { if (back > 0) earn(back, TRIP.full ? '✈️ Uçuş iptal, paran iade' : '💼 Seyahat cüzdanından kalan para'); if (TRIP.full) earn(FLY_TICKET, '🎫 Bilet iadesi'); toast(`🏠 Evine hoş geldin! ${back ? back.toLocaleString('tr') + ' 💰 hesabına geçti' : ''}`, 5000); }
+    try { localStorage.removeItem('kk_trip'); } catch (e) { } TRIP = null;
+  } catch (e) { }
+}
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
@@ -14010,7 +14164,7 @@ function frame(t) {
     camera3.position.set(nx + (tx - nx) * k, ny + (ty - ny) * k, nz + (tz - nz) * k);
     camera3.lookAt(fx + (s.x - fx) * k, 0.8 + 1.2 * k, fz + (STZ + 4 - fz) * k);
   } else { TRIBCAM = 0; camera3.position.set(fx + dist3 * 0.95 * Math.sin(CAMY), dist3 * 1.05, fz + dist3 * 0.95 * Math.cos(CAMY)); camera3.lookAt(fx, 0.8, fz); }
-  if (typeof SKI !== 'undefined' && SKI.on) skiCam(); else if (RIDE.on) rideCam(); else if (typeof scnRideCam === 'function' && (SCN.on || (SRIDE && SRIDE.fog != null))) scnRideCam();
+  if (typeof FLY !== 'undefined' && FLY.on) flyCam(); else if (typeof SKI !== 'undefined' && SKI.on) skiCam(); else if (RIDE.on) rideCam(); else if (typeof scnRideCam === 'function' && (SCN.on || (SRIDE && SRIDE.fog != null))) scnRideCam();
   sun.position.set(fx + 12, 25, fz + 8); sun.target.position.set(fx, 0, fz);
   // day / night
   const nk = SCN.on ? (SCNGECE || 0) : nightK() * (cityOn('lamp') ? 0.6 : 1);
