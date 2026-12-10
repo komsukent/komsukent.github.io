@@ -182,7 +182,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } try { const u2 = +new URLSearchParams(location.search).get('c'), tr = JSON.parse(localStorage.getItem('kk_trip') || 'null'); if (tr && location.hash !== '#yonetim') { if (tr.st === 'out' && Date.now() > tr.until) { tr.st = 'back'; localStorage.setItem('kk_trip', JSON.stringify(tr)); c = tr.home; } else if (tr.st === 'out' && !u2) c = tr.to; else if (tr.st === 'back' && !u2) c = tr.home; } } catch (e) { } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112334';
+const APP_V = '2026112335';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let TRIP = (() => { try { return JSON.parse(localStorage.getItem('kk_trip') || 'null'); } catch (e) { return null; } })();
@@ -3015,7 +3015,7 @@ function adminCountryHTML() {
   <button id="aGz" style="background:#6d4c41;margin:4px 0">📰 Gazete: onay bekleyen haberler</button>
   <button id="aTv" style="background:#1a5276;margin:4px 0">📺 TV: spiker, bülten ve reklam onayları</button>
   <button id="aTvOz" style="background:#e84393;margin:4px 0">🎬 TV: KK Özel duyurusu (yeni video)</button>
-  <button id="aBug" style="background:#b03a2e;margin:4px 0">🐞 Hata bildirimleri ve ödüller</button>
+  <button id="aBug" style="background:#b03a2e;margin:4px 0">🐞 Hata bildirimleri (3 ülke)</button>
   <button id="aVid" style="background:#d35400;margin:4px 0">🎬 Video için isim listesi</button>
   <button id="aGReq" style="background:#2874a6;margin:4px 0">🧳 Göç paketi talepleri</button>
   <button id="aGTz" style="background:#b9770e;margin:4px 0">🎁 Göç tazminatı dağıt</button>
@@ -13419,17 +13419,25 @@ async function bugMenu() {
     <textarea id="bugT" maxlength="600" rows="4" placeholder="Ne yaptın, ne oldu? Adım adım yaz (ör. hastanede mesaiye 4 kere basınca 4 maaş geldi)" style="width:100%;border-radius:8px;padding:8px"></textarea>
     ${L.length ? '<p style="margin-top:8px"><b>Bildirimlerim</b><br>' + L.map(v => `• ${esc(v.tx.slice(0, 40))}… — ${st(v)}`).join('<br>') + '</p>' : ''}`);
 }
-async function bugAdmin() {
-  const A = (await get(ref(db, 'bug')).catch(() => null))?.val() || {}, Q = [];
-  for (const [u, M] of Object.entries(A)) for (const [k, v] of Object.entries(M || {})) if (v && v.st === 'q') Q.push([u, k, v]);
-  Q.sort((a, b) => a[2].t - b[2].t); if (!Q.length) return alert('🐞 Bekleyen hata bildirimi yok 👍');
-  const [u, k, v] = Q[0], done = async (st, pay, why) => { try { if (pay) await runTransaction(ref(db, 'players/' + u + '/money'), m => Math.floor((m || 0) + pay)); await update(ref(db, `bug/${u}/${k}`), { st, pay: pay || 0, why: why || null, at: now() });
-      notify(u, pay ? `🐞 Hata bildirimin için teşekkürler! +${pay.toLocaleString('tr')} 💰 ödül` : `🐞 Hata bildirimin incelendi: ödül çıkmadı${why ? ' (' + why + ')' : ''}`); bugAdmin(); } catch (e) { alert('Olmadı: ' + (e.message || e)); } };
+async function bugAdmin() {          // v135: 3 ülkenin bildirimleri tek listede
+  const Q = [], miss = [];
+  for (const c of Object.keys(COUNTRIES).map(Number).filter(ctryOn)) {
+    let D = c === C ? db : (DBS[c] || {}).db;
+    if (!D) { try { D = (await connectCountry(c)).db; } catch (e) { miss.push(c); continue; } }
+    const A = (await get(ref(D, 'bug')).catch(() => null))?.val() || {};
+    for (const [u, M] of Object.entries(A)) for (const [k, v] of Object.entries(M || {})) if (v && v.st === 'q') Q.push([c, D, u, k, v]);
+  }
+  const mn = miss.length ? `<p style="font-size:12px;background:#fff3cd;padding:6px;border-radius:8px">⚠️ ${miss.map(ctryName).join(', ')} bağlı değil, onun bildirimleri görünmüyor. Paneldeki 🔌 düğmesiyle bağlan.</p>` : '';
+  Q.sort((a, b) => a[4].t - b[4].t);
+  if (!Q.length) return miss.length ? modal('🐞 Hata bildirimleri', [], '<p>Bağlı ülkelerde bekleyen bildirim yok 👍</p>' + mn) : alert('🐞 3 ülkede de bekleyen hata bildirimi yok 👍');
+  const per = {}; for (const q of Q) per[q[0]] = (per[q[0]] || 0) + 1;
+  const [c, D, u, k, v] = Q[0], done = async (st, pay, why) => { try { if (pay) await runTransaction(ref(D, 'players/' + u + '/money'), m => Math.floor((m || 0) + pay)); await update(ref(D, `bug/${u}/${k}`), { st, pay: pay || 0, why: why || null, at: now() });
+      await push(ref(D, 'notify/' + u), { m: pay ? `🐞 Hata bildirimin için teşekkürler! +${pay.toLocaleString('tr')} 💰 ödül` : `🐞 Hata bildirimin incelendi: ödül çıkmadı${why ? ' (' + why + ')' : ''}` }); bugAdmin(); } catch (e) { alert('Olmadı: ' + (e.message || e)); } };
   modal(`🐞 Hata bildirimi (${Q.length})`, [
     ...Object.entries(BUG_R).map(([lk, [amt, lab]]) => ({ label: `✅ ${lab}: ${amt.toLocaleString('tr')} 💰 öde`, cls: 'blue', fn: () => done('ok', amt) })),
     { label: '❌ Zaten biliniyor / önceden bildirildi', cls: 'red', fn: () => done('no', 0, 'daha önce bildirilmiş') },
     { label: '❌ Hata değil', cls: 'red', fn: () => done('no', 0, 'hata bulunamadı') }],
-    `<p style="font-size:12px;color:#666">${esc(v.n)} • ${gzAgo(v.t)} • oyuncunun dediği: ${(BUG_R[v.lv] || BUG_R.k)[1]} • o anki parası: ${(v.m || 0).toLocaleString('tr')} 💰</p><p style="white-space:pre-wrap">${esc(v.tx)}</p><p style="font-size:12px;color:#666">Açıktan kazandığı parayı geri almak istersen önce oyuncular listesinden parasını düzelt, sonra ödülü ver.</p>`);
+    `<p style="font-size:12px;margin:0 0 6px">${Object.entries(per).map(([cc, n]) => `${ctryName(+cc)}: <b>${n}</b>`).join(' • ')}</p>${mn}<p style="font-size:14px;margin:4px 0"><b>🌍 ${ctryName(c)}</b></p><p style="font-size:12px;color:#666">${esc(v.n)} • ${gzAgo(v.t)} • oyuncunun dediği: ${(BUG_R[v.lv] || BUG_R.k)[1]} • o anki parası: ${(v.m || 0).toLocaleString('tr')} 💰</p><p style="white-space:pre-wrap">${esc(v.tx)}</p><p style="font-size:12px;color:#666">Açıktan kazandığı parayı geri almak istersen önce ${ctryName(c)} oyuncular listesinden parasını düzelt, sonra ödülü ver.</p>`);
 }
 // ================= v130: 🎬 Video için isim listesi (yönetici) • 🎁 Günlük giriş ödülü (7 gün seri) • uygulama olarak yükleme (PWA) =================
 async function vidNames() {
