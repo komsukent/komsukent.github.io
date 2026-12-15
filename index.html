@@ -182,7 +182,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } try { const u2 = +new URLSearchParams(location.search).get('c'), tr = JSON.parse(localStorage.getItem('kk_trip') || 'null'); if (tr && location.hash !== '#yonetim') { if (tr.st === 'out' && Date.now() > tr.until) { tr.st = 'back'; localStorage.setItem('kk_trip', JSON.stringify(tr)); c = tr.home; } else if (tr.st === 'out' && !u2) c = tr.to; else if (tr.st === 'back' && !u2) c = tr.home; } } catch (e) { } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026112335';
+const APP_V = '2026121550';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let TRIP = (() => { try { return JSON.parse(localStorage.getItem('kk_trip') || 'null'); } catch (e) { return null; } })();
@@ -436,6 +436,7 @@ async function enter2(mode) {
       play: prev.play || 0, pleft: prev.pleft || 0, jobDay: prev.jobDay || '', payDay: prev.payDay || '', jobChanged: prev.jobChanged || 0, jx: prev.jxv === 1 ? (prev.jx || 0) : (prev.jx || 0) + 1, jxv: 1, pet: prev.pet || null, bio: prev.bio || '', gocUsed: prev.gocUsed || 0, cbPd: prev.cbPd || '', preJob: prev.preJob || '', kd: undefined, stealDay: prev.stealDay || null, islah: prev.islah || 0, islahN: prev.islahN || 0, pd: prev.pd || {}, joined: prev.joined || now(), taxDay: prev.taxDay || '', drive: null, inside: null, bag: 0,
       x: prev.x ?? (SPAWN.x + (Math.random() - .5) * 200), y: prev.y ?? SPAWN.y, wanted: 0, jail: 0, ride: null, pv: prev.pv || null, kmb: prev.kmb || null, ust: prev.ust || 0, ehl: prev.ehl || 0, ehlc: prev.ehlc || 0, eko: prev.eko || {} };
     if (blocked(ME.x, ME.y) || ME.x > XMAX || ME.y > YMAX || ME.x < CO * T || ME.y < CO * T || (prev.v || 0) < 3) { ME.x = SPAWN.x + (Math.random() - .5) * 200; ME.y = SPAWN.y; }
+    if (typeof prev.seen === 'number' && now() - prev.seen > 20 * 60000) { ME.x = SPAWN.x + (Math.random() - .5) * 200; ME.y = SPAWN.y + (Math.random() - .5) * 60; }   // v136: uzun aradan sonra herkes meydanda doğar
     try { localStorage.setItem('kk_me', JSON.stringify({ name, job, color: myColor })); } catch (e) { }
     devAdd(myId); update(ref(db, 'players/' + myId), { dev: devId() }).catch(() => { });
     if (isG && prev.money == null) setTimeout(() => toast('🎁 Google ile girdiğin için +200 💰 hoş geldin bonusu!', 5000), 3500);
@@ -507,6 +508,7 @@ function listenCommon() {
   onValue(ref(db, 'avm2'), s => { avm = s.val() || {}; });
   onValue(ref(db, 'announce'), s => { const a = s.val(); if (a && now() - a.t < 15000) showAnn(a); });
   listenParties(); listenLaw(); listenMarket2(); listenCity(); listenJobsAds(); listenHeads();
+  try { onValue(ref(db, 'config/town'), s => { TOWN.on = s.val() !== false; }); } catch (e) { }
   onValue(ref(db, 'config/cap'), s => { CAP = s.val() || 0; });
   onValue(ref(db, 'config/ver'), s => {
     const v = s.val(); if (!v) return;
@@ -748,7 +750,7 @@ msgIn.addEventListener('keydown', e => { if (e.key === 'Enter') sendMsg(); });
 
 // ================= PROFILES & MODERATION =================
 const iAmMod = () => IS_ADMIN || !!mods[myId] || isCB();
-labelsEl0().addEventListener('click', e => { const el = e.target.closest('[data-pid]'); if (!el) return; const id = el.dataset.pid; if (id === '@me') accountMenu(); else profileMenu(id); });
+labelsEl0().addEventListener('click', e => { const el = e.target.closest('[data-pid]'); if (!el) return; const id = el.dataset.pid; if (id === '@me') accountMenu(); else if (/^(npc|off)_/.test(id)) townTap(id); else profileMenu(id); });
 function labelsEl0() { return document.getElementById('labels'); }
 function modLog(act, id, name) { push(ref(db, 'modlog'), { by: IS_ADMIN ? 'Yönetici' : ME.name, act, target: name, t: now() }).catch(() => { }); }
 function profileMenu(id, nameHint) {
@@ -13632,6 +13634,118 @@ async function tripCredit() {
     try { localStorage.removeItem('kk_trip'); } catch (e) { } TRIP = null;
   } catch (e) { }
 }
+// ================= v136: KASABA HALKI (yerel, Firebase'e hiçbir şey yazmaz) • ÇEVRİMDIŞI OYUNCULAR ŞEHİRDE KALIR • GİRİŞ MEYDANDA =================
+// Kasaba halkı her oyuncunun kendi cihazında, saate göre hesaplanır: herkes aynı kişiyi aynı yolda görür, bağlantı/kota harcamaz.
+// Oyuncu sayısına, sıralamaya, seçimlere, polis/iş listelerine GİRMEZ (others'a eklenmez). İsme dokununca "Komşukent sakini" bilgisi çıkar.
+const TOWN = { on: true, list: [], offT: 0, off: [], cache: {} };
+const TWN_HASH = (...a) => { let h = 2166136261; for (const v of a) { const s = String(v); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 0x9e37; h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+const TWN_FOLK = [
+  // [isim, iş, cinsiyet(k/e), yaş(g=genç, o=orta, y=yaşlı), yer: 'y' = yürür | bina id = dükkân önünde]
+  ['Mehmet Usta', 'Fırıncı', 'e', 'o', 'firin'], ['Hatice Abla', 'Marketçi', 'k', 'o', 'market'], ['Selin', 'Kuaför', 'k', 'g', 'kuafor'],
+  ['Kemal Amca', 'Emekli', 'e', 'y', 'cami'], ['Zehra Teyze', 'Emekli', 'k', 'y', 'belediye'], ['Hasan', 'Manav', 'e', 'o', 'market'],
+  ['Elif', 'Öğretmen', 'k', 'o', 'okul'], ['Burak', 'Garson', 'e', 'g', 'avm'], ['Nur', 'Eczacı', 'k', 'o', 'hastane'],
+  ['Osman Usta', 'Tamirci', 'e', 'o', 'sanayi'], ['Derya', 'Petshopçu', 'k', 'g', 'petshop'], ['Yusuf', 'Simitçi', 'e', 'g', 'y'],
+  ['Ali', 'Öğrenci', 'e', 'g', 'y'], ['Zeynep', 'Öğrenci', 'k', 'g', 'y'], ['Emre', 'Kuryeci', 'e', 'g', 'y'], ['Ayşe Teyze', 'Emekli', 'k', 'y', 'y'],
+  ['Mustafa Amca', 'Emekli', 'e', 'y', 'y'], ['Fatma', 'Esnaf', 'k', 'o', 'y'], ['Kerem', 'Postacı', 'e', 'o', 'y'], ['Ece', 'Öğrenci', 'k', 'g', 'y'],
+  ['İbrahim', 'Çöpçü', 'e', 'o', 'y'], ['Sevgi', 'Hemşire', 'k', 'o', 'y'], ['Can', 'Öğrenci', 'e', 'g', 'y'], ['Gül', 'Çiçekçi', 'k', 'o', 'y'],
+  ['Murat', 'Esnaf', 'e', 'o', 'y'], ['Merve', 'Öğrenci', 'k', 'g', 'y'], ['Hüseyin Amca', 'Emekli', 'e', 'y', 'y'], ['Esra', 'Turist', 'k', 'g', 'y'],
+  ['Tolga', 'Turist', 'e', 'g', 'y'], ['Songül', 'Esnaf', 'k', 'o', 'y'], ['Ahmet', 'Kuryeci', 'e', 'g', 'y'], ['Leyla', 'Öğrenci', 'k', 'g', 'y'],
+  ['Recep Usta', 'Esnaf', 'e', 'y', 'y'], ['Nazlı', 'Turist', 'k', 'g', 'y'], ['Serkan', 'Postacı', 'e', 'o', 'y'], ['Melek Teyze', 'Emekli', 'k', 'y', 'y'],
+  ['Barış', 'Öğrenci', 'e', 'g', 'y'], ['Dilek', 'Esnaf', 'k', 'o', 'y'], ['Oğuz', 'Simitçi', 'e', 'o', 'y'], ['Ceren', 'Öğrenci', 'k', 'g', 'y'],
+  ['Halil', 'Çöpçü', 'e', 'o', 'y'], ['Sibel', 'Esnaf', 'k', 'o', 'y'], ['Yasin', 'Kuryeci', 'e', 'g', 'y'], ['Gamze', 'Turist', 'k', 'g', 'y'],
+];
+const TWN_SAY = {
+  Fırıncı: ['Sıcak simit çıktı! 🥯', 'Ekmekler fırından yeni çıktı 🥖', 'Poğaçalar bitmeden gelin!'],
+  Marketçi: ['Bugün meyve çok taze 🍎', 'Kasada sıra yok, buyrun!', 'Yeni ürünler geldi 🛒'],
+  Manav: ['Domatesler bal gibi 🍅', 'Karpuz kesiyorum, tadına bakın!'], Kuaför: ['Bugün randevular dolu 💇‍♀️', 'Saçlar yenilensin mi?'],
+  Garson: ['AVM\'de kahve bizden ☕', 'Masalar hazır, buyrun!'], Eczacı: ['Nöbetçi eczane bu akşam bizde 💊'], Tamirci: ['Arabası bozulan sanayiye gelsin 🔧'],
+  Petshopçu: ['Yavru kediler sahiplenilmeyi bekliyor 🐱'], Öğretmen: ['Yarın sınav var, unutmayın 📚'], Simitçi: ['Simit, simiiit! 🥯', 'Çay da var, simit de!'],
+  Postacı: ['Bugün çok kargo var 📦', 'Mektubunuz var!'], Kuryeci: ['Siparişler yolda 🛵', 'Sıcak sıcak getiriyorum!'], Çöpçü: ['Şehrimizi temiz tutalım 🧹'],
+  Çiçekçi: ['Taze laleler geldi 🌷'], Hemşire: ['Nöbetten çıktım, eve gidiyorum 😮‍💨'], Turist: ['Bu şehir çok güzelmiş! 📸', 'Sahil ne tarafta acaba? 🏖'],
+  Emekli: ['Hava bugün çok güzel ☀️', 'Gençler, çay içelim mi? ☕', 'Eskiden burası tarlaydı…', 'Parkta biraz oturayım'],
+  Öğrenci: ['Okul çıkışı lunaparka mı gitsek? 🎡', 'Ödevim bitmedi 😅', 'Kayak merkezine gidelim! ⛷'], Esnaf: ['Hayırlı işler komşum!', 'Bugün işler iyi 👍'],
+};
+const TWN_HC = ['#3b2a1e', '#1b1b1b', '#6e3b1e', '#a0522d', '#d4a056', '#2c1b10'];
+const TWN_SH = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fb5', '#34495e', '#16a085', '#c0392b', '#8e44ad'];
+TWN_FOLK.forEach(([n, job, sx, age, at], i) => {
+  const r = k => TWN_HASH('twn', i, k), fem = sx === 'k';
+  const hs = fem ? ['uzun', 'atkuyrugu', 'uzun'][Math.floor(r(1) * 3)] : (r(2) < 0.15 ? 'kivircik' : 'kisa');
+  const hc = age === 'y' ? (r(3) < 0.5 ? '#cfcfcf' : '#9e9e9e') : TWN_HC[Math.floor(r(4) * TWN_HC.length)];
+  const wear = { hair: hs, hc, sh: TWN_SH[Math.floor(r(5) * TWN_SH.length)] };
+  if (job === 'Turist' && r(6) < 0.6) wear.h = 'sapka'; if (r(7) < 0.12) wear.e = 'gozluk';
+  TOWN.list.push({ id: 'npc_' + i, i, name: n, job, wear, color: wear.sh, at, fem, x: 0, y: 0, _mv: false, inside: null, msg: '', msgAt: -1e9, _nextSay: 0, kd: 0 });
+});
+// yol ağı: blok aralarındaki yollar (karo koordinatı), kavşaklar (i, j) = 0..NBK
+const TWN_N = NBK, TWN_SEG = 11000, TWN_WALK = 9600, TWN_EP = 6 * 3600000;
+const twnNode = (i, j) => [CO + i * BLK + 1, CO + j * BLK + 1];
+function twnStep(id, e, k, cur, prev) {
+  const [i, j] = cur, nb = [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a <= TWN_N && b <= TWN_N && !(prev && a === prev[0] && b === prev[1]));
+  return nb[Math.floor(TWN_HASH(id, e, k) * nb.length) % nb.length];
+}
+function twnWalker(p, T0) {
+  const tt = T0 + p.i * 7919, e = Math.floor(tt / TWN_EP), inE = tt - e * TWN_EP, k = Math.floor(inE / TWN_SEG), f = inE - k * TWN_SEG;
+  let c = TOWN.cache[p.id];
+  if (!c || c.e !== e || c.k > k) { const s = TWN_HASH(p.id, e, 'st'); const n0 = [Math.floor(s * (TWN_N + 1)), Math.floor(TWN_HASH(p.id, e, 'st2') * (TWN_N + 1))]; c = TOWN.cache[p.id] = { e, k: 0, cur: n0, prev: null, nxt: twnStep(p.id, e, 0, n0, null) }; }
+  while (c.k < k) { const nn = twnStep(p.id, e, c.k + 1, c.nxt, c.cur); c.prev = c.cur; c.cur = c.nxt; c.nxt = nn; c.k++; }
+  const a = twnNode(...c.cur), b = twnNode(...c.nxt), u = Math.min(1, f / TWN_WALK), ux = Math.sign(b[0] - a[0]), uy = Math.sign(b[1] - a[1]);
+  const lane = 0.72;   // sağdan yürü: iki yöne gidenler çarpışmasın; dönüşte şerit yumuşak geçer
+  let lx = -uy * lane, ly = ux * lane;
+  if (c.prev && f < 900) { const px = Math.sign(a[0] - twnNode(...c.prev)[0]), py = Math.sign(a[1] - twnNode(...c.prev)[1]), k2 = f / 900; lx = -py * lane + (lx + py * lane) * k2; ly = px * lane + (ly - px * lane) * k2; }
+  p.x = (a[0] + (b[0] - a[0]) * u + lx) * T; p.y = (a[1] + (b[1] - a[1]) * u + ly) * T; p._mv = f < TWN_WALK;
+}
+function twnShop(p, T0) {
+  const b = BMAP[p.at]; if (!b) return twnWalker(p, T0);
+  const s = TWN_HASH(p.id, 'pos'), cx = b.x + b.w / 2 + (s - 0.5) * (b.w - 1.5), cy = b.y + b.h + 0.9 + TWN_HASH(p.id, 'py') * 0.5;
+  const w = Math.sin(T0 / 5200 + p.i * 1.7); p.x = (cx + (w > 0.6 ? (w - 0.6) * 1.8 : 0)) * T; p.y = cy * T; p._mv = Math.abs(Math.cos(T0 / 5200 + p.i * 1.7)) > 0.2 && w > 0.6;
+}
+// gece: çoğu eve girer (o saatlerde gizli), birkaçı dolaşmaya devam eder
+function twnHome(p) { const nk = nightK(); if (nk < 0.6) return false; return TWN_HASH(p.id, 'gece', Math.floor(now() / DAY_MS)) > (p.at === 'y' ? 0.25 : 0.0); }
+// ---- çevrimdışı oyuncular: evinin/dükkânının önünde (plots2 zaten yüklü → ek okuma yok)
+function twnOffRefresh(fxT, fzT) {
+  const L = [], seen = new Set();
+  for (const p of PLOTS) {
+    const o = plots[p.k]; if (!o || !o.id || !o.name || seen.has(o.id)) continue;
+    if (o.id === myId || String(o.id)[0] === 'T' || (typeof isRz === 'function' && isRz(o))) continue;
+    const ox = others[o.id]; if (ox && live(ox)) continue;
+    const cx = p.x + p.w / 2, cy = p.y + p.h + 0.75, d = Math.hypot(cx - fxT, cy - fzT); if (d > 24) continue;
+    seen.add(o.id); L.push({ d, uid: o.id, name: o.name, cx, cy, shop: o.type !== 'ev' && o.type !== 'apt' });
+  }
+  L.sort((a, b) => a.d - b.d);
+  const prev = Object.fromEntries(TOWN.off.map(q => [q.uid, q]));
+  TOWN.off = L.slice(0, 14).map(q => {
+    const old = prev[q.uid]; if (old) { Object.assign(old, { cx: q.cx, cy: q.cy, shop: q.shop }); return old; }
+    const h = TWN_HASH(q.uid, 'c'); return { id: 'off_' + q.uid, uid: q.uid, name: q.name, job: q.shop ? '💤 dükkânında' : '💤 çevrimdışı', cx: q.cx, cy: q.cy, color: COLORS[Math.floor(h * COLORS.length)], wear: {}, x: q.cx * T, y: q.cy * T, _mv: false, inside: null, kd: 0, ph: h * 6.28 };
+  });
+}
+function townTick(t, fx, fz) {
+  if (!TOWN.on || !THREE) return;
+  const T0 = now(), pn = performance.now();
+  if (T0 - TOWN.offT > 8000) { TOWN.offT = T0; try { twnOffRefresh(fx, fz); } catch (e) { } }
+  const cand = [];
+  for (const p of TOWN.list) {
+    if (p.at === 'y') twnWalker(p, T0); else twnShop(p, T0);
+    p.inside = twnHome(p) ? 'ev' : null; if (p.inside) continue;
+    const d = Math.hypot(p.x / T - fx, p.y / T - fz); if (d < 26) cand.push([d, p]);
+  }
+  cand.sort((a, b) => a[0] - b[0]);
+  for (const [d, p] of cand.slice(0, 20)) {
+    if (d < 11 && pn > p._nextSay) { p._nextSay = pn + 18000 + TWN_HASH(p.id, Math.floor(pn / 1000)) * 30000; const L = TWN_SAY[p.job] || TWN_SAY.Esnaf; if (TWN_HASH(p.id, 'say', Math.floor(pn / 9000)) < 0.45) { p.msg = L[Math.floor(TWN_HASH(p.id, 'w', Math.floor(pn / 9000)) * L.length) % L.length]; p.msgAt = pn; } }
+    syncPerson(p.id, p, false, t);
+  }
+  const nightOff = nightK() > 0.6;
+  for (const q of TOWN.off) {
+    if (nightOff && TWN_HASH(q.uid, 'gece', Math.floor(T0 / DAY_MS)) > 0.2) continue;   // gece çoğu evinde uyur
+    const w = Math.sin(T0 / 4300 + q.ph), w2 = Math.sin(T0 / 4300 + q.ph + 0.05);
+    q.x = (q.cx + w * 0.9) * T; q.y = q.cy * T; q._mv = Math.abs(w2 - w) > 0.004;
+    syncPerson(q.id, q, false, t);
+  }
+}
+function townTap(id) {
+  if (id.startsWith('off_')) { const q = TOWN.off.find(x => x.id === id); return profileMenu(id.slice(4), q ? q.name : ''); }
+  const p = TOWN.list.find(x => x.id === id); if (!p) return;
+  toast(`🏘 <b>${esc(p.name)}</b> • ${esc(p.job)}<br><small>Komşukent'in yerlisi. Şehirde yaşıyor, oyuncu değil.</small>`, 3800);
+}
+try { onValue(ref(db, 'config/town'), s => { TOWN.on = s.val() !== false; }); } catch (e) { }
 // ================= EVENTS =================
 const EV_NAMES = { yangin: '🔥 YANGIN', soygun: '🚨 SOYGUN', festival: '🎉 FESTİVAL' };
 function evStart() { if (EV && !EV.done) { const b = evB(); toast(`${EV_NAMES[EV.type]}${b ? ' — ' + b.n : ''}!`, 5000); } }
@@ -14195,6 +14309,7 @@ function frame(t) {
   if (SCN.on) { for (const id in SCN.actors) syncPerson(id, SCN.actors[id], false, t); }
   else for (const id in others) if (others[id].hasPos && others[id].name && live(others[id])) syncPerson(id, others[id], false, t);
   if (!SCN.on && typeof skiBots === 'function') try { skiBots(t); } catch (e) { }
+  if (!SCN.on) try { townTick(t, fx, fz); } catch (e) { console.log('town', e); }
   for (const id in peopleMesh) if (!peopleMesh[id].seen) { scene.remove(peopleMesh[id].g); if (peopleMesh[id].car) scene.remove(peopleMesh[id].car); if (peopleMesh[id].petG) scene.remove(peopleMesh[id].petG); peopleMesh[id].label.remove(); delete peopleMesh[id]; }
   if (SCN.on) scnPost();
   for (const k in plotObjs) { const L = plotObjs[k].label; if (!L) continue; if (Math.hypot(L._p[0] - fx, L._p[2] - fz) < 6 + 3 * zoom) placeLabel(L, ...L._p); else L.style.display = 'none'; }
