@@ -182,7 +182,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } try { const u2 = +new URLSearchParams(location.search).get('c'), tr = JSON.parse(localStorage.getItem('kk_trip') || 'null'); if (tr && location.hash !== '#yonetim') { if (tr.st === 'out' && Date.now() > tr.until) { tr.st = 'back'; localStorage.setItem('kk_trip', JSON.stringify(tr)); c = tr.home; } else if (tr.st === 'out' && !u2) c = tr.to; else if (tr.st === 'back' && !u2) c = tr.home; } } catch (e) { } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026121550';
+const APP_V = '2026121551';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let TRIP = (() => { try { return JSON.parse(localStorage.getItem('kk_trip') || 'null'); } catch (e) { return null; } })();
@@ -13693,10 +13693,15 @@ function twnWalker(p, T0) {
   if (c.prev && f < 900) { const px = Math.sign(a[0] - twnNode(...c.prev)[0]), py = Math.sign(a[1] - twnNode(...c.prev)[1]), k2 = f / 900; lx = -py * lane + (lx + py * lane) * k2; ly = px * lane + (ly - px * lane) * k2; }
   p.x = (a[0] + (b[0] - a[0]) * u + lx) * T; p.y = (a[1] + (b[1] - a[1]) * u + ly) * T; p._mv = f < TWN_WALK;
 }
+function twnPace(T0, seed, dist) {   // 16 sn döngü: 6 sn dur, 2 sn yürü, 6 sn dur, 2 sn geri yürü
+  const f = ((T0 + seed * 16000) % 16000 + 16000) % 16000;
+  if (f < 6000) return [0, false]; if (f < 8000) return [dist * (f - 6000) / 2000, true];
+  if (f < 14000) return [dist, false]; return [dist * (1 - (f - 14000) / 2000), true];
+}
 function twnShop(p, T0) {
   const b = BMAP[p.at]; if (!b) return twnWalker(p, T0);
   const s = TWN_HASH(p.id, 'pos'), cx = b.x + b.w / 2 + (s - 0.5) * (b.w - 1.5), cy = b.y + b.h + 0.9 + TWN_HASH(p.id, 'py') * 0.5;
-  const w = Math.sin(T0 / 5200 + p.i * 1.7); p.x = (cx + (w > 0.6 ? (w - 0.6) * 1.8 : 0)) * T; p.y = cy * T; p._mv = Math.abs(Math.cos(T0 / 5200 + p.i * 1.7)) > 0.2 && w > 0.6;
+  const [d, mv] = twnPace(T0, TWN_HASH(p.id, 'pace'), 1.6); p.x = (cx + d) * T; p.y = cy * T; p._mv = mv;
 }
 // gece: çoğu eve girer (o saatlerde gizli), birkaçı dolaşmaya devam eder
 function twnHome(p) { const nk = nightK(); if (nk < 0.6) return false; return TWN_HASH(p.id, 'gece', Math.floor(now() / DAY_MS)) > (p.at === 'y' ? 0.25 : 0.0); }
@@ -13735,8 +13740,7 @@ function townTick(t, fx, fz) {
   const nightOff = nightK() > 0.6;
   for (const q of TOWN.off) {
     if (nightOff && TWN_HASH(q.uid, 'gece', Math.floor(T0 / DAY_MS)) > 0.2) continue;   // gece çoğu evinde uyur
-    const w = Math.sin(T0 / 4300 + q.ph), w2 = Math.sin(T0 / 4300 + q.ph + 0.05);
-    q.x = (q.cx + w * 0.9) * T; q.y = q.cy * T; q._mv = Math.abs(w2 - w) > 0.004;
+    const [d, mv] = twnPace(T0, q.ph / 6.28, 1.8); q.x = (q.cx - 0.9 + d) * T; q.y = q.cy * T; q._mv = mv;
     syncPerson(q.id, q, false, t);
   }
 }
