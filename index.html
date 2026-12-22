@@ -182,7 +182,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } try { const u2 = +new URLSearchParams(location.search).get('c'), tr = JSON.parse(localStorage.getItem('kk_trip') || 'null'); if (tr && location.hash !== '#yonetim') { if (tr.st === 'out' && Date.now() > tr.until) { tr.st = 'back'; localStorage.setItem('kk_trip', JSON.stringify(tr)); c = tr.home; } else if (tr.st === 'out' && !u2) c = tr.to; else if (tr.st === 'back' && !u2) c = tr.home; } } catch (e) { } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026121551';
+const APP_V = '2026122201';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let TRIP = (() => { try { return JSON.parse(localStorage.getItem('kk_trip') || 'null'); } catch (e) { return null; } })();
@@ -5976,7 +5976,7 @@ const _buildAcc16 = buildAcc;
 buildAcc = function (m, wear) {
   _buildAcc16(m, wear);
   const w = wear || {}, a = m.acc, hs = w.hair, hc = w.hc || '#3b2a1e', h = w.h, e = w.e;
-  if (m.legL) { const pm = mat(w.pc || '#2c3e50'); m.legL.material = pm; m.legR.material = pm; }
+  if (m.legL) { const pm = mat(w.pc || '#33517f'); m.legL.material = pm; m.legR.material = pm; }
   const cap = () => box(0.5, 0.15, 0.48, hc, 0, 1.83, -0.02, a);
   if (hs === 'topuz') { cap(); box(0.24, 0.22, 0.24, hc, 0, 2.0, -0.12, a); }
   if (hs === 'orgu') { cap(); for (let i = 0; i < 4; i++) box(0.13 - i * 0.015, 0.17, 0.13, hc, 0, 1.68 - i * 0.16, -0.3, a); }
@@ -9990,6 +9990,78 @@ carMesh = function (color, f, c2, md, kind) {
   if (t === 'motor' || t === 'bisiklet') return bikeMesh(t, color, f);
   return _vm55(t, color, f, c2, md);
 }; }
+// ================= v137: POLİS / JANDARMA ARACI • FAR-STOP IŞILTISI • KARAKOL ÖNÜNDE DEVRİYE ARACI =================
+const VFX = { park: null };
+function vfxTex(ring) {
+  const k = ring ? 'vfxR' : 'vfxT'; if (VM[k]) return VM[k];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(ring ? 0.5 : 0.22, 'rgba(255,255,255,' + (ring ? 0.35 : 0.55) + ')'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return VM[k] = t;
+}
+const VFXM = {};
+function vfxMat(k, col, ring) {
+  if (VFXM[k]) return VFXM[k];
+  return VFXM[k] = new THREE.SpriteMaterial({ map: vfxTex(ring), color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 });
+}
+function vfxFloor(k, col) {
+  if (VFXM[k]) return VFXM[k];
+  return VFXM[k] = new THREE.MeshBasicMaterial({ map: vfxTex(true), color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 });
+}
+function vfxSprite(p, k, col, x, y, z, s, sy) { const sp = new THREE.Sprite(vfxMat(k, col)); sp.position.set(x, y, z); sp.scale.set(s, sy || s, 1); sp.renderOrder = 5; p.add(sp); return sp; }
+function vfxLights(g, kind) {   // far ve stop ışıltısı
+  const sp = kind === 'spor', fz = sp ? 1.15 : 1.1, ty = sp ? 0.46 : 0.52, hy = sp ? 0.4 : 0.47;
+  for (const sx of [-0.3, 0.3]) { vfxSprite(g, 'head', '#fff3c4', sx, hy, fz + 0.03, 0.62); vfxSprite(g, 'tail', '#ff2a2a', sx, ty, -fz - 0.03, 0.42); }
+  const beam = new THREE.Mesh(VG.vfxBeam || (VG.vfxBeam = new THREE.PlaneGeometry(1.6, 3.4)), vfxFloor('beam', '#fff1c0')); beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.04, fz + 1.7); beam.renderOrder = 4; g.add(beam);
+}
+{ const _cm137 = carMesh; carMesh = function (color, f, c2, md, kind) { const g = _cm137.apply(this, arguments); try { vfxLights(g, kind); } catch (e) { } return g; }; }
+function sirenBar(g, y, z, w) {
+  const bmp = VG.bmp || (VG.bmp = new THREE.BoxGeometry(1, 1, 1));
+  const base = vMesh(bmp, vMat('#1b1f2a'), g, 0, y, z, false); base.scale.set(w, 0.06, 0.24);
+  const sR = VFXM.sR || (VFXM.sR = new THREE.MeshBasicMaterial({ color: '#ff2a3a' })), sB = VFXM.sB || (VFXM.sB = new THREE.MeshBasicMaterial({ color: '#2a6bff' }));
+  const r = vMesh(bmp, sR, g, -w * 0.25, y + 0.08, z, false); r.scale.set(w * 0.46, 0.11, 0.2);
+  const b = vMesh(bmp, sB, g, w * 0.25, y + 0.08, z, false); b.scale.set(w * 0.46, 0.11, 0.2);
+  vfxSprite(g, 'sirR', '#ff2a3a', -w * 0.25, y + 0.1, z, 1.9); vfxSprite(g, 'sirB', '#3a7bff', w * 0.25, y + 0.1, z, 1.9);
+  for (const [k, col, x] of [['flR', '#ff2040', -1.3], ['flB', '#2a6bff', 1.3]]) { const fl = new THREE.Mesh(VG.vfxFl || (VG.vfxFl = new THREE.PlaneGeometry(4.2, 4.2)), vfxFloor(k, col)); fl.rotation.x = -Math.PI / 2; fl.position.set(x, 0.05, 0); fl.renderOrder = 4; g.add(fl); }
+}
+function polisCarMesh(kind) {
+  const J = kind === 'jandarma', dark = J ? '#24402a' : '#101b3a', txt = J ? 'JANDARMA' : 'POLİS';
+  const g = carMesh('#f4f6f9', 'm', null, null, 'araba'), K = SEDAN, bmp = VG.bmp || (VG.bmp = new THREE.BoxGeometry(1, 1, 1)), dm = paintMat(dark, 'm');
+  const slab = (a, b, w, m) => { const dz = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dz, dy), s = vMesh(bmp, m, g, 0, (a[1] + b[1]) / 2 + 0.055, (a[0] + b[0]) / 2, false); s.scale.set(w, 0.03, L * 1.06); s.rotation.x = -Math.atan2(dy, dz); };
+  slab([0.52, 0.67], [0.94, 0.58], K.w + 0.04, dm);           // koyu kaput
+  slab([0.94, 0.58], [1.05, 0.48], K.w + 0.04, dm);
+  slab([-1.0, 0.6], [-0.72, 0.65], K.w + 0.04, dm);           // koyu bagaj
+  const tex = VM['pt' + txt] || (VM['pt' + txt] = signTex(txt, dark, '#ffffff', 512, 128));
+  const pm = VM['pm' + txt] || (VM['pm' + txt] = new THREE.MeshLambertMaterial({ map: tex }));
+  for (const sx of [-1, 1]) {
+    const d = new THREE.Mesh(VG.ptPl || (VG.ptPl = new THREE.PlaneGeometry(1.25, 0.27)), pm); d.position.set(sx * (K.w / 2 + 0.075), 0.44, -0.05); d.rotation.y = sx * Math.PI / 2; g.add(d);
+    const st = vMesh(bmp, dm, g, sx * (K.w / 2 + 0.07), 0.3, 0, false); st.scale.set(0.012, 0.05, 2.05);   // alt şerit
+  }
+  const pb = vMesh(bmp, vMat('#15171c'), g, 0, 0.42, 1.16, false); pb.scale.set(0.74, 0.3, 0.05);        // ön tampon koruma
+  for (const sx of [-0.3, 0.3]) { const u = vMesh(bmp, vMat('#15171c'), g, sx, 0.42, 1.12, false); u.scale.set(0.05, 0.32, 0.1); }
+  const no = new THREE.Mesh(VG.ptRoof || (VG.ptRoof = new THREE.PlaneGeometry(0.5, 0.18)), VM['ptNo' + kind] || (VM['ptNo' + kind] = new THREE.MeshBasicMaterial({ map: signTex(J ? 'J-07' : '155', '#ffffff', dark, 256, 96) })));
+  no.rotation.x = -Math.PI / 2; no.position.set(0, 0.995, -0.45); g.add(no);
+  sirenBar(g, 1.02, -0.05, 0.78);
+  g.userData.siren = true; return g;
+}
+{ const _vm137 = vehMesh; vehMesh = function (t, color, f, c2, md) { if (t === 'polis' || t === 'jandarma') return polisCarMesh(t); return _vm137.apply(this, arguments); }; }
+// polis/jandarma mesleğindeki oyuncunun arabası ekip aracı görünür
+function vehForJob(vt, job) { return (vt === 'araba' || vt === 'spor') && (job === 'Polis' || job === 'Jandarma') ? (job === 'Jandarma' ? 'jandarma' : 'polis') : vt; }
+function vfxTick() {
+  const T_ = performance.now() / 1000, n = typeof nightK === 'function' ? nightK() : 0;
+  if (VFXM.head) VFXM.head.opacity = 0.18 + 0.75 * n;
+  if (VFXM.tail) VFXM.tail.opacity = 0.15 + 0.6 * n;
+  if (VFXM.beam) VFXM.beam.opacity = 0.32 * n;
+  const ph = Math.floor(T_ * 6) % 4, on = ph === 0 || ph === 2 ? 1 : 0, red = Math.floor(T_ * 3) % 2 === 0;   // çift çakar
+  const a = (red ? on : 0), b = (!red ? on : 0);
+  if (VFXM.sR) VFXM.sR.color.set(a ? '#ff3344' : '#5c1018');
+  if (VFXM.sB) VFXM.sB.color.set(b ? '#3a7bff' : '#0f1c4a');
+  const k = 0.55 + 0.45 * n;
+  if (VFXM.sirR) VFXM.sirR.opacity = a * k; if (VFXM.sirB) VFXM.sirB.opacity = b * k;
+  if (VFXM.flR) VFXM.flR.opacity = a * (0.18 + 0.45 * n); if (VFXM.flB) VFXM.flB.opacity = b * (0.18 + 0.45 * n);
+  if (!VFX.park && typeof BMAP !== 'undefined' && BMAP.polis && typeof scene !== 'undefined') {   // karakol önünde park etmiş ekip aracı
+    const c = polisCarMesh('polis'); c.position.set(BMAP.polis.x + 3 + 3.6, 0.05, BMAP.polis.y + 6 + 1.9); c.rotation.y = 0.35; scene.add(c); VFX.park = c;
+  }
+}
 function bikeMesh(t, color, f) {
   const g = new THREE.Group(), mo = t === 'motor', r = mo ? 0.27 : 0.3, bmp = VG.bmp || (VG.bmp = new THREE.BoxGeometry(1, 1, 1));
   for (const z of [0.55, -0.55]) { const tg = VG['bk' + r] || (VG['bk' + r] = new THREE.TorusGeometry(r, mo ? 0.08 : 0.035, 8, 20)); const w = vMesh(tg, vMat('#151515'), g, 0, r + 0.02, z); w.rotation.y = Math.PI / 2; }
@@ -13866,7 +13938,7 @@ const S3 = 1 / T;
 const peopleMesh = {}, plotObjs = {};
 const labelsEl = document.getElementById('labels');
 const matCache = {};
-const mat = (c) => matCache[c] || (matCache[c] = new THREE.MeshLambertMaterial({ color: c }));
+const mat = (c) => matCache[c] || (matCache[c] = vox138(new THREE.MeshLambertMaterial({ color: c })));
 let boxG;
 function boxIn(w, h, d, color, x, y, z, parent, cast, m) { return box(w, h, d, color, x, y, z, parent, cast, m); }
 function addOcc(g, x0, x1, z0, z1, H) {
@@ -13926,7 +13998,7 @@ async function init3D() {
   document.body.insertBefore(renderer.domElement, document.body.firstChild);
   scene = new THREE.Scene(); scene.background = new THREE.Color('#9fd3ff'); scene.fog = new THREE.Fog('#9fd3ff', 45, 95);
   camera3 = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.5, 220);
-  hemi = new THREE.HemisphereLight('#ffffff', '#5a7d4a', 1.1); scene.add(hemi);
+  hemi = new THREE.HemisphereLight('#ffffff', '#9a9a78', 1.1); scene.add(hemi);
   sun = new THREE.DirectionalLight('#fff4e0', 1.6); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -24; sc.right = 24; sc.top = 24; sc.bottom = -24; sc.near = 1; sc.far = 90;
   sun.shadow.bias = -0.0008; scene.add(sun, sun.target);
@@ -14164,7 +14236,7 @@ function vehMesh(t, color, f, c2, md) {
 function syncPerson(id, p, me, t) {
   let m = peopleMesh[id];
   const isTaxi = p.job === 'Taksici', U0 = !(p.wear && p.wear.ck) && UNI[p.job], col = U0 ? U0.sh : (p.wear && p.wear.sh) || p.color || '#888';
-  const vt = isTaxi ? 'taksi' : (p.drive && (me ? (ME.veh[p.drive] || {}).t : p.drive)) || '';
+  const vt = isTaxi ? 'taksi' : vehForJob((p.drive && (me ? (ME.veh[p.drive] || {}).t : p.drive)) || '', p.job);
   if (!m || m.color !== col) {
     if (m) { scene.remove(m.g); if (m.car) scene.remove(m.car); m.label.remove(); }
     m = peopleMesh[id] = personMesh(col); m.label = makeLabel(); m.vt = '';
@@ -14294,8 +14366,8 @@ function frame(t) {
   sun.position.set(fx + 12, 25, fz + 8); sun.target.position.set(fx, 0, fz);
   // day / night
   const nk = SCN.on ? (SCNGECE || 0) : nightK() * (cityOn('lamp') ? 0.6 : 1);
-  hemi.intensity = 1.1 - nk * 0.75; sun.intensity = 1.6 - nk * 1.45;
-  scene.background.set('#9fd3ff').lerp(NIGHTC || (NIGHTC = new THREE.Color('#0b1530')), nk); scene.fog.color.copy(scene.background);
+  hemi.intensity = 1.35 - nk * 0.85; sun.intensity = 2.1 - nk * 1.85;
+  scene.background.set('#74c4ff').lerp(NIGHTC || (NIGHTC = new THREE.Color('#0b1530')), nk); scene.fog.color.copy(scene.background);
   kkSky(nk);
   for (const m of winMats) m.emissiveIntensity = nk * 0.9; lampMat.emissiveIntensity = nk * 1.5; if (SCN.on && SCNLIT) scnLitTick(nk);
   // buildings between the camera and the player become see-through
@@ -14314,6 +14386,7 @@ function frame(t) {
   else for (const id in others) if (others[id].hasPos && others[id].name && live(others[id])) syncPerson(id, others[id], false, t);
   if (!SCN.on && typeof skiBots === 'function') try { skiBots(t); } catch (e) { }
   if (!SCN.on) try { townTick(t, fx, fz); } catch (e) { console.log('town', e); }
+  try { vfxTick(); } catch (e) { }
   for (const id in peopleMesh) if (!peopleMesh[id].seen) { scene.remove(peopleMesh[id].g); if (peopleMesh[id].car) scene.remove(peopleMesh[id].car); if (peopleMesh[id].petG) scene.remove(peopleMesh[id].petG); peopleMesh[id].label.remove(); delete peopleMesh[id]; }
   if (SCN.on) scnPost();
   for (const k in plotObjs) { const L = plotObjs[k].label; if (!L) continue; if (Math.hypot(L._p[0] - fx, L._p[2] - fz) < 6 + 3 * zoom) placeLabel(L, ...L._p); else L.style.display = 'none'; }
@@ -14447,6 +14520,174 @@ function adminUI() {
 }
 setInterval(() => { if (ADMIN && adminOk) electionTick(); }, 10000);
 if (ADMIN) adminLogin();
+
+// ================= v138: YENİ KUTU GÖRÜNÜM (küp dokulu yüzeyler • üçgen çatılı renkli evler • küp ağaçlar • yeni saç/yüz) =================
+// Dokusuz: desen ekran kartında hesaplanır, indirme ve Firebase yükü yok. v = [küp boyu, renk oynaması, çizgi gücü]
+function vox138(m, S = 0.115, J = 0.05, L = 1) {
+  m.userData.v138 = [S, J, L];
+  m.onBeforeCompile = sh => {
+    const v = m.userData.v138; sh.uniforms.uVx = { value: new THREE.Vector3(v[0], v[1], v[2]) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP; varying vec3 vBN;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      { mat4 mm = modelMatrix;
+      #ifdef USE_INSTANCING
+        mm = modelMatrix * instanceMatrix;
+      #endif
+        vBP = position * vec3(length(mm[0].xyz), length(mm[1].xyz), length(mm[2].xyz)); vBN = normal; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying highp vec3 vBP; varying vec3 vBN; uniform vec3 uVx;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 an = abs(vBN); highp vec2 q = (an.y > 0.5 ? vBP.xz : an.x > 0.5 ? vBP.zy : vBP.xy) / uVx.x + 0.001;
+        vec2 fw = fwidth(q); float fd = (1.0 - smoothstep(0.22, 0.6, max(fw.x, fw.y))) * step(0.9, max(an.x, max(an.y, an.z)));
+        vec2 f = fract(q); highp vec2 id = mod(floor(q), 61.0); float r = fract(sin(dot(id, vec2(12.9898, 4.1414))) * 437.585);
+        vec2 aa = fw * 0.75; float dk = max(smoothstep(0.93 - aa.x, 0.97, f.x), 1.0 - smoothstep(0.03, 0.08 + aa.y, f.y)), lt = max(1.0 - smoothstep(0.04, 0.1 + aa.x, f.x), smoothstep(0.88 - aa.y, 0.94, f.y)) * (1.0 - dk);
+        diffuseColor.rgb *= 1.0 + fd * ((r - 0.5) * 2.0 * uVx.y + uVx.z * (lt * 0.09 - dk * 0.17)); }`);
+  };
+  m.customProgramCacheKey = () => 'v138';
+  m.clone = function () { const n = new this.constructor().copy(this); const v = this.userData.v138; return vox138(n, v[0], v[1], v[2]); };
+  return m;
+}
+hvMats = function () {
+  if (HV.m138) return HV.m138; const M = (J, S = 0.115) => vox138(new THREE.MeshLambertMaterial({ vertexColors: true }), S, J);
+  return HV.m138 = HV.mats = { wall: M(0.045), wood: M(0.07), roof: M(0.13), stone: M(0.07), plain: M(0.03) };
+};
+{ const C = {}; for (const [n, L] of [['w', ['#ff6a4d', '#ffc83a', '#4b97f2', '#ff94c4', '#ffa53a', '#4cc9b8', '#a873ea', '#7fd068', '#ffe27a', '#6fc6ff']], ['r', ['#d4582e', '#7a49c8', '#4ea43a', '#c93f2e', '#2f7fd6', '#e07a2a', '#5e35b1', '#1fa08e']]]) C[n] = L;
+  HV_WALL.splice(0, HV_WALL.length, ...C.w); HV_ROOF.splice(0, HV_ROOF.length, ...C.r); }
+Object.entries({ polis: ['#f6f8fc', '#1f3f9a'], belediye: ['#5f9be6', '#d4582e'], okul: ['#ffd23c', '#d4582e'], firin: ['#ffb35c', '#a8432c'], sanayi: ['#b4bac4', '#e07a2a'], market: ['#fffaf0', '#e8483a'], kuafor: ['#ffb3d6', '#d63384'], adalet: ['#efe3cf', '#7a5240'] })
+  .forEach(([k, [c, r]]) => { if (BMAP[k]) { BMAP[k].c = c; BMAP[k].r = r; } });
+// daha küçük basamaklı çatı
+hvRoof = (f => function (Br, Bw, cx, cz, w, d, y0, RC, WC, SH = 0.2, IN = 0.22, OV = 0.18) { return f(Br, Bw, cx, cz, w, d, y0, RC, WC, SH * 0.56, IN * 0.5, OV); })(hvRoof);
+const FL138 = ['#ff5fa2', '#ffd23c', '#ff8a3c', '#ffffff', '#b36bff', '#ff4d4d'], GR138 = ['#4c9a2a', '#5fb233', '#3f8424'];
+function flowers138(B, x, y, z, w, d, seed, n = 6) {   // çiçeklik: yeşil küpler + renkli çiçekler
+  const a = FL138[seed % 6], b = FL138[(seed + 2) % 6], R = d > 0.3 ? 2 : 1;
+  for (let j = 0; j < R; j++) for (let k = 0; k < n; k++) { const h = 0.09 + ((k * 7 + j * 5 + seed) % 4) * 0.03, X = x - w / 2 + (k + 0.5) * w / n, Z = z + (R > 1 ? (j - 0.5) * d / 2 : 0);
+    hvBox(B, w / n * 0.96, h, d / R, GR138[(k + j) % 3], X, y + h / 2, Z); if ((k + j + seed) % 3 !== 2) hvBox(B, 0.1, 0.09, 0.1, (k + j) % 2 ? a : b, X, y + h + 0.045, Z + 0.02); }
+}
+function win138(B, G, x, y, z, w, h, ax) {   // beyaz çerçeveli pencere; ax: 0 ön, ±1 yan
+  const P = (T, a, b, c, col, u, v, o) => ax ? hvBox(T, c, b, a, col, x + ax * o, y + v, z + u) : hvBox(T, a, b, c, col, x + u, y + v, z + o);
+  P(G, w, h, 0.04, '#ffffff', 0, 0, 0.02);
+  for (const s of [-1, 1]) { P(B, 0.07, h + 0.12, 0.1, '#fffaf0', s * w / 2, 0, 0.03); P(B, w + 0.14, 0.07, 0.1 + (s < 0 ? 0.06 : 0), '#fffaf0', 0, s * h / 2, 0.03 + (s < 0 ? 0.03 : 0)); }
+  P(B, 0.04, h, 0.07, '#fffaf0', 0, 0, 0.03); P(B, w, 0.04, 0.07, '#fffaf0', 0, 0.02, 0.03);
+}
+hvHouse = function (own, p, g, cxP, czP) {
+  const M = hvMats(), hh = hvHash(p.k), WC = own.wc || HV_WALL[hh % HV_WALL.length], RC = own.rc || HV_ROOF[(hh >> 4) % HV_ROOF.length], DC = own.color || '#8d5524';
+  const Bw = hvB(), Bd = hvB(), Br = hvB(), Bs = hvB(), Bp = hvB(), Bg = hvB();
+  const X = cxP, Z = czP - 0.2, HW = 1.2, HD = 1.0, Y0 = 0.16, WH = 1.75, FZ = Z + HD, YR = Y0 + WH;
+  hvBox(Bp, p.w, 0.06, p.h, '#86d356', cxP, 0.03, czP);
+  for (let k = 0; k < 3; k++) hvBox(Bs, 0.62, 0.05, 0.22, '#d8cdbd', X + (k % 2 ? 0.05 : -0.05), 0.08, FZ + 0.4 + k * 0.25);
+  hvBox(Bs, 2 * HW + 0.12, Y0 + 0.2, 2 * HD + 0.12, '#d9d2c4', X, (Y0 + 0.2) / 2, Z);
+  hvBox(Bw, 2 * HW, WH, 2 * HD, WC, X, Y0 + WH / 2, Z);
+  // öne bakan üçgen çatı: küçük basamaklar
+  const IN = 0.127, SH = 0.13, N = Math.ceil((HW + 0.18) / IN), rc2 = new THREE.Color(RC).multiplyScalar(0.86);
+  for (let i = 0; i < N; i++) {
+    const h = HW + 0.18 - i * IN, y = YR + i * SH + 0.02;
+    for (const s of [-1, 1]) hvBox(Br, 0.25, SH + 0.05, 2 * HD + 0.42, i % 2 ? RC : rc2, X + s * Math.max(0.04, h - 0.125), y + SH / 2, Z);
+    const f = 2 * (h - 0.24); if (f > 0.05) hvBox(Bw, f, SH, 2 * HD - 0.01, WC, X, y + SH / 2, Z);
+  }
+  hvBox(Br, 0.24, 0.1, 2 * HD + 0.46, rc2, X, YR + N * SH + 0.06, Z);
+  // baca
+  hvBox(Bw, 0.32, 0.95, 0.32, '#c0553c', X + 0.66, YR + 1.0, Z - 0.45); hvBox(Bs, 0.42, 0.11, 0.42, '#f1e9dc', X + 0.66, YR + 1.5, Z - 0.45);
+  hvBox(Bp, 0.22, 0.2, 0.22, '#ffffff', X + 0.68, YR + 1.75, Z - 0.45); hvBox(Bp, 0.17, 0.15, 0.17, '#ffffff', X + 0.78, YR + 2.0, Z - 0.5);
+  // kapı + çizgili tente + fener
+  hvBox(Bp, 0.72, 1.1, 0.06, '#fffaf0', X, Y0 + 0.55, FZ + 0.02); hvBox(Bd, 0.56, 1.0, 0.08, DC, X, Y0 + 0.5, FZ + 0.04); hvBox(Bg, 0.34, 0.26, 0.04, '#ffffff', X, Y0 + 0.76, FZ + 0.08); hvBox(Bp, 0.07, 0.07, 0.06, '#ffd23c', X + 0.19, Y0 + 0.45, FZ + 0.1);
+  for (let k = 0; k < 6; k++) { hvBox(Bp, 0.16, 0.07, 0.36, k % 2 ? '#ffffff' : RC, X - 0.4 + k * 0.16, Y0 + 1.22, FZ + 0.18); hvBox(Bp, 0.16, 0.1, 0.04, k % 2 ? '#ffffff' : RC, X - 0.4 + k * 0.16, Y0 + 1.15, FZ + 0.36); }
+  hvBox(Bs, 0.9, 0.12, 0.36, '#cfc8ba', X, 0.06, FZ + 0.2);
+  hvBox(Bg, 0.12, 0.17, 0.12, '#ffffff', X + 0.5, Y0 + 0.92, FZ + 0.09); hvBox(Bd, 0.16, 0.05, 0.16, '#33363f', X + 0.5, Y0 + 1.03, FZ + 0.09); hvBox(Bd, 0.16, 0.04, 0.16, '#33363f', X + 0.5, Y0 + 0.82, FZ + 0.09);
+  // pencereler + çiçeklikler
+  for (const s of [-1, 1]) {
+    win138(Bp, Bg, X + s * 0.8, Y0 + 0.98, FZ, 0.46, 0.52, 0); hvBox(Bd, 0.62, 0.13, 0.22, '#a8653a', X + s * 0.8, Y0 + 0.6, FZ + 0.12); flowers138(Bp, X + s * 0.8, Y0 + 0.66, FZ + 0.12, 0.58, 0.18, hh + s + 1, 5);
+    for (const zz of [-0.45, 0.45]) win138(Bp, Bg, X + s * HW, Y0 + 0.98, Z + zz, 0.44, 0.5, s);
+  }
+  win138(Bp, Bg, X, YR + 0.42, FZ - 0.005, 0.34, 0.36, 0);
+  // ön bahçe: alçak çit + çiçek + küp çalı
+  const fz = p.y + p.h - 0.12;
+  for (const [a, b] of [[p.x + 0.1, X - 0.5], [X + 0.5, p.x + p.w - 0.1]]) { const w = b - a; hvBox(Bd, w, 0.2, 0.24, '#a8653a', (a + b) / 2, 0.14, fz); flowers138(Bp, (a + b) / 2, 0.22, fz, w - 0.06, 0.2, (hh >> 3) + (a > X ? 1 : 0), Math.max(4, Math.round(w / 0.16))); }
+  for (const s of [-1, 1]) { const bx = X + s * (HW + 0.32), bz = FZ + 0.1; if (bx - 0.25 < p.x || bx + 0.25 > p.x + p.w) continue; hvBox(Bp, 0.46, 0.36, 0.46, GR138[0], bx, 0.24, bz); hvBox(Bp, 0.32, 0.2, 0.32, GR138[1], bx + 0.02, 0.5, bz); }
+  hvMesh(Bw, M.wall, g); hvMesh(Bd, M.wood, g); hvMesh(Br, M.roof, g); hvMesh(Bs, M.stone, g, false); hvMesh(Bp, M.plain, g); hvMesh(Bg, winMat || M.plain, g, false);
+  if (hvFlagOn(own, p.k)) hvWallFlag(g, X - HW, Y0 + WH - 0.1, FZ - 0.02);
+};
+hvShop = (f => function (own, ...r) { return f(own.wc ? own : Object.assign({}, own, { wc: HV_WALL[hvHash(r[0].k) % HV_WALL.length] }), ...r); })(hvShop);
+hvApt = (f => function (own, ...r) { return f(own.wc ? own : Object.assign({}, own, { wc: HV_WALL[hvHash(r[0].k) % HV_WALL.length] }), ...r); })(hvApt);
+// Karakol: videodaki gibi beyaz duvar, lacivert kuşak, düz çatı
+hvBuilding = (f => function (b, g, cx, cz, H) {
+  if (b.id !== 'polis') return f(b, g, cx, cz, H);
+  const M = hvMats(), Bw = hvB(), Bd = hvB(), Bs = hvB(), Bp = hvB(), w = b.w - 0.2, d = b.h - 0.2;
+  hvBox(Bs, w + 0.24, 0.35, d + 0.24, '#aeb6c8', cx, 0.17, cz); hvBox(Bw, w, H, d, b.c, cx, H / 2, cz); hvBox(Bw, w + 0.06, 0.95, d + 0.06, '#1f3f9a', cx, H - 0.35, cz);
+  hvBox(Bw, w + 0.3, 0.3, d + 0.3, '#ffffff', cx, H + 0.27, cz); for (const s of [-1, 1]) { hvBox(Bw, w + 0.3, 0.22, 0.2, '#ffffff', cx, H + 0.53, cz + s * (d / 2 + 0.05)); hvBox(Bw, 0.2, 0.22, d + 0.1, '#ffffff', cx + s * (w / 2 + 0.05), H + 0.53, cz); }
+  hvBox(Bs, 1.1, 0.7, 1.1, '#b9c0cf', cx + 1.3, H + 0.75, cz - 1); hvBox(Bp, 0.4, 0.3, 0.4, '#3f8cff', cx - 1.6, H + 0.55, cz + 1.2);
+  hvMesh(Bw, M.wall, g); hvMesh(Bs, M.stone, g); return { rise: 0.75, Bp, Bd };
+})(hvBuilding);
+refreshPlots = (f => function () { const r = f.apply(this, arguments); try { for (const k in plotObjs) { const L = plotObjs[k].label, o = plots[k]; if (L && L._p && o && o.type === 'ev' && L._p[1] === 3.3) L._p[1] = 3.75; } } catch (e) { } return r; })(refreshPlots);
+// küp yapraklı ağaç tacı: sadece dışa bakan yüzler
+function leaf138(R, c, squash = 1) {
+  const n = Math.ceil(R / c), S = new Set(), B = hvB(), K = (i, j, k) => i + ',' + j + ',' + k, rnd = (i, j, k) => { const s = Math.sin(i * 12.9 + j * 78.2 + k * 37.7) * 43758.5; return s - Math.floor(s); };
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (let k = -n; k <= n; k++) if (Math.hypot(i, j / squash, k) * c < R - c * 0.55 * rnd(i, j, k)) S.add(K(i, j, k));
+  for (const s of S) { const [i, j, k] = s.split(',').map(Number), v = 0.82 + rnd(k, i, j) * 0.3;
+    for (const [nn, uu, vv] of HV_F) { if (S.has(K(i + nn[0], j + nn[1], k + nn[2]))) continue; const b = B.p.length / 3, h = c / 2;
+      for (const [a, e] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { for (let t = 0; t < 3; t++) B.p.push([i, j, k][t] * c + (nn[t] + uu[t] * a + vv[t] * e) * h); B.n.push(...nn); B.u.push(0, 0); B.c.push(v, v, v); } B.i.push(b, b + 1, b + 2, b, b + 2, b + 3); } }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); G.setIndex(B.i); G.computeBoundingSphere(); return G;
+}
+function world138() {
+  const set = (c, n, v) => { const m = mat(c); m.color.set(n); m.userData.v138 = v; };
+  set('#7cc06a', '#7ccb4c', [0.5, 0.07, 0.25]); set('#4a4f57', '#86838f', [0.5, 0.09, 0.9]); set('#c9c9c9', '#e6dccd', [0.5, 0.05, 0.9]);
+  const LM = new THREE.MeshLambertMaterial({ vertexColors: true }), CC = ['#58b02e', '#6cc53a', '#4a9c28', '#63bb33'], PK = ['#ff9ccb', '#ffb0d6'], L = [], c = new THREE.Color();
+  scene.traverse(o => { if (o.isInstancedMesh && o.geometry && o.geometry.type === 'ConeGeometry') L.push(o); });
+  for (const o of L) { const q = o.geometry.parameters; if (q.radius > 2) continue; const sm = q.radius < 1; o.geometry = sm ? leaf138(0.98, 0.36, 1.05) : leaf138(q.radius * 1.15, q.radius * 0.6, 1.35); o.material = LM;
+    for (let i = 0; i < o.count; i++) o.setColorAt(i, c.set(sm && i % 6 === 5 ? PK[i % 2] : CC[(i * 7) % 4])); if (o.instanceColor) o.instanceColor.needsUpdate = true;
+    // bölgelere ayır: ekranda olmayan ağaçlar çizilmez
+    const CH = {}, A = new THREE.Matrix4(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, A); const k = Math.floor(A.elements[12] / 22) + '|' + Math.floor(A.elements[14] / 22); (CH[k] = CH[k] || []).push(i); }
+    for (const k in CH) { const n = new THREE.InstancedMesh(o.geometry, LM, CH[k].length); CH[k].forEach((i, j) => { o.getMatrixAt(i, A); n.setMatrixAt(j, A); o.getColorAt(i, c); n.setColorAt(j, c); }); n.castShadow = o.castShadow; n.receiveShadow = true; n.position.copy(o.position); n.quaternion.copy(o.quaternion); n.scale.copy(o.scale); o.parent.add(n); }
+    o.visible = false; o.count = 0; }
+  // sokak lambası: siyah başlıklı fener
+  let bulb = null; scene.traverse(o => { if (o.isInstancedMesh && o.material === lampMat && !bulb) bulb = o; });
+  if (bulb) { const cap = new THREE.InstancedMesh(boxG, mat('#33363f'), bulb.count * 2), A = new THREE.Matrix4(), P = new THREE.Vector3(), O = new THREE.Object3D();
+    for (let i = 0; i < bulb.count; i++) { bulb.getMatrixAt(i, A); P.setFromMatrixPosition(A); O.position.set(P.x, 2.3, P.z); O.scale.set(0.27, 0.36, 0.27); O.updateMatrix(); bulb.setMatrixAt(i, O.matrix); O.position.y = 2.52; O.scale.set(0.38, 0.09, 0.38); O.updateMatrix(); cap.setMatrixAt(i * 2, O.matrix); O.position.y = 2.1; O.scale.set(0.34, 0.07, 0.34); O.updateMatrix(); cap.setMatrixAt(i * 2 + 1, O.matrix); }
+    bulb.instanceMatrix.needsUpdate = true; bulb.computeBoundingSphere(); scene.add(cap); }
+}
+init3D = (f => async function () { const r = await f.apply(this, arguments); try { world138(); } catch (e) { console.warn('v138', e); } return r; })(init3D);
+// ---- karakter: küp küp saç, ayakkabı, kapüşonlu cebi, yeni yüz
+const G138 = {};
+function unit138(B, w, h, d) { for (let i = 0; i < B.p.length; i += 3) { B.p[i] /= w; B.p[i + 1] /= h; B.p[i + 2] /= d; } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); G.setIndex(B.i); G.computeBoundingSphere(); return G; }
+function hair138() {
+  if (G138.h) return G138.h; const B = hvB(), c = 0.077, O = 5, r = (i, j) => { const s = Math.sin(i * 91.7 + j * 47.3) * 9871.3; return s - Math.floor(s); };   // y ötelemesi: hvBox alt yüzü atlamasın
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const x = (i - 3) * c, z = (j - 3) * c, t = r(i, j) * 0.05; hvBox(B, c * 0.98, 0.12 + t, c * 0.98, '#ffffff', x, O + t / 2, z);
+    if ((i === 0 || i === 6) && j < 5) { const l = 0.2 + r(j, i) * 0.1; hvBox(B, c, l, c * 0.98, '#ffffff', x, O - 0.05 - l / 2, z); }
+    if (j === 0 && i > 0 && i < 6) { const l = 0.34 + r(i, 9) * 0.08; hvBox(B, c * 0.98, l, c, '#ffffff', x, O - 0.05 - l / 2, z); } }
+  for (let i = 1; i < B.p.length; i += 3) B.p[i] -= O; return G138.h = unit138(B, 0.5, 0.16, 0.48);
+}
+function leg138() {
+  if (G138.l) return G138.l; const B = hvB(), O = 5; hvBox(B, 0.25, 0.1, 0.34, '#ffffff', 0, O - 0.21, 0.035); hvBox(B, 0.26, 0.05, 0.36, '#d9dde4', 0, O - 0.275, 0.04);
+  for (let i = 1; i < B.p.length; i += 3) B.p[i] -= O; return G138.l = unit138(B, 0.22, 0.6, 0.24);
+}
+function body138(col) {
+  const k = 'b' + col; if (G138[k]) return G138[k]; const B = hvB(), d = new THREE.Color(col).multiplyScalar(0.8);
+  hvBox(B, 0.64, 0.08, 0.38, d, 0, 0.64, 0); hvBox(B, 0.36, 0.2, 0.03, d, 0, 0.8, 0.19); hvBox(B, 0.44, 0.1, 0.42, d, 0, 1.27, 0);
+  for (const s of [-1, 1]) hvBox(B, 0.03, 0.2, 0.03, '#ffffff', s * 0.07, 1.12, 0.19); return G138[k] = unit138(B, 1, 1, 1);
+}
+personMesh = (f => function (color, robber) {
+  const M = f.apply(this, arguments);
+  try { M.hair.geometry = hair138(); if (!robber) for (const l of [M.legL, M.legR]) { l.material = mat('#33517f'); const s = new THREE.Mesh(leg138(), hvMats().plain); s.castShadow = false; l.add(s); }
+    if (!robber) { const b = new THREE.Mesh(body138(color), hvMats().plain); b.receiveShadow = true; M.g.add(b); M.b138 = b; } } catch (e) { console.warn(e); }
+  return M;
+})(personMesh);
+uniformAcc = (f => function (m, job, wear) { const r = f.apply(this, arguments); if (m && m.b138) m.b138.visible = !(UNI[job] && !(wear && wear.ck)); return r; })(uniformAcc);
+faceTex = function (mood, ml, bl) {   // 32x32 kare ızgarada kutu yüz
+  const key = 'v|' + mood + '|' + ml + '|' + bl; if (FACEC[key]) return FACEC[key];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), R = (x, y, w, h, k) => { g.fillStyle = k; g.fillRect(x * 4, y * 4, w * 4, h * 4); };
+  R(0, 0, 32, 32, FACE_SKIN); const D = '#2a1812', BR = '#4a2f20';
+  const ck = mood === 'sick' ? '#a9c97a' : mood === 'angry' ? '#ee7a66' : '#f79c8a'; R(2, 21, 5, 3, ck); R(25, 21, 5, 3, ck);
+  for (const s of [0, 1]) { const x = s ? 20 : 7, o = s ? 1 : -1;
+    if (mood === 'laugh') { R(x, 16, 5, 2, D); R(x - 1, 18, 2, 2, D); R(x + 4, 18, 2, 2, D); }
+    else if (bl) R(x - 1, 17, 7, 2, D);
+    else if (mood === 'shock') { R(x - 2, 11, 9, 10, D); R(x - 1, 12, 7, 8, '#ffffff'); R(x + 1, 14, 3, 4, D); }
+    else { const t = mood === 'sick' ? 15 : 12; R(x, t, 5, 21 - t, D); R(x + 3, t, 2, 3, '#ffffff'); R(x, 19, 2, 1, '#7a4a30'); }
+    const by = { shock: 6, happy: 8, laugh: 9, n: 9, sad: 9, sick: 10, angry: 9 }[mood] ?? 9, inX = s ? x - 1 : x + 3, outX = s ? x + 2 : x - 1;
+    const di = mood === 'angry' ? 2 : mood === 'sad' || mood === 'sick' ? -1 : 0; R(outX, by, 4, 2, BR); R(inX, by + di, 3, 2, BR); }
+  const mth = (w, h) => { R(16 - w / 2, 23, w, h, '#8f2f2c'); R(16 - w / 2 + 1, 23, w - 2, 1.5, '#ffffff'); if (h > 4) R(16 - w / 4, 23 + h - 2, w / 2, 2, '#ff7f8f'); };
+  if (ml > 0) mth(8 + ml, 2 + ml * 2); else if (mood === 'happy') mth(10, 4); else if (mood === 'laugh') mth(12, 6); else if (mood === 'shock') { R(13, 23, 6, 6, D); R(14, 24, 4, 4, '#8f2f2c'); }
+  else if (mood === 'sad') { R(12, 24, 8, 1.5, D); R(11, 25, 2, 2, D); R(19, 25, 2, 2, D); R(22, 20, 2, 4, '#5dade2'); } else if (mood === 'angry') { R(11, 23, 10, 4, D); R(12, 24, 8, 2, '#ffffff'); R(15.5, 24, 1, 2, D); }
+  else if (mood === 'sick') { R(11, 25, 3, 1.5, D); R(14, 24, 4, 1.5, D); R(18, 25, 3, 1.5, D); R(27, 5, 2, 4, '#85c1e9'); } else { R(12, 24, 8, 1.5, D); R(11, 23, 1.5, 1.5, D); R(19.5, 23, 1.5, 1.5, D); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.anisotropy = 4; return FACEC[key] = t;
+};
 
 init3D().catch(e => { const el = document.getElementById('err'); if (el) el.textContent = '3D yüklenemedi: ' + e.message; });
 </script>
