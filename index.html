@@ -182,7 +182,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } try { const u2 = +new URLSearchParams(location.search).get('c'), tr = JSON.parse(localStorage.getItem('kk_trip') || 'null'); if (tr && location.hash !== '#yonetim') { if (tr.st === 'out' && Date.now() > tr.until) { tr.st = 'back'; localStorage.setItem('kk_trip', JSON.stringify(tr)); c = tr.home; } else if (tr.st === 'out' && !u2) c = tr.to; else if (tr.st === 'back' && !u2) c = tr.home; } } catch (e) { } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026122302';
+const APP_V = '2026122303';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let TRIP = (() => { try { return JSON.parse(localStorage.getItem('kk_trip') || 'null'); } catch (e) { return null; } })();
@@ -14854,11 +14854,14 @@ rideCam = (f => function () {
   if (!task || task.kind !== 'fun') return rideEnd();
   const k = RIDE.k, R = LPR[k], s = seat140(k, RIDE.i, Date.now()); if (!s) return f.apply(this, arguments);
   ME.x = s.p.x / S3; ME.y = s.p.z / S3; cam.x = ME.x; cam.y = ME.y; const Y = new THREE.Vector3(0, 1, 0), up = s.up, f0 = s.f.clone().normalize();
+  if (RIDE._k !== RIDE.t0) { RIDE._k = RIDE.t0; RIDE._fp = RIDE.fp; } else if (RIDE._fp !== RIDE.fp) { RIDE._fp = RIDE.fp; RIDE.yaw = 0; RIDE.pitch = 0; }   // görünüm değişince kamera düz başlar
+  if (RIDE.drag) RIDE._dt = Date.now(); else if (!RIDE.fp && Date.now() - (RIDE._dt || 0) > 1500) { RIDE.yaw = wrapA(RIDE.yaw) * 0.93; RIDE.pitch *= 0.93; }   // parmak çekilince yavaşça düze döner
+  const near = !RIDE.fp && k === 'dolap' && Math.abs(RIDE.yaw) < 0.12 ? 3.23 : 0.08; if (camera3.near !== near) { camera3.near = near; camera3.updateProjectionMatrix(); }   // dolapta öndeki demirler kabinin önünü kapatmaz
   if (RIDE.fp) { const F = f0.clone().applyQuaternion(new THREE.Quaternion().setFromAxisAngle(up, RIDE.yaw)), rt = new THREE.Vector3().crossVectors(F, up).normalize(); F.applyAxisAngle(rt, RIDE.pitch);
     const e = s.p.clone().addScaledVector(up, s.straddle ? 0.72 : 0.9).addScaledVector(f0, 0.2); camera3.up.copy(up); camera3.position.copy(e); camera3.lookAt(e.x + F.x * 10, e.y + F.y * 10, e.z + F.z * 10); return; }
   camera3.up.copy(Y); const head = s.p.clone().addScaledVector(up, 0.55); let c, fr = null;
   if (k === 'gemi') { camera3.up.copy(up); c = head.clone().addScaledVector(f0, 2.5).addScaledVector(up, 0.55); fr = up; }                    // geminin içinden, karşıdan
-  else if (k === 'dolap') c = head.clone().add(new THREE.Vector3(0.9, 0.5, -3.6));
+  else if (k === 'dolap') c = head.clone().add(new THREE.Vector3(0, 0.1, -4.2));
   else if (k === 'tren') c = new THREE.Vector3(R.x + (s.p.x - R.x) * 0.5, s.p.y + 1.7, R.z + (s.p.z - R.z) * 0.12);                             // pistin içinden: durak ve çatı araya girmez
   else if (k === 'dev') { const fh = new THREE.Vector3(f0.x, 0, f0.z).normalize(); c = s.p.clone().addScaledVector(fh, -6).add(new THREE.Vector3(0, 3.4, 0)); }
   else if (k === 'salincak') c = head.clone().addScaledVector(f0, 2.0).add(new THREE.Vector3(s.p.x - R.x, 0, s.p.z - R.z).normalize().multiplyScalar(2.2)).add(new THREE.Vector3(0, 0.5, 0));
