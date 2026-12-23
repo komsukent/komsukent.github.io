@@ -182,7 +182,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } try { const u2 = +new URLSearchParams(location.search).get('c'), tr = JSON.parse(localStorage.getItem('kk_trip') || 'null'); if (tr && location.hash !== '#yonetim') { if (tr.st === 'out' && Date.now() > tr.until) { tr.st = 'back'; localStorage.setItem('kk_trip', JSON.stringify(tr)); c = tr.home; } else if (tr.st === 'out' && !u2) c = tr.to; else if (tr.st === 'back' && !u2) c = tr.home; } } catch (e) { } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026122401';
+const APP_V = '2026122402';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let TRIP = (() => { try { return JSON.parse(localStorage.getItem('kk_trip') || 'null'); } catch (e) { return null; } })();
@@ -5426,11 +5426,12 @@ let WX = null, WXL = false;
 const WXN = { gunes: '☀️ Güneşli', yagmur: '🌧 Yağmurlu', firtina: '⛈ Fırtınalı', kar: '❄️ Karlı' };
 const wxT = () => SCNWX ? SCNWX : WX && WX.until > now() ? WX.t : 'gunes';
 const kkStorm = () => wxT() === 'firtina', kkRain = () => wxT() !== 'gunes';
+const KAR_MAX = 3600000, wxFix = v => { if (v && v.t === 'kar') { const st = v.st || v.until - 24 * 3600000; if (v.until > st + KAR_MAX) v.until = st + KAR_MAX; } return v; };   // kar en çok 1 saat
 async function wxTick() {
   if (!WXL || (WX && WX.until > now())) return;
-  const r = Math.random(), win = [11, 0, 1].includes(new Date().getMonth()), t = r < 0.6 ? 'gunes' : r < 0.88 ? (win && Math.random() < 0.6 ? 'kar' : 'yagmur') : 'firtina', dur = (t === 'gunes' ? 40 + Math.random() * 40 : t === 'kar' ? (24 + Math.random() * 48) * 60 : 12 + Math.random() * 15) * 60000;
+  const r = WX && WX.t === 'kar' ? 0 : Math.random(), win = [11, 0, 1].includes(new Date().getMonth()), t = r < 0.6 ? 'gunes' : r < 0.88 ? (win && Math.random() < 0.5 && !(WX && WX.t === 'kar') ? 'kar' : 'yagmur') : 'firtina', dur = (t === 'gunes' ? 40 + Math.random() * 40 : t === 'kar' ? 20 + Math.random() * 20 : 12 + Math.random() * 15) * 60000;
   const old = WX && WX.t;
-  const res = await runTransaction(ref(db, 'weather'), v => v && v.until > now() ? undefined : { t, until: now() + dur, st: now(), m0: +snowDepth().toFixed(3) || null, mt: now() }).catch(() => null);
+  const res = await runTransaction(ref(db, 'weather'), v => wxFix(v) && v.until > now() ? undefined : { t, until: now() + dur, st: now(), m0: +snowDepth().toFixed(3) || null, mt: now() }).catch(() => null);
   if (res && res.committed && t !== old) say(t === 'kar' ? '❄️ Kar yağıyor! Kartopu savaşı zamanı ⛄' : t === 'gunes' ? '☀️ Hava açtı! Sahil ve deniz seni bekliyor' : t === 'yagmur' ? '🌧 Yağmur başladı! Falez Kafe\'de sıcak bir salep iyi gider ☕ (yağmurda balık daha çabuk vurur 🎣)' : '⛈ FIRTINA! Kayıklar ve paraşütler kıyıda kalsın, denize açılmak yasak', true, 'ann');
 }
 // ---------- OLTA (atma • şamandıra • ÇEK!) ----------
@@ -5641,7 +5642,7 @@ function kk10Acts(L, b, t) {
 }
 function kk10Listen() {
   if (kk10Listen.on || !db) return; kk10Listen.on = 1;
-  onValue(ref(db, 'weather'), d => { WX = d.val(); WXL = true; });
+  onValue(ref(db, 'weather'), d => { WX = wxFix(d.val()); WXL = true; });
   onValue(ref(db, 'fishtour'), d => { const v = d.val(); if (v && v.s && (!FT || FT.s !== v.s) && v.e > now()) toast('🏆🎣 Balık turnuvası başladı! En çok kilo tutan kazanır', 5000); FT = v; });
   onValue(ref(db, 'kira'), d => { KIRA = d.val() || {}; });
   onValue(ref(db, 'emlak'), d => { EMLAK = d.val() || {}; emlakAuto(); });
@@ -5668,7 +5669,7 @@ function kkAdminHTML() {
 function kkAdminWire(el) {
   const mb = el.querySelector('#aMoney'); if (mb) mb.onclick = () => runTransaction(ref(db, 'players/' + myId + '/money'), m => (m || 0) + 1000000).then(() => alert('✅ 1.000.000 💰 eklendi')).catch(e => alert('❌ ' + e.message));
   const b = el.querySelector('#aFishT'); if (b) b.onclick = () => set(ref(db, 'fishtour'), { s: now(), e: now() + 600000 }).then(() => { say('🏆🎣 <b>BALIK TURNUVASI BAŞLADI!</b> 10 dakika içinde en çok kilo balık tutan kazanır: 🥇1500 🥈750 🥉300 💰 Falez, iskele ve kayıklara!', true, 'ann'); alert('✅ Başladı'); }).catch(e => alert('❌ ' + e.message));
-  el.querySelectorAll('[data-wx]').forEach(x => x.onclick = () => { const t = x.dataset.wx; set(ref(db, 'weather'), { t, until: now() + (t === 'kar' ? 48 * 3600000 : 20 * 60000), st: now(), m0: +snowDepth().toFixed(3) || null, mt: now() }).then(() => { say(t === 'kar' ? '❄️ Kar yağıyor! ⛄' : t === 'gunes' ? '☀️ Hava açtı!' : t === 'yagmur' ? '🌧 Yağmur başladı!' : '⛈ FIRTINA! Denize açılmak yasak', true, 'ann'); alert('✅ ' + WXN[t]); }).catch(e => alert('❌ ' + e.message)); });
+  el.querySelectorAll('[data-wx]').forEach(x => x.onclick = () => { const t = x.dataset.wx; set(ref(db, 'weather'), { t, until: now() + (t === 'kar' ? KAR_MAX : 20 * 60000), st: now(), m0: +snowDepth().toFixed(3) || null, mt: now() }).then(() => { say(t === 'kar' ? '❄️ Kar yağıyor! ⛄' : t === 'gunes' ? '☀️ Hava açtı!' : t === 'yagmur' ? '🌧 Yağmur başladı!' : '⛈ FIRTINA! Denize açılmak yasak', true, 'ann'); alert('✅ ' + WXN[t]); }).catch(e => alert('❌ ' + e.message)); });
 }
 // ---------- 3D: kişi pozları ----------
 const KV = {};
@@ -12042,7 +12043,7 @@ function koyMesh(k) {
 kk10Anim = (f => function (t) {
   const r = f.apply(this, arguments); const w = wxT();
   if (KK3.rain && w === 'kar') KK3.rain.visible = false;
-  if (w === 'kar' && !KK3.snow) { const n = 900, arr = new Float32Array(n * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(arr, 3)); KK3.snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.16, transparent: true, opacity: 0.95, depthWrite: false })); KK3.snow.frustumCulled = false; scene.add(KK3.snow); KK3.flk = Array.from({ length: n }, () => [Math.random() * 44 - 22, Math.random() * 44 - 22, Math.random() * 14, Math.random() * 6.28]); }
+  if (w === 'kar' && !KK3.snow) { const n = 900, arr = new Float32Array(n * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(arr, 3)); KK3.snow = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.1, transparent: true, opacity: 0.85, depthWrite: false })); KK3.snow.frustumCulled = false; scene.add(KK3.snow); KK3.flk = Array.from({ length: n }, () => [Math.random() * 44 - 22, Math.random() * 44 - 22, Math.random() * 14, Math.random() * 6.28]); }
   if (KK3.snow) { KK3.snow.visible = w === 'kar';
     if (KK3.snow.visible) { const d = camera3.getWorldDirection(KV.d || (KV.d = new THREE.Vector3())), cp = camera3.position, k = d.y < -0.05 ? -cp.y / d.y : 20, cx = cp.x + d.x * k, cz = cp.z + d.z * k, a = KK3.snow.geometry.attributes.position.array, s = t / 1000;
       KK3.flk.forEach(([dx, dz, ph, q], i) => { const y = 14 - ((s * 1.6 + ph) % 14), j = i * 3; a[j] = cx + dx + Math.sin(s + q) * 0.6; a[j + 1] = y; a[j + 2] = cz + dz + Math.cos(s * 0.8 + q) * 0.6; }); KK3.snow.geometry.attributes.position.needsUpdate = true; } }
@@ -12056,8 +12057,8 @@ function snowDepth() {
   if (SCNWX) return SCNWX === 'kar' ? SCNKAR : 0;
   const w = WX, N = now(); if (!w) return 0;
   const grow = (st, at) => Math.min(0.42, (w.m0 || 0) + Math.min(0.08, (at - st) / 600000 * 0.08) + Math.max(0, (at - st) / 3600000) * 0.05);
-  if (w.t === 'kar') { const st = w.st || (w.until - 24 * 3600000); if (w.until > N) return grow(st, N); const d0 = grow(st, w.until); return Math.max(0, d0 - (N - w.until) / 3600000 * 0.14); }
-  if (w.m0 && w.mt) return Math.max(0, w.m0 - (N - w.mt) / 3600000 * (w.t === 'gunes' ? 0.16 : 0.12));
+  if (w.t === 'kar') { const st = w.st || (w.until - 24 * 3600000); if (w.until > N) return grow(st, N); const d0 = grow(st, w.until); return Math.max(0, d0 - (N - w.until) / 3600000 * 0.6); }
+  if (w.m0 && w.mt) return Math.max(0, w.m0 - (N - w.mt) / 3600000 * 0.6);
   return 0;
 }
 const snowCover = () => Math.min(1, snowDepth() / 0.06);
