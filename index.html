@@ -182,7 +182,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } try { const u2 = +new URLSearchParams(location.search).get('c'), tr = JSON.parse(localStorage.getItem('kk_trip') || 'null'); if (tr && location.hash !== '#yonetim') { if (tr.st === 'out' && Date.now() > tr.until) { tr.st = 'back'; localStorage.setItem('kk_trip', JSON.stringify(tr)); c = tr.home; } else if (tr.st === 'out' && !u2) c = tr.to; else if (tr.st === 'back' && !u2) c = tr.home; } } catch (e) { } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026122301';
+const APP_V = '2026122302';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let TRIP = (() => { try { return JSON.parse(localStorage.getItem('kk_trip') || 'null'); } catch (e) { return null; } })();
@@ -4822,7 +4822,7 @@ function fut3Dbuild() {
   // seyirciler (instanced; maç saatinde dolar)
   const crowd = S.filter((s, i) => (i * 7) % 10 < 9);
   const bodyC = ['#1b1b1b', '#f2f2f2', '#1b1b1b', '#f2f2f2', '#c0392b', '#1f4e9e', '#9e9e9e'];
-  FUT3.crowd = futInst('#ffffff', crowd.map((s, i) => [0.6, 0.75, 0.45, s.x, s.y + 0.55, s.z, Math.atan2(s.ux, s.uz), bodyC[(i * 13) % 7]]));
+  FUT3.full = new Set(crowd); FUT3.crowd = futInst('#ffffff', crowd.map((s, i) => [0.6, 0.75, 0.45, s.x, s.y + 0.55, s.z, Math.atan2(s.ux, s.uz), bodyC[(i * 13) % 7]]));
   FUT3.heads = futInst('#ffffff', crowd.map((s, i) => [0.45, 0.45, 0.45, s.x, s.y + 1.15, s.z, Math.atan2(s.ux, s.uz), ['#f2c9a0', '#d9a066', '#8d5524', '#e0ac69'][(i * 7) % 4]]));
   FUT3.nCrowd = crowd.length;
   // sahadaki 22 futbolcu + top (sadece canlı maçta)
@@ -10835,9 +10835,11 @@ function lp3D() {
   // zincirli yokuş
   for (let u = 0.08; u < 0.27; u += 0.004) { const p = curve.getPointAt(u); box(0.12, 0.05, 0.12, '#1c2833', p.x, p.y - 0.02, p.z, g, false); }
   // istasyon
-  { const u = 0.035, p = curve.getPointAt(u), q = curve.getPointAt(u + 0.01), st = new THREE.Group(); st.position.set(p.x, 0, p.z); st.lookAt(q.x, 0, q.z); g.add(st);
-    box(2.2, 1.0, 5.5, '#bfc9ca', 1.6, 0.5, 0, st); box(4.6, 0.2, 6.2, '#c0392b', 0.4, 3.2, 0, st); for (const sz of [-1, 1]) for (const sx of [-1, 1]) cyl(0.08, 0.08, 3.1, '#ecf0f1', 0.4 + sx * 2.1, 1.6, sz * 2.9, st, 6);
-    const ss = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.5), new THREE.MeshBasicMaterial({ map: signTex('🎢 HIZ TRENİ', '#ffd23f', '#c0392b', 512, 64) })); ss.position.set(0.4, 3.0, 3.12); st.add(ss); }
+  { const u = 0.035, p = curve.getPointAt(u), q = curve.getPointAt(u + 0.004), st = new THREE.Group(), tg = q.clone().sub(p).setY(0).normalize(), sd = (tg.z * (p.x - Tn.x) - tg.x * (p.z - Tn.z)) > 0 ? 1 : -1; st.position.set(p.x, 0, p.z); st.rotation.y = Math.atan2(tg.x, tg.z); g.add(st);
+    box(1.3, 1.2, 3.4, '#bfc9ca', sd * 1.75, 0.6, 0, st); box(1.3, 0.08, 3.4, '#f1c40f', sd * 1.75, 1.22, 0, st, false); box(1.7, 0.2, 3.8, '#c0392b', sd * 1.85, 4.3, 0, st);   // platform ve çatı rayın DIŞINDA: vagon ve yolcu değmez
+    for (const sz of [-1, 1]) cyl(0.08, 0.08, 4.2, '#ecf0f1', sd * 2.25, 2.1, sz * 1.55, st, 6);
+    for (let k = 0; k < 3; k++) box(1.0, 0.36 * (3 - k), 0.4, '#95a5a6', sd * 1.75, 0.18 * (3 - k), -1.9 - k * 0.4, st, false);
+    for (const e of [-1, 1]) { const ss = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.46), new THREE.MeshBasicMaterial({ map: signTex('🎢 HIZ TRENİ', '#ffd23f', '#c0392b', 512, 64) })); ss.position.set(sd * 1.85 + e * 0.87, 4.62, 0); ss.rotation.y = e * Math.PI / 2; st.add(ss); } box(1.7, 0.5, 3.45, '#ffd23f', sd * 1.85, 4.62, 0, st, false); LPA.st = st; LPA.stS = sd; }
   // tren (4 vagon, 8 koltuk)
   const nameT = new THREE.MeshBasicMaterial({ map: signTex('KOMŞUKENT EXPRESS', '#c0392b', '#ffffff', 512, 80) });
   for (let i = 0; i < 4; i++) {
@@ -11261,7 +11263,7 @@ const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 function dCarMesh(col, kart) {
   const g = new THREE.Group();
   if (!kart) {
-    box(1.3, 0.34, 1.7, col, 0, 0.3, 0, g); const rg = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.13, 6, 22), mat('#2c3e50')); rg.rotation.x = Math.PI / 2; rg.scale.set(0.95, 1.18, 1); rg.position.y = 0.22; g.add(rg);
+    box(1.3, 0.34, 1.7, col, 0, 0.3, 0, g); box(1.56, 0.2, 1.6, '#2c3e50', 0, 0.2, 0, g); box(1.2, 0.2, 2.0, '#2c3e50', 0, 0.2, 0, g);
     box(1.05, 0.55, 0.14, col, 0, 0.72, -0.6, g); box(1.2, 0.26, 0.5, col, 0, 0.52, 0.55, g);
     { const sw = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 6, 16), mat('#111')); sw.position.set(0, 0.85, 0.32); sw.rotation.x = -0.9; g.add(sw); box(0.05, 0.05, 0.3, '#333', 0, 0.75, 0.42, g, false).rotation.x = 0.7; }
     box(0.05, 3.4, 0.05, '#bdc3c7', 0, 2.3, -0.72, g, false); const sp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), new THREE.MeshBasicMaterial({ color: '#fff3a0' })); sp.position.set(0, 4.0, -0.72); g.add(sp);
@@ -14656,7 +14658,7 @@ function hair138() {
   for (let i = 1; i < B.p.length; i += 3) B.p[i] -= O; return G138.h = unit138(B, 0.5, 0.16, 0.48);
 }
 function leg138() {
-  if (G138.l) return G138.l; const B = hvB(), O = 5; hvBox(B, 0.25, 0.1, 0.34, '#ffffff', 0, O - 0.21, 0.035); hvBox(B, 0.26, 0.05, 0.36, '#d9dde4', 0, O - 0.275, 0.04);
+  if (G138.l) return G138.l; const B = hvB(), O = 5; hvBox(B, 0.25, 0.1, 0.34, '#ffffff', 0, O - 0.21, 0.035); hvBox(B, 0.26, 0.05, 0.36, '#d9dde4', 0, O - 0.285, 0.04);
   for (let i = 1; i < B.p.length; i += 3) B.p[i] -= O; return G138.l = unit138(B, 0.22, 0.6, 0.24);
 }
 function body138(col) {
@@ -14807,6 +14809,64 @@ roomBuild = (f => function () {
   } catch (e) { console.warn('oda', e); }
   return r;
 })(roomBuild);
+
+// ================= v140: OTURMA DÜZELTMELERİ • her oyuncakta gerçek koltuk noktası, yön ve eğim • engelsiz dış kamera =================
+// seat140: koltuğun üst yüzeyi (p), ileri yön (f), yukarı (up)
+function seat140(k, i, ms) {
+  if (!THREE) return null; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0);
+  if (k === 'dolap' && LPA.HY) { const D = LPR.dolap, a = wheelA(ms) + i / 12 * Math.PI * 2; return { p: V(D.x + Math.cos(a) * LPA.R, LPA.HY + Math.sin(a) * LPA.R - 2.24, D.z + 0.31), f: V(0, 0, -1), up: Y }; }
+  if (k === 'gemi' && LPA2.ship) { const G = LPR.gemi, a = shipA(ms), bx = -3 + (i % 5) * 1.5, d = bx > 0 ? -1 : 1, c = Math.cos(a), s = Math.sin(a), lx = bx - d * 0.09, ly = -4.5; return { p: V(G.x + lx * c - ly * s, 7.2 + lx * s + ly * c, G.z + (i < 5 ? -0.55 : 0.55)), f: V(d * c, d * s, 0), up: V(-s, c, 0) }; }
+  if (k === 'salincak' && LPA2.chairs.length) { const S = LPR.salincak, a = swingA(ms) + i / 12 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), so = Math.sin(0.55), co = Math.cos(0.55), up = V(-so * ca, co, -so * sa), f = V(-sa, 0, ca); return { p: V(S.x + ca * 2.6, 6.8, S.z + sa * 2.6).addScaledVector(up, -2.96).addScaledVector(f, -0.07), f, up }; }
+  if (k === 'kule' && LPA2.ring) { const K = LPR.kule, a = i / 8 * Math.PI * 2; return { p: V(K.x + Math.cos(a) * 1.66, kuleY(ms) + 0.35, K.z + Math.sin(a) * 1.66), f: V(Math.cos(a), 0, Math.sin(a)), up: Y }; }
+  if (k === 'karinca' && LPA.kar) { const K = LPR.karinca, a = i / 8 * Math.PI * 2 - karA(ms), f = V(Math.sin(a), 0, -Math.cos(a)); return { p: V(K.x + Math.cos(a) * 2.2, 1.6 + 0.28 * Math.sin(ms / 330 + i), K.z + Math.sin(a) * 2.2).addScaledVector(f, -0.17), f, up: Y, straddle: 1 }; }
+  if (k === 'tren' && LPA.curve) { const u = ((trainU(ms) - Math.floor(i / 2) * 1.35 / LPA.L) % 1 + 1) % 1, p = LPA.curve.getPointAt(u), f = LPA.curve.getPointAt((u + 0.004) % 1).sub(p).normalize(), r = V().crossVectors(Y, f).normalize(), up = V().crossVectors(f, r); return { p: p.clone().addScaledVector(up, 0.39).addScaledVector(f, -0.31).addScaledVector(r, i % 2 ? 0.2 : -0.2), f, up }; }
+  if (k === 'dev' && BC.curve) { const u = ((bcU(ms) - Math.floor(i / 2) * 2.1 / BC.L) % 1 + 1) % 1, p = BC.curve.getPointAt(u), f = BC.curve.getTangentAt(u), up = bcUp(p, f), r = V().crossVectors(up, f).normalize(); return { p: p.clone().addScaledVector(up, 0.53).addScaledVector(f, -0.4).addScaledVector(r, i % 2 ? 0.33 : -0.33), f: f.clone(), up }; }
+  return null;
+}
+lpSeat = (f => function (k, i, ms) { const s = seat140(k, i, ms); return s ? Object.assign(s, { y: 0 }) : f.apply(this, arguments); })(lpSeat);
+function sit140(m, p, f, up, straddle) {   // kalçanın/uyluğun altı tam koltuk yüzeyine gelir
+  const s = KISI138, r = new THREE.Vector3().crossVectors(up, f).normalize(); m.g.scale.setScalar(s); m.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r, up, f)); m.g.position.copy(p).addScaledVector(up, -(straddle ? 0.6 : 0.37) * s);
+  if (straddle) { m.legL.position.set(-0.38, 0.42, 0.06); m.legR.position.set(0.38, 0.42, 0.06); m.legL.rotation.x = m.legR.rotation.x = -0.3; }
+  else { m.legL.position.set(-0.14, 0.49, 0.28); m.legR.position.set(0.14, 0.49, 0.28); m.legL.rotation.x = m.legR.rotation.x = -Math.PI / 2; }
+  m._seatLeg = 1; m._tilt = 1;
+}
+const TS140 = {};
+function tribSeat140(t) {   // aynı sıradaki en yakın BOŞ koltuk (seyircinin üstüne oturmaz)
+  const k = t.r + '|' + t.x.toFixed(1) + '|' + t.z.toFixed(1); if (TS140[k] !== undefined) return TS140[k]; if (!FUT3.seats) return null;
+  let best = null, bd = 9; for (const s of FUT3.seats) { if (s.r !== t.r || (FUT3.full && FUT3.full.has(s))) continue; const d = Math.hypot(s.x - t.x, s.z - t.z); if (d < bd) { bd = d; best = s; } } return TS140[k] = best;
+}
+syncPerson = (f => function (id, p, me) {
+  const r = f.apply(this, arguments), m = peopleMesh[id]; if (!m || !m.g || !p) return r;
+  const lpr = String((me ? ME.lpr : p.lpr) || ''); if (m.petG && lpr) m.petG.visible = false;   // evcil hayvan aşağıda bekler
+  if (lpr) { const [k, si] = lpr.split(':');
+    if (k === 'carp' || k === 'kart') { const c = DRV.rc[id]; if (c && m.g.visible) { const h = c.rotation.y, F = new THREE.Vector3(Math.sin(h), 0, Math.cos(h)); sit140(m, c.position.clone().addScaledVector(F, k === 'kart' ? -0.24 : -0.36).setY(0.47), F, new THREE.Vector3(0, 1, 0)); m.armL.rotation.x = m.armR.rotation.x = -1.2; } }
+    else { const s = seat140(k, +si, Date.now()); if (s) { sit140(m, s.p, s.f, s.up, s.straddle); m.armL.rotation.x = m.armR.rotation.x = k === 'karinca' ? -1.0 : k === 'dolap' ? -0.7 : -1.15; } }
+  } else if (p.sit != null && KSEATS[p.sit] || p.trib && p.trib.x) {   // bank, kafe, tribün: bacaklar kalçadan öne
+    const F = new THREE.Vector3(Math.sin(m.g.rotation.y), 0, Math.cos(m.g.rotation.y)), P = m.g.position.clone(), Y = new THREE.Vector3(0, 1, 0);
+    if (p.trib && p.trib.x) { const q = tribSeat140(p.trib); if (q) { P.set(q.x, q.y + 0.22, q.z).add(new THREE.Vector3(-q.ux, 0, -q.uz).multiplyScalar(-0.16)); F.set(-q.ux, 0, -q.uz); } else P.y = (p.trib.r + 1) * SRH + 0.22; }
+    else P.y = elevAt(P.x, P.z) + 0.525;
+    const la = m.armL.rotation.x, ra = m.armR.rotation.x; sit140(m, P, F, Y); m.armL.rotation.x = la; m.armR.rotation.x = ra;
+  }
+  return r;
+})(syncPerson);
+rideCam = (f => function () {
+  if (!RIDE.on || !ME || RIDE.k === 'carp' || RIDE.k === 'kart') return f.apply(this, arguments);
+  if (!task || task.kind !== 'fun') return rideEnd();
+  const k = RIDE.k, R = LPR[k], s = seat140(k, RIDE.i, Date.now()); if (!s) return f.apply(this, arguments);
+  ME.x = s.p.x / S3; ME.y = s.p.z / S3; cam.x = ME.x; cam.y = ME.y; const Y = new THREE.Vector3(0, 1, 0), up = s.up, f0 = s.f.clone().normalize();
+  if (RIDE.fp) { const F = f0.clone().applyQuaternion(new THREE.Quaternion().setFromAxisAngle(up, RIDE.yaw)), rt = new THREE.Vector3().crossVectors(F, up).normalize(); F.applyAxisAngle(rt, RIDE.pitch);
+    const e = s.p.clone().addScaledVector(up, s.straddle ? 0.72 : 0.9).addScaledVector(f0, 0.2); camera3.up.copy(up); camera3.position.copy(e); camera3.lookAt(e.x + F.x * 10, e.y + F.y * 10, e.z + F.z * 10); return; }
+  camera3.up.copy(Y); const head = s.p.clone().addScaledVector(up, 0.55); let c, fr = null;
+  if (k === 'gemi') { camera3.up.copy(up); c = head.clone().addScaledVector(f0, 2.5).addScaledVector(up, 0.55); fr = up; }                    // geminin içinden, karşıdan
+  else if (k === 'dolap') c = head.clone().add(new THREE.Vector3(0.9, 0.5, -3.6));
+  else if (k === 'tren') c = new THREE.Vector3(R.x + (s.p.x - R.x) * 0.5, s.p.y + 1.7, R.z + (s.p.z - R.z) * 0.12);                             // pistin içinden: durak ve çatı araya girmez
+  else if (k === 'dev') { const fh = new THREE.Vector3(f0.x, 0, f0.z).normalize(); c = s.p.clone().addScaledVector(fh, -6).add(new THREE.Vector3(0, 3.4, 0)); }
+  else if (k === 'salincak') c = head.clone().addScaledVector(f0, 2.0).add(new THREE.Vector3(s.p.x - R.x, 0, s.p.z - R.z).normalize().multiplyScalar(2.2)).add(new THREE.Vector3(0, 0.5, 0));
+  else { const d = new THREE.Vector3(s.p.x - R.x, 0, s.p.z - R.z).normalize(); c = head.clone().addScaledVector(d, 3.6).addScaledVector(f0, k === 'karinca' ? 1.2 : 0).add(new THREE.Vector3(k === 'kule' ? 1 : 0, 0.8, 0)); }
+  const off = c.sub(head).applyAxisAngle(fr || Y, RIDE.yaw); off.addScaledVector(fr || Y, -RIDE.pitch * 2); camera3.position.copy(head).add(off); if (camera3.position.y < 0.5) camera3.position.y = 0.5; camera3.lookAt(head);
+})(rideCam);
+// Yönetim düğmesi oyuncu adının üstünü kapatmasın
+setInterval(() => { const b = document.getElementById('adminToggle'), h = document.getElementById('hud'); if (!b || !h || b.style.display === 'none') return; const on = ME && !admView && h.offsetParent !== null && getComputedStyle(h).display !== 'none'; let y = 0; if (on) for (const e of h.children) { const r = e.getBoundingClientRect(); if (r.width && r.height && r.left < innerWidth * 0.6) y = Math.max(y, r.bottom); } b.style.top = on && y ? y + 8 + 'px' : ''; }, 1000);
 
 init3D().catch(e => { const el = document.getElementById('err'); if (el) el.textContent = '3D yüklenemedi: ' + e.message; });
 </script>
