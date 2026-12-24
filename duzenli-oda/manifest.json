@@ -1,0 +1,31 @@
+{
+  "id": "./",
+  "name": "Düzenli Oda: Bizim Ev",
+  "short_name": "Düzenli Oda",
+  "description": "Dağınık odayı topla, sepetleri doldur!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ef8a4a",
+  "theme_color": "#ef8a4a",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

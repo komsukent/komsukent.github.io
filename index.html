@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+<script>
+// ---- OYUN SEÇİMİ: siteye düz girişte önce giris.html açılır. Yönetim (#yonetim), ev kodu (#kod=...), ?c= ?v= ?g= ve ana ekran uygulaması (?src=app) doğrudan oyuna girer.
+(function(){try{var q=new URLSearchParams(location.search);if(location.hash.length>1||q.has('oyun')||q.has('c')||q.has('v')||q.has('g')||q.has('src'))return;if(sessionStorage.getItem('kk_oyun'))return;if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)return;location.replace('giris.html'+location.search);document.write('<plaintext style="display:none">')}catch(e){}})();
+</script>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1e88e5">
 <link rel="apple-touch-icon" href="icon-192.png">
