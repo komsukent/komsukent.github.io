@@ -79,5 +79,14 @@
     "logo": "",
     "link": "",
     "reklam": false
+  },
+  "kelime": {
+    "ad": "Buraya reklam ver",
+    "alt": "Instagram: @komsukent",
+    "renk": "#7b3fa0",
+    "yazi": "#ffffff",
+    "logo": "",
+    "link": "",
+    "reklam": false
   }
 }
