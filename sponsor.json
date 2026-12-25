@@ -1,0 +1,65 @@
+{
+  "manav": {
+    "ad": "Komşu Manav",
+    "alt": "Dalından taze",
+    "renk": "#2f8f3a",
+    "yazi": "#ffffff",
+    "logo": "",
+    "link": "",
+    "reklam": false
+  },
+  "bakkal": {
+    "ad": "Komşu Bakkal",
+    "alt": "Ne ararsan var",
+    "renk": "#1f6fc0",
+    "yazi": "#ffffff",
+    "logo": "",
+    "link": "",
+    "reklam": false
+  },
+  "firin": {
+    "ad": "Komşu Fırın",
+    "alt": "Sıcacık simit",
+    "renk": "#a8431a",
+    "yazi": "#fff3c9",
+    "logo": "",
+    "link": "",
+    "reklam": false
+  },
+  "kasap": {
+    "ad": "Komşu Kasap",
+    "alt": "Günlük taze",
+    "renk": "#b3261e",
+    "yazi": "#ffffff",
+    "logo": "",
+    "link": "",
+    "reklam": false
+  },
+  "tatlici": {
+    "ad": "Komşu Tatlıcı",
+    "alt": "Ağzın tatlansın",
+    "renk": "#7b3fa0",
+    "yazi": "#ffe9a8",
+    "logo": "",
+    "link": "",
+    "reklam": false
+  },
+  "nakliye": {
+    "ad": "Komşu Nakliyat",
+    "alt": "Eşyan bize emanet",
+    "renk": "#1f6fc0",
+    "yazi": "#ffffff",
+    "logo": "",
+    "link": "",
+    "reklam": false
+  },
+  "pano": {
+    "ad": "Komşukent",
+    "alt": "Komşularınla bir şehir",
+    "renk": "#15233f",
+    "yazi": "#ffd23f",
+    "logo": "",
+    "link": "",
+    "reklam": false
+  }
+}
