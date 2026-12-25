@@ -88,14 +88,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #tutX{height:44px;border:0;border-radius:12px;background:#f0dfb8;color:#5a3a00;font-weight:900;font-size:13px;padding:0 12px;cursor:pointer}#tut .gb{grid-column:1/-1;margin:0}#tutS{color:#b8620f}
 #el{position:fixed;left:50%;top:62%;width:150px;height:60px;margin-left:-75px;z-index:8;pointer-events:none;display:none;font-size:52px;text-align:center;animation:elk 1.7s ease-in-out infinite}@keyframes elk{0%,100%{transform:translateX(-52px)}50%{transform:translateX(52px)}}
 #hedList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 12px 10px}.hk{background:#fff;border-radius:14px;padding:8px 4px;text-align:center;box-shadow:0 2px 0 #ecd9ad;border:3px solid transparent}.hk small{display:block;font-size:12px;font-weight:800;color:#8a6020}.hk span{display:block;font-size:30px;line-height:1.35}.hk b{display:block;font-size:12.5px;line-height:1.15;min-height:29px}.hk.b{grid-column:span 2;background:#ffe9a8}.hk.al{opacity:.55}.hk.bu{border-color:#ff9a2e;background:#fff1c9}
-#gift{overflow-y:auto;touch-action:pan-y}#gift>*{flex:none}#gift p{margin:0 16px 10px;font-weight:700;font-size:13.5px;color:#7a6040}#hedAl{margin:0 12px 16px;height:54px;font-size:19px}
+#gift{overflow-y:auto;touch-action:pan-y}#gift>*{flex:none}#hedSp{margin:0 12px 10px;padding:10px 14px;border-radius:14px;text-align:center}#hedSp small{display:block;font-size:12px;font-weight:800;opacity:.9}#hedSp b{display:block;font-size:19px;font-weight:900;line-height:1.2}#hedSp i{display:block;font-style:normal;font-size:13px;font-weight:800}#gift p{margin:0 16px 10px;font-weight:700;font-size:13.5px;color:#7a6040}#hedAl{margin:0 12px 16px;height:54px;font-size:19px}
 @media (prefers-reduced-motion:reduce){#el{animation:none}}
 #defAl{flex:none;height:50px;font-size:17px;position:sticky;top:0;z-index:2}.dolu{background:#fff1b8}#defList>*{flex:none}
 .dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.dk{background:#fff;border-radius:14px;padding:6px 4px 8px;text-align:center;box-shadow:0 2px 0 #ecd9ad}.dk img{display:block;width:72px;height:72px;margin:0 auto}.dk span{display:block;font-size:44px;line-height:72px}.dk b{display:block;font-size:13px;line-height:1.15}.dk small{display:block;font-size:12px;font-weight:700;color:#7a6040}
 .dk.yok{background:#f0e6cc}.dk.yok img,.dk.yok span{filter:brightness(0);opacity:.28}.yl{font-style:normal;display:block;line-height:1.1;font-size:16px}.yl u{text-decoration:none;color:#e2d6b8}.yl u.v{color:#f5a300}
 .md{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;background:#e9e0c9;border:4px solid #d5c8a5}.md.m0 span{filter:grayscale(1);opacity:.45}.md.m1{background:#f3cfa8;border-color:#c07a3c}.md.m2{background:#eef2f6;border-color:#a3b0bd}.md.m3{background:#ffeaa0;border-color:#eaa800}.rz em{font-style:normal;font-weight:900;font-size:14px;color:#2f8a2a;white-space:nowrap}
 @media (max-height:560px){.btns{flex-direction:row;gap:6px}#tut,#ipk{top:calc(10px + env(safe-area-inset-top))}}
-#yuk{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;text-align:center;background:#7cc94f;color:#fff;transition:opacity .4s}#yuk.bit{opacity:0;pointer-events:none}#yuk b{display:block;font-size:38px;line-height:1.1;font-weight:900;text-shadow:0 4px 0 #3f7a24}#yuk small{display:block;font-size:16px;font-weight:800}#yuk span{display:block;width:190px;height:14px;margin:20px auto 12px;border-radius:14px;background:rgba(32,48,24,.3);overflow:hidden}#yuk span::after{content:"";display:block;width:45%;height:100%;border-radius:14px;background:#ffcf3a;animation:yk 1.2s ease-in-out infinite alternate}@keyframes yk{from{transform:translateX(0)}to{transform:translateX(122%)}}
+#yuk{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;text-align:center;background:#7cc94f;color:#fff;transition:opacity .4s}#yukSp{position:absolute;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(320px,calc(100% - 40px));margin:0;padding:13px 16px;border-radius:18px;border:3px solid rgba(255,255,255,.85)}#yuk #yukSp b{font-size:22px;text-shadow:none}#yukSp i{display:block;font-style:normal;font-weight:800;font-size:14px;margin-top:3px}#yuk.bit{opacity:0;pointer-events:none}#yuk b{display:block;font-size:38px;line-height:1.1;font-weight:900;text-shadow:0 4px 0 #3f7a24}#yuk small{display:block;font-size:16px;font-weight:800}#yuk span{display:block;width:190px;height:14px;margin:20px auto 12px;border-radius:14px;background:rgba(32,48,24,.3);overflow:hidden}#yuk span::after{content:"";display:block;width:45%;height:100%;border-radius:14px;background:#ffcf3a;animation:yk 1.2s ease-in-out infinite alternate}@keyframes yk{from{transform:translateX(0)}to{transform:translateX(122%)}}
 #kod{display:block;width:100%;height:84px;margin:12px 0 6px;border:3px solid #e2cd9c;border-radius:12px;padding:8px;font:700 13px ui-monospace,monospace;color:#5a3a00;background:#fff;resize:none;user-select:text;-webkit-user-select:text;touch-action:auto;word-break:break-all}#kodN{display:block;min-height:20px;font-size:14px;color:#b8620f}
 </style>
 </head>
@@ -103,7 +103,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script>/* açılışta bir şey ters giderse açılış ekranında takılma, sebebini yaz */
 addEventListener('error',function(e){var y=document.getElementById('yuk'),r=document.getElementById('err');if(!y||y.classList.contains('bit')||(e.target&&e.target.tagName&&e.target.tagName!=='SCRIPT'))return;var ok=false;try{var c=document.createElement('canvas');ok=!!(c.getContext('webgl')||c.getContext('experimental-webgl'))}catch(_){}
 y.remove();if(!r){r=document.createElement('div');r.id='err';document.body.appendChild(r)}r.textContent=ok?'Oyun tam yüklenemedi. İnternetini kontrol edip sayfayı yenile.':'Bu tarayıcı 3D oyun açamıyor. Oyunu Chrome ya da Safari’de aç. Instagram içinden girdiysen üstteki üç noktaya basıp tarayıcıda açmayı dene.';r.style.display='flex'},true);</script>
-<div id="yuk" role="status"><div><b>Çiftlik Ustası</b><span></span><small>Hayvanlar uyanıyor…</small></div></div>
+<div id="yuk" role="status"><div><b>Çiftlik Ustası</b><span></span><small>Hayvanlar uyanıyor…</small></div><p id="yukSp"><b></b><i></i></p></div>
+<script>(function(){var B={ad:'Buraya reklam ver',alt:'Instagram: @komsukent',renk:'#15233f',yazi:'#ffd23f'},e=document.getElementById('yukSp'),h=/^#[0-9a-f]{6}$/i;window.__yukT=Date.now();
+function c(j){if(!e.isConnected)return;var a=j&&j.acilis&&j.acilis.ad?j.acilis:B;e.children[0].textContent=String(a.ad).slice(0,26);e.children[1].textContent=(a.reklam===true?'Reklam · ':'')+String(a.alt||'').slice(0,34);e.style.background=h.test(a.renk)?a.renk:B.renk;e.style.color=h.test(a.yazi)?a.yazi:'#ffffff'}
+var o=null;try{o=JSON.parse(localStorage.getItem('sponsor'))}catch(_){}c(o);if(/\/ciftlik-ustasi\//.test(location.pathname))fetch('../sponsor.json',{cache:'no-cache'}).then(function(q){return q.ok?q.json():null}).then(function(j){j&&c(j)}).catch(function(){})})()</script>
 <canvas id="c"></canvas>
 <div class="hud" id="hud">
   <div class="col">
@@ -144,7 +147,7 @@ y.remove();if(!r){r=document.createElement('div');r.id='err';document.body.appen
 </section>
 <section class="sheet" id="gift" aria-label="Günlük hediye">
   <div class="sh-top"><h2>Günlük Hediye</h2><button class="x" data-close="gift" aria-label="Kapat">✕</button></div>
-  <div id="hedList"></div><p id="hedNot"></p><button class="buy" id="hedAl">Hediyemi al</button>
+  <div id="hedList"></div><div id="hedSp"><small>Hediye sponsoru</small><b></b><i></i></div><p id="hedNot"></p><button class="buy" id="hedAl">Hediyemi al</button>
 </section>
 <div id="tut" role="status"><span id="tutI"></span><div><small id="tutS"></small><b id="tutT"></b><small id="tutB"></small></div><button id="tutX">Geç</button><div class="gb"><i id="tutG"></i></div></div>
 <div id="ipk" role="status"><span id="ipI"></span><div><b id="ipT"></b><small id="ipB"></small></div></div>
@@ -171,14 +174,7 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
 /* Sponsor yerleri: iki oyun da buradan okur. Sitede ana klasördeki sponsor.json değişince oyunlar kendiliğinden güncellenir.
    ad: dükkân adı, alt: kısa yazı, renk/yazi: zemin ve yazı rengi, logo: resim adresi (isteğe bağlı), link: dokununca açılacak adres, reklam: gerçek sponsorsa true */
-const SPONSOR=(()=>{const V={
-manav:{ad:'Komşu Manav',alt:'Dalından taze',renk:'#2f8f3a',yazi:'#ffffff'},
-bakkal:{ad:'Komşu Bakkal',alt:'Ne ararsan var',renk:'#1f6fc0',yazi:'#ffffff'},
-firin:{ad:'Komşu Fırın',alt:'Sıcacık simit',renk:'#a8431a',yazi:'#fff3c9'},
-kasap:{ad:'Komşu Kasap',alt:'Günlük taze',renk:'#b3261e',yazi:'#ffffff'},
-tatlici:{ad:'Komşu Tatlıcı',alt:'Ağzın tatlansın',renk:'#7b3fa0',yazi:'#ffe9a8'},
-nakliye:{ad:'Komşu Nakliyat',alt:'Eşyan bize emanet',renk:'#1f6fc0',yazi:'#ffffff'},
-pano:{ad:'Komşukent',alt:'Komşularınla bir şehir',renk:'#15233f',yazi:'#ffd23f'}};
+const SPONSOR=(()=>{const V={"manav":{"ad":"Buraya reklam ver","alt":"Instagram: @komsukent","renk":"#2f8f3a","yazi":"#ffffff"},"bakkal":{"ad":"Buraya reklam ver","alt":"Instagram: @komsukent","renk":"#1f6fc0","yazi":"#ffffff"},"firin":{"ad":"Buraya reklam ver","alt":"Instagram: @komsukent","renk":"#a8431a","yazi":"#fff3c9"},"kasap":{"ad":"Buraya reklam ver","alt":"Instagram: @komsukent","renk":"#b3261e","yazi":"#ffffff"},"tatlici":{"ad":"Buraya reklam ver","alt":"Instagram: @komsukent","renk":"#7b3fa0","yazi":"#ffe9a8"},"nakliye":{"ad":"Buraya reklam ver","alt":"Instagram: @komsukent","renk":"#1f6fc0","yazi":"#ffffff"},"pano":{"ad":"Buraya reklam ver","alt":"Instagram: @komsukent","renk":"#15233f","yazi":"#ffd23f"},"acilis":{"ad":"Buraya reklam ver","alt":"Instagram: @komsukent","renk":"#15233f","yazi":"#ffd23f"},"hediye":{"ad":"Buraya reklam ver","alt":"Instagram: @komsukent","renk":"#a8431a","yazi":"#ffffff"}};
 const L={},re=/^#[0-9a-f]{6}$/i,t=(v,n)=>String(v??'').slice(0,n);let S=V;
 function duz(j){const o={};for(const k in V){const a=j&&j[k];o[k]=a&&a.ad?{ad:t(a.ad,26),alt:t(a.alt,34),renk:re.test(a.renk)?a.renk:V[k].renk,yazi:re.test(a.yazi)?a.yazi:'#ffffff',logo:t(a.logo,200000),link:/^https:\/\//.test(a.link||'')?a.link:'',reklam:a.reklam===true}:V[k]}return o}
 const oku=()=>{try{return JSON.parse(localStorage.getItem('sponsor'))}catch(e){return null}};
@@ -643,7 +639,7 @@ const rafMax=()=>30+15*S.satis.raf;
 function buildStall(i,anim=true){if(tezgahlar.some(t=>t.i===i))return;const [X,ad,renk]=STY[i],hx='#'+renk.toString(16).padStart(6,'0');const table=V3(X,0,6),g=new THREE.Group();g.position.copy(table);
   const tz=blend('tezgah',{renk});g.add(tz);const roof=tz.userData.p.cati;
   const sign=textSprite(512,128,0.98),c=sign.T.ctx,yer=['manav','bakkal','firin','tatlici'][i];SPC.push(()=>{const p=SPONSOR.al(yer);c.clearRect(0,0,512,128);rr(c,8,6,496,116,30);c.fillStyle=p.renk;c.fill();c.lineWidth=5;c.strokeStyle='rgba(255,255,255,.9)';c.stroke();SPONSOR.yaz(c,p,256,64,440,100);sign.T.t.needsUpdate=true});SPC[SPC.length-1]();sign.s.position.set(0,3.6,0);g.add(sign.s);
-  engeller.push({x:X,z:6,r:2.1,on:false,set:a=>{roof.material=a?SEF:VC;sign.s.material.opacity=a?0.45:1}});
+  engeller.push({x:X,z:6,r:2.1,on:false,set:a=>{roof.material=a?SEF:VC}});
   scene.add(g);if(i&&anim)popIn(g,0.5);addCol(X-1.7,X+1.7,5.25,6.75);tile(X,4.1,2.2,2.2,'SAT','rgba(229,120,43,.9)');
   tezgahlar.push({i,table,sell:V3(X,0,4.1),front:V3(X,0,7.7),meshes:{}});tezgahlar.sort((a,b)=>a.i-b.i);rafCiz()}
 {const b=blend('pano');b.position.set(-0.2,0,7.2);scene.add(b);
@@ -767,7 +763,8 @@ function updCustomers(dt){
 const RAMP=V3(11,0,11.8);let rampTile=null;
 const truck={g:null,state:'off',t:15,order:null,loaded:[],board:null};
 function spLevha(yer,w,h,pw,ph){const T=canvasTex(pw,ph),c=T.ctx;const f=()=>{const p=SPONSOR.al(yer);c.fillStyle=p.renk;c.fillRect(0,0,pw,ph);c.lineWidth=pw*0.012;c.strokeStyle=p.yazi;c.globalAlpha=0.55;c.strokeRect(pw*0.02,pw*0.02,pw*0.96,ph-pw*0.04);c.globalAlpha=1;SPONSOR.yaz(c,p,pw/2,ph/2,pw*0.84,Math.min(ph*0.78,pw*0.3));T.t.needsUpdate=true};SPC.push(f);f();const m=mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:T.t}),0,0,0,false);m.receiveShadow=false;return m}
-for(const [x,z] of[[-10.8,12.9],[44.2,12.6]]){const g=blend('billboard'),l=spLevha('pano',3.5,1.72,1024,504);l.position.set(0,2.35,0.1);g.add(l);g.position.set(x,0,z);g.rotation.y=Math.PI/4;scene.add(g)}
+addCol(6.5,8.3,6.9,8.4);
+for(const [x,z,k] of[[7.4,7.6,0.8],[-10.8,12.9,1],[44.2,12.6,1]]){const g=blend('billboard'),l=spLevha('pano',3.5,1.72,1024,504);l.position.set(0,2.35,0.1);g.add(l);g.position.set(x,0,z);g.scale.setScalar(k);g.rotation.y=Math.PI/4;scene.add(g)}
 function buildTruck(){const g=blend('kamyon',{kasa:pick([0xe5433a,0x2f7fe0,0xf2a630,0x7a4fd6])});const wheels=[mil(g,'on',1.75,0.42,0),mil(g,'ar',-1.75,0.42,0)];
   const b=textSprite(320,240,1.5);b.s.position.set(-0.6,3.1,0);g.add(b.s);truck.board=b;truck.wheels=wheels;for(const q of[1,-1]){const l=spLevha('nakliye',3.0,0.62,768,160);l.position.set(-1.05,1.03,q*1.085);l.rotation.y=q>0?0:Math.PI;g.add(l)}g.position.set(48,0,15.4);g.rotation.y=Math.PI;scene.add(g);truck.g=g}
 function drawBoard(){const x=truck.board.T.ctx;x.clearRect(0,0,320,240);rr(x,8,8,304,224,30);x.fillStyle='#fff8e6';x.fill();x.lineWidth=6;x.strokeStyle='#c98f00';x.stroke();
@@ -1172,7 +1169,8 @@ const HEDIYE=[{ic:'💵',k:1},{ic:'⚡',k:0,t:3,ad:'Turbo 3 dk'},{ic:'💰',k:2}
 const hedPara=k=>Math.round(k*(90+S.lvl*70)*starMul()/10)*10;
 const hedVar=()=>!!S.char&&(!S.hediye||S.hediye.gun!==today());
 function hedAd(h,i){if(h.buyuk)return S.decor.nazar?fmt(hedPara(h.k+3))+' para':'Nazar Ağacı';return h.ad||fmt(hedPara(h.k))}
-function hedCiz(){const n=(S.hediye?.n||0)%7,var_=hedVar(),L=$('hedList');L.innerHTML='';HEDIYE.forEach((h,i)=>{const d=document.createElement('div'),al=var_?i<n:(i<n||n===0&&S.hediye?.n>0);d.className='hk'+(h.buyuk?' b':'')+(al?' al':'')+(var_&&i===n?' bu':'');d.innerHTML='<small>'+(i+1)+'. gün</small><span></span><b></b>';d.querySelector('span').textContent=al?'✔️':h.ic;d.querySelector('b').textContent=hedAd(h,i);L.appendChild(d)});
+function hedSpCiz(){const p=SPONSOR.al('hediye'),e=$('hedSp');e.style.background=p.renk;e.style.color=p.yazi;e.children[1].textContent=p.ad;e.children[2].textContent=(p.reklam?'Reklam · ':'')+p.alt}
+function hedCiz(){hedSpCiz();const n=(S.hediye?.n||0)%7,var_=hedVar(),L=$('hedList');L.innerHTML='';HEDIYE.forEach((h,i)=>{const d=document.createElement('div'),al=var_?i<n:(i<n||n===0&&S.hediye?.n>0);d.className='hk'+(h.buyuk?' b':'')+(al?' al':'')+(var_&&i===n?' bu':'');d.innerHTML='<small>'+(i+1)+'. gün</small><span></span><b></b>';d.querySelector('span').textContent=al?'✔️':h.ic;d.querySelector('b').textContent=hedAd(h,i);L.appendChild(d)});
   const b=$('hedAl');b.disabled=!var_;b.textContent=var_?'Hediyemi al':'Yarın yine gel';$('hedNot').textContent='Her gün bir hediye. Bir gün gelemezsen kaldığın yerden devam eder.';$('hedDot').style.display=var_?'flex':'none'}
 function hedAc(){hedCiz();document.body.classList.add('panel');$('gift').classList.add('on');sfx('pick')}
 $('bGift').onclick=()=>{audioInit();closeSheets();hedAc()};
@@ -1308,7 +1306,7 @@ $('hedDot').style.display=hedVar()?'flex':'none';
 if(!cloudOk&&!SITE&&S.char)setTimeout(()=>toast('Bulut kaydına ulaşılamadı, ilerleme bu cihazda saklanıyor'),1500);
 else if(cloudOk)save(true);
 camera.position.copy(player.g.position).add(CAM_OFF);
-requestAnimationFrame(loop);setTimeout(()=>{const y=$('yuk');if(y){y.classList.add('bit');setTimeout(()=>y.remove(),450)}},300);
+requestAnimationFrame(loop);setTimeout(()=>{const y=$('yuk');if(y){y.classList.add('bit');setTimeout(()=>y.remove(),450)}},Math.max(300,2200-(Date.now()-(window.__yukT||0))));
 }
 
 // ================= DÖNGÜ =================

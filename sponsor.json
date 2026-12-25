@@ -1,7 +1,7 @@
 {
   "manav": {
-    "ad": "Komşu Manav",
-    "alt": "Dalından taze",
+    "ad": "Buraya reklam ver",
+    "alt": "Instagram: @komsukent",
     "renk": "#2f8f3a",
     "yazi": "#ffffff",
     "logo": "",
@@ -9,8 +9,8 @@
     "reklam": false
   },
   "bakkal": {
-    "ad": "Komşu Bakkal",
-    "alt": "Ne ararsan var",
+    "ad": "Buraya reklam ver",
+    "alt": "Instagram: @komsukent",
     "renk": "#1f6fc0",
     "yazi": "#ffffff",
     "logo": "",
@@ -18,8 +18,8 @@
     "reklam": false
   },
   "firin": {
-    "ad": "Komşu Fırın",
-    "alt": "Sıcacık simit",
+    "ad": "Buraya reklam ver",
+    "alt": "Instagram: @komsukent",
     "renk": "#a8431a",
     "yazi": "#fff3c9",
     "logo": "",
@@ -27,8 +27,8 @@
     "reklam": false
   },
   "kasap": {
-    "ad": "Komşu Kasap",
-    "alt": "Günlük taze",
+    "ad": "Buraya reklam ver",
+    "alt": "Instagram: @komsukent",
     "renk": "#b3261e",
     "yazi": "#ffffff",
     "logo": "",
@@ -36,8 +36,8 @@
     "reklam": false
   },
   "tatlici": {
-    "ad": "Komşu Tatlıcı",
-    "alt": "Ağzın tatlansın",
+    "ad": "Buraya reklam ver",
+    "alt": "Instagram: @komsukent",
     "renk": "#7b3fa0",
     "yazi": "#ffe9a8",
     "logo": "",
@@ -45,8 +45,8 @@
     "reklam": false
   },
   "nakliye": {
-    "ad": "Komşu Nakliyat",
-    "alt": "Eşyan bize emanet",
+    "ad": "Buraya reklam ver",
+    "alt": "Instagram: @komsukent",
     "renk": "#1f6fc0",
     "yazi": "#ffffff",
     "logo": "",
@@ -54,10 +54,28 @@
     "reklam": false
   },
   "pano": {
-    "ad": "Komşukent",
-    "alt": "Komşularınla bir şehir",
+    "ad": "Buraya reklam ver",
+    "alt": "Instagram: @komsukent",
     "renk": "#15233f",
     "yazi": "#ffd23f",
+    "logo": "",
+    "link": "",
+    "reklam": false
+  },
+  "acilis": {
+    "ad": "Buraya reklam ver",
+    "alt": "Instagram: @komsukent",
+    "renk": "#15233f",
+    "yazi": "#ffd23f",
+    "logo": "",
+    "link": "",
+    "reklam": false
+  },
+  "hediye": {
+    "ad": "Buraya reklam ver",
+    "alt": "Instagram: @komsukent",
+    "renk": "#a8431a",
+    "yazi": "#ffffff",
     "logo": "",
     "link": "",
     "reklam": false
