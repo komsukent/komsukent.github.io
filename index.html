@@ -186,7 +186,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } try { const u2 = +new URLSearchParams(location.search).get('c'), tr = JSON.parse(localStorage.getItem('kk_trip') || 'null'); if (tr && location.hash !== '#yonetim') { if (tr.st === 'out' && Date.now() > tr.until) { tr.st = 'back'; localStorage.setItem('kk_trip', JSON.stringify(tr)); c = tr.home; } else if (tr.st === 'out' && !u2) c = tr.to; else if (tr.st === 'back' && !u2) c = tr.home; } } catch (e) { } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026122402';
+const APP_V = '2026122601';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let TRIP = (() => { try { return JSON.parse(localStorage.getItem('kk_trip') || 'null'); } catch (e) { return null; } })();
@@ -200,6 +200,8 @@ const fbReady = (async () => {
   const D = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
   AU = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
   ({ goOffline, goOnline, ref, set, update, get, remove, onValue, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, push, query, limitToLast, runTransaction, serverTimestamp, off, orderByChild, equalTo } = D);
+  get = q => D.get(q).then(KKF.snap); onValue = (q, f, ...a) => D.onValue(q, s => f(KKF.snap(s)), ...a);   // küfür/isim filtresi
+  onChildAdded = (q, f, ...a) => D.onChildAdded(q, (s, p) => f(KKF.snap(s), p), ...a); onChildChanged = (q, f, ...a) => D.onChildChanged(q, (s, p) => f(KKF.snap(s), p), ...a);
   FB.A = A; FB.D = D;
   const app = A.initializeApp(COUNTRIES[C].cfg);
   db = D.getDatabase(app);
@@ -290,6 +292,63 @@ let target = null, lastSent = 0, sentX = 0, sentY = 0, task = null;
 const cam = { x: WORLD / 2, y: WORLD / 2 };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clean = s => s.replace(/^@+/, '').replace(/[^\p{L}\p{N}._ ]/gu, '').trim().slice(0, 24);
+// ================= KÜFÜR + YASAKLI İSİM FİLTRESİ =================
+// kkBadName(isim): isimde küfür / bahis / müstehcen / nefret var mı.  cleanText(yazı): sohbetteki kötü kelimeleri yıldızlar.
+const KKF = (() => {
+  const F = s => String(s).toLocaleLowerCase('tr').normalize('NFKD').replace(/i\u0307/g, 'i').replace(/[\u0300-\u036f\u200b-\u200f\u2060\ufeff]/g, '').replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c]));
+  const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', $: 's', '!': 'i' }, leet = s => s.replace(/[0134578@$!]/g, c => LEET[c]);
+  const col = s => s.replace(/(.)\1+/g, '$1');   // siiiktir → siktir
+  // bahis
+  const BET = ['bahis', 'casino', 'kasino', 'kazino', 'casibom', 'kumarhane', 'freespin', 'bonanza', 'jetbet', 'bets10', 'betsat', 'betsson', 'betboo', 'betist', 'bettilt', 'betpas', 'betpark', 'betturkey', 'betgaranti', 'bahsegel', 'youwin', 'onwin', 'superbet', 'grandpasha', 'meritking', 'meritroyal', 'cratosroyal', 'parimatch', 'mostbet', 'melbet', 'xbet', 'tipobet', 'sahabet', 'sekabet', 'jojobet', 'holigan bet', 'denemebonus', 'yatirimsartsiz', 'cevrimsiz'].map(x => x.replace(/ /g, ''));
+  const betTok = t => { const w = t.replace(/(\d+|giris|tr|com|net|resmi)+$/, ''); if (!/bet$/.test(w) || w.length < 5) return false; return !/(sohbet|muhabbet|rekabet|isabet|tibet|diyabet|eli[sz]abet|alfabet|musibet|nobet|elbet|serbet|akibet|cenabet|inabet|garabet|nisbet|necabet|mehabet|heybet|gaybet|giybet)$/.test(w); };
+  // her yerde (bitişik yazılmış olsa da) yakalananlar
+  const SUB = ['siktir', 'siktim', 'sikerim', 'sikeyim', 'sikiyim', 'sikicem', 'sikecem', 'orospu', 'orosbu', 'oruspu', 'orspu', 'yarrak', 'yarrag', 'pezevenk', 'amcik', 'amcig', 'amkoy', 'aminakoy', 'aminako', 'aminako', 'aminisik', 'ananisik', 'ananiskm', 'gotveren', 'gotunusik', 'gotlek', 'dalyarak', 'dalyarrak', 'yavsak', 'serefsiz', 'kahpe', 'fahise', 'porno', 'pornhub', 'escort', 'eskort', 'onlyfans', 'fuck', 'motherf', 'nigger', 'nigga', 'bitch', 'kokain', 'uyusturucu', 'metamfetamin', 'hitler'].concat(BET);
+  const PRE = /^(orosp|orusp|yarak|yarag|pezeven|pezo?venk|yavsag|gavat|surtuk|pustluk|kaltak|kaltag|ibne|ipne|tasak|tasag|penis|vajina|porn|sexy?$|seks(?!en)|kancik|kancig|got(un|une|unu|os|lek|ver)|sik(er|ey|ik$|ici$|tim|tir|tig|is(elim|ek|me|en)|mek|en$|in$|im$|iyim|erler))/;
+  const PREOK = /^(sikin[td]|sikil|sikis[it]|yaragi[mn]?iz|gavatepe|penisil)/;
+  const EXN = new Set(['amk', 'amq', 'amina', 'sik', 'sikik', 'yarak', 'yarrak', 'pust', 'gavat', 'ibne', 'pkk', 'ypg', 'isid', 'daes', 'feto', 'nazi', 'sex', 'xxx', 'porn', 'ananiskm', 'sktr', 'skm'].filter(x => x !== 'amina'));
+  const EXT = new Set(['amk', 'aq', 'amq', 'mk', 'mq', 'sg', 'oc', 'pic', 'pici', 'got', 'gote', 'gotu', 'ibne', 'pust', 'sikik', 'skm', 'sktr', 'skrm', 'oe', 'amina', 'aminda', 'anani', 'avradini', 'sokam', 'ananisikim', 'sex', 'xxx', 'porn', 'pkk']);
+  const tokBad = (t, ex) => { if (!t) return false; const l = leet(t), a = [t, l, col(t), col(l)]; if (a.some(x => ex.has(x))) return true; return a.some(x => PRE.test(x) && !PREOK.test(x)); };
+  const SUBC = [...new Set(SUB.flatMap(x => x === 'nigga' || x === 'nigger' ? [x] : [x, col(x)]))].filter(x => x.length > 3), SUBOK = /motosikl|bisikl|musik|klasik|besikt/g;
+  const subBad = s => { const v = [s, leet(s), col(s), col(leet(s))].map(x => x.replace(SUBOK, '')); return v.some(x => SUBC.some(b => x.includes(b))); };
+  const cN = new Map();
+  function badName(n) {
+    n = String(n ?? ''); if (n.length < 2) return false; let r = cN.get(n); if (r !== undefined) return r;
+    const f = F(n), sq = f.replace(/[^a-z0-9@$!]/g, ''), toks = f.split(/[^a-z0-9@$!]+/).filter(Boolean);
+    r = /(^|[^\p{L}])(göt|piç|oç)(?!\p{L})/u.test(n.toLocaleLowerCase('tr')) || subBad(sq) || toks.some(t => { const w = t.replace(/^\d+|\d+$/g, ''); return tokBad(t, EXN) || tokBad(w, EXN) || betTok(t) || (/amk$/.test(w) && w.length > 3); }) || EXN.has(sq) || (toks.length > 2 && toks.every(t => t.length === 1) && tokBad(sq, EXN)) || betTok(sq);
+    if (r && /^[^\p{L}]*sık[^\p{L}]*$/u.test(n.toLocaleLowerCase('tr'))) r = false;
+    if (cN.size > 20000) cN.clear(); cN.set(n, r); return r;
+  }
+  function wordBad(w) {
+    const lo = w.toLocaleLowerCase('tr'), f = F(w);
+    if (/^s[ıi]kt[ıi]r/.test(lo)) return true;
+    if (/^sık/.test(lo)) return false;                 // sık sık, sıkıldım, sıkıcı
+    if (w === 'Amina') return false;                 // gerçek bir isim
+    if (/^am[ıi]na(k|g|$|s[ıi]k)/.test(lo)) return true;
+    if (f === 'sik' || tokBad(f, EXT) || subBad(f) || (betTok(f))) return true;
+    return /amk$/.test(f) && f.length > 3 && !/[aeiou]{2}amk$/.test(f);
+  }
+  const cT = new Map();
+  function text(t) {
+    t = String(t ?? ''); if (t.length < 2) return t; let r = cT.get(t); if (r !== undefined) return r;
+    r = t.replace(/(?<![\p{L}\p{N}])[\p{L}\p{N}](?:[\s.,\-_*'’]+[\p{L}\p{N}](?![\p{L}\p{N}])){2,}/gu, m => { const j = m.replace(/[^\p{L}\p{N}]/gu, ''), f = F(j); return EXT.has(f) || subBad(f) || PRE.test(f) && !PREOK.test(f) ? '*'.repeat(m.length) : m; })   // a m k, s.i.k.t.i.r
+      .replace(/[\p{L}\p{N}@$]+(?:[._\-*!][\p{L}\p{N}@$]+)*/gu, m => { if (/[._\-*!]/.test(m)) { const f = F(m).replace(/[^a-z0-9@$]/g, ''); if (subBad(f) || EXT.has(f)) return '*'.repeat(m.length); } return m.replace(/[\p{L}\p{N}@$]+/gu, w => wordBad(w) ? '*'.repeat(w.length) : w); });
+    if (cT.size > 5000) cT.clear(); cT.set(t, r); return r;
+  }
+  const html = h => String(h).replace(/(<[^>]*>|&[a-z#0-9]+;)|([^<&]+)/gi, (m, tag, tx) => tag ? tag : text(tx));   // etiketlere dokunma
+  const alt = n => { let h = 7; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'Komşu' + (1000 + h % 9000); };
+  const name = n => typeof n === 'string' && badName(n) ? alt(n) : n;
+  // veritabanından gelen her ad ve yazı ekrana düşmeden temizlenir (kayıtlara dokunmaz)
+  const NM = { name: 1, n: 1, cn: 1, shop: 1, on: 1, byN: 1, fl: 1, by: 1, ow: 1, title: 1 }, TX = { m: 1, msg: 1, q: 1, bio: 1, note: 1, pin: 1, text: 1, b: 1, ti: 1, vaat: 1 }, MP = { members: 1, reqs: 1, friends: 1 };
+  function deep(v, k, d) {
+    if (typeof v === 'string') { if (v.length < 2 || v.length > 4000) return v; if (k === 'shop') return badName(v) ? 'Dükkân' : v; if (NM[k]) return v.includes('<') ? html(v) : name(v); if (k === 'h') return /[<&]/.test(v) ? html(v) : text(v); if (TX[k]) return text(v); return v; }
+    if (!v || typeof v !== 'object' || d > 7) return v;
+    let o = v; for (const q in v) { const a = v[q], b = deep(a, MP[k] ? 'name' : q, d + 1); if (b !== a) { if (o === v) o = Array.isArray(v) ? v.slice() : Object.assign({}, v); o[q] = b; } }
+    return o;
+  }
+  const snap = s => { if (!s || typeof s.val !== 'function') return s; let done = false, val; return new Proxy(s, { get(t, p) { if (p === 'val') return () => { if (!done) { val = t.val(); try { val = deep(val, t.key, 0); } catch (e) { } done = true; } return val; }; const x = t[p]; return typeof x === 'function' ? x.bind(t) : x; } }); };
+  return { badName, text, html, name, deep, snap };
+})();
+const kkBadName = n => KKF.badName(n);
 const now = () => Date.now();
 const MK = () => new Date().toISOString().slice(0, 7);
 const zoneOf = (x, y) => Math.max(0, Math.min(NZ - 1, Math.floor(x / ZS))) + '_' + Math.max(0, Math.min(NZ - 1, Math.floor(y / ZS)));
@@ -392,6 +451,11 @@ async function enter2(mode) {
       if (bad(name)) throw { message: 'Bu isim kullanılamaz 🙅 Kendi Instagram ya da TikTok kullanıcı adını yaz' };
     }
     if (!isAdm) { try { const cn = (await get(ref(db, 'players/' + myId + '/cn'))).val(); if (typeof cn === 'string' && cn.length >= 2) name = cn; } catch (e) { } }
+    if (!isAdm && kkBadName(name)) {   // uygunsuz isim: yeni gelen giremez, eski hesabın adı değiştirilir (hesap kaybolmaz)
+      const had = isG || (await get(ref(db, 'players/' + myId + '/name')).catch(() => null))?.exists();
+      if (!had) throw { message: 'Bu isim uygun değil 🙅 Küfür, bahis ya da uygunsuz kelime olmayan bir isim yaz' };
+      name = 'Komşu' + U.uid.slice(-4); setTimeout(() => toast('🙅 İsmin uygun olmadığı için <b>' + esc(name) + '</b> yapıldı. Belediyeden yeni bir isim alabilirsin', 8000), 4000);
+    }
     if (name.length < 2) throw { message: 'Kullanıcı adını yaz' };
     let nk = keyOf(name);
     let nr = await runTransaction(ref(db, 'names/' + nk), cur => (cur && cur !== myId) ? undefined : myId).catch(() => null);
@@ -714,11 +778,7 @@ async function kickAll() {
 }
 const RESERVED = ['komsukent', 'komsu_kent', 'komsukentoyun', 'yonetici', 'yonetim', 'admin', 'moderator', 'belediyebaskani', 'anthropic', 'claude'];
 const fold = w => w.replace(/[çğıöşü]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c]));
-const BAD = new Set(['amk', 'aq', 'amq', 'amq', 'mk', 'sg', 'oc', 'pic', 'got', 'ibne', 'kahpe', 'gavat', 'surtuk', 'pust', 'yarak', 'yarrak', 'amcik', 'tasak', 'orospu', 'pezevenk', 'yavsak', 'serefsiz', 'sik', 'siktir', 'sikerim', 'sikim', 'sokam', 'amina', 'anani', 'avradini', 'dalyarak', 'ananiskm', 'skm', 'sktr', 'oe']);
-const BADP = ['sik', 'siktir', 'orosp', 'yarra', 'pezeven', 'amına', 'amina', 'yavşa', 'yavsa', 'şerefsi', 'serefsi', 'dalyara', 'ibne', 'kahpe', 'amcık', 'gavatl'];
-function cleanText(t) {
-  return t.replace(/[\p{L}\p{N}]+/gu, w => { const n = w.toLocaleLowerCase('tr'); return (BAD.has(fold(n)) || BADP.some(p => n.startsWith(p))) ? '*'.repeat(w.length) : w; });
-}
+const cleanText = t => KKF.text(t);
 function sendMsg(txt) {
   const mega = sendMsg.mega; sendMsg.mega = 0;
   let t = (typeof txt === 'string' ? txt : msgIn.value).trim().slice(0, 60); if (!t) return;
@@ -973,7 +1033,7 @@ function avmMenu(ti) {
 }
 function avmBuy(i) {
   modal('🏬 AVM dükkanı aç', ['Giyim', 'Yemek', 'Teknoloji'].map(cat => ({ label: { Giyim: '👗', Yemek: '🍔', Teknoloji: '📱' }[cat] + ' ' + cat, fn: async () => {
-    const n = clean(document.getElementById('avmname').value || ''); if (n.length < 2) { toast('Dükkan adını yaz'); return; }
+    const n = clean(document.getElementById('avmname').value || ''); if (n.length < 2) { toast('Dükkan adını yaz'); return; } if (kkBadName(n) || cleanText(n) !== n) { toast('Bu dükkan adı uygun değil 🙅'); return; }
     if (ME.money < 4000) { toast('Para yetmiyor'); return; }
     const r = await runTransaction(ref(db, 'avm2/' + i), c => c ? undefined : { id: myId, owner: ME.name, name: n, cat }).catch(() => null);
     if (!r || !r.committed) { toast('Bu dükkan alınmış 😬'); return; }
@@ -1278,7 +1338,7 @@ function plotMenu(p) {
   ], `<p>${ME.home ? 'Zaten bir evin var. ' : ''}${myShops() ? `${myShops()} dükkanın var, her yeni dükkan bir öncekinin 2 katı.` : ''} Ayda en fazla 1 dükkan açılabilir. Paran: ${Math.floor(ME.money)} 💰</p>`);
 }
 function shopNameMenu(p) {
-  modal('🏪 Dükkanın adı ne olsun?', Object.keys(SHOPTYPES).map(ty => ({ label: `${SHOPTYPES[ty]} ${ty}`, fn: () => { const n = clean(document.getElementById('shopname').value || ''); if (n.length < 2) { toast('Dükkan adını yaz'); return; } buyPlot(p, 'dukkan', n, ty); } })),
+  modal('🏪 Dükkanın adı ne olsun?', Object.keys(SHOPTYPES).map(ty => ({ label: `${SHOPTYPES[ty]} ${ty}`, fn: () => { const n = clean(document.getElementById('shopname').value || ''); if (n.length < 2) { toast('Dükkan adını yaz'); return; } if (kkBadName(n) || cleanText(n) !== n) { toast('Bu dükkan adı uygun değil 🙅'); return; } buyPlot(p, 'dukkan', n, ty); } })),
     `<input id="shopname" maxlength="20" placeholder="ör. Azra Market"><p style="margin-top:10px">Dükkan türünü seç:</p>`);
 }
 async function buyPlot(p, type, shop, shopType) {
@@ -3025,6 +3085,7 @@ function adminCountryHTML() {
   <button id="aVid" style="background:#d35400;margin:4px 0">🎬 Video için isim listesi</button>
   <button id="aGReq" style="background:#2874a6;margin:4px 0">🧳 Göç paketi talepleri</button>
   <button id="aGTz" style="background:#b9770e;margin:4px 0">🎁 Göç tazminatı dağıt</button>
+  <button id="aBadN" style="background:#c0392b;margin:4px 0">🧹 Uygunsuz isimler (küfür, bahis)</button>
   <button id="aOrph" style="background:#6e2c00;margin:4px 0">🏚 Sahipsiz mülkler (silinen / göç eden hesaplar)</button>
   <button id="aFix" style="background:#1e8449;margin:4px 0">🛠 Göç tamiri (geride kalanları yeni ülkesine gönder)</button>
   <h3>🎬 Video araçları</h3>
@@ -3040,6 +3101,7 @@ function adminCountryWire(el) {
   const bk = el.querySelector('#aBack'); if (bk) bk.onclick = backMenu;
   const ls = el.querySelector('#aLost'); if (ls) ls.onclick = lostPkgMenu;
   const lh = el.querySelector('#aHere'); if (lh) lh.onclick = herePkgMenu;
+  const bn = el.querySelector('#aBadN'); if (bn) bn.onclick = kkNameScan;
   const oh = el.querySelector('#aOrph'); if (oh) oh.onclick = orphMenu;
   const gq = el.querySelector('#aGReq'); if (gq) gq.onclick = gocReqAdmin;
   const gz = el.querySelector('#aGz'); if (gz) gz.onclick = gzAdmin;
@@ -8808,7 +8870,7 @@ async function renameCard() {
   const nn = clean(v), nk = nameKey(nn), ok = nameKey(ME.name);
   if (nn.length < 2) return toast('En az 2 harf yazmalısın');
   if (nn === ME.name) return toast('Bu zaten senin adın 🙂');
-  if (!admins[myId] && RESERVED.some(r => nk.replace(/_/g, '').includes(r))) return toast('Bu isim kullanılamaz 🙅');
+  if (!admins[myId] && (kkBadName(nn) || RESERVED.some(r => nk.replace(/_/g, '').includes(r)))) return toast('Bu isim kullanılamaz 🙅');
   if (nk !== ok) {
     const r = await runTransaction(ref(db, 'names/' + nk), cur => (cur && cur !== myId) ? undefined : myId).catch(() => null);
     if (!r || !r.committed) return toast(`"${esc(nn)}" başka bir oyuncuya ait 😕 Başka bir isim dene`);
@@ -12566,6 +12628,33 @@ async function bankMergeTo(D, uid, b) {
   if (!cur.v && b.v) ['v', 'vt', 'vd', 'vr'].forEach(k => o[k] = b[k] ?? null);
   for (const k in o) if (o[k] === undefined) o[k] = null;
   await update(r, o);
+}
+// yönetim: uygunsuz isimleri listele, değiştir, yasakla
+async function kkNameScan() {
+  toast('🧹 İsimler taranıyor…', 1500);
+  const raw = async p => (await FB.D.get(ref(db, p))).val() || {}, P = await raw('players').catch(() => null), PL = await raw('plots2').catch(() => ({}));
+  if (!P) return alert('Oyuncular okunamadı, tekrar dene');
+  const L = Object.entries(P).filter(([, o]) => o && typeof o.name === 'string' && KKF.badName(o.name)), SH = Object.entries(PL).filter(([, o]) => o && typeof o.shop === 'string' && KKF.badName(o.shop));
+  const fix = async ([id, o]) => {
+    const nn = 'Komşu' + id.slice(-4), nk = nameKey(nn), u = { ['players/' + id + '/name']: nn, ['players/' + id + '/cn']: nn, ['players/' + id + '/nk']: nk, ['names/' + nk]: id };
+    for (const k in PL) if (PL[k] && PL[k].id === id) u['plots2/' + k + '/name'] = nn;
+    for (const k in u) await set(ref(db, k), u[k]);
+    if (o.nk && o.nk !== nk) await remove(ref(db, 'names/' + o.nk)).catch(() => { });
+    if (others[id]) await update(ref(db, 'online/' + id), { name: nn }).catch(() => { });
+  };
+  const ban = async ([id, o]) => { await set(ref(db, 'bans/' + id), { name: o.name, t: now() }); if (others[id]) await update(ref(db, 'online/' + id), { kick: now() }).catch(() => { }); modLog('kalıcı yasak (isim)', id, o.name); };
+  if (!L.length && !SH.length) return modal('🧹 Uygunsuz isimler', [], '<p>Uygunsuz isim yok, şehir temiz 👍</p>');
+  const items = [];
+  if (L.length + SH.length > 1) items.push({ label: `✏️ Hepsinin adını düzelt (${L.length + SH.length})`, cls: 'blue', fn: async () => {
+    let ok = 0, er = 0; for (const e of L) { try { await fix(e); ok++; } catch (x) { er++; } }
+    for (const [k] of SH) { try { await set(ref(db, 'plots2/' + k + '/shop'), 'Dükkân'); ok++; } catch (x) { er++; } }
+    closeModal(); alert(`✅ ${ok} isim düzeltildi${er ? ` • ⚠️ ${er} tanesi olmadı` : ''}`);
+  } });
+  for (const e of L.slice(0, 60)) items.push({ label: `👤 ${esc(e[1].name)}`, right: 'Seç', fn: () => modal(`👤 ${esc(e[1].name)}`, [
+    { label: `✏️ Adını “Komşu${esc(e[0].slice(-4))}” yap`, cls: 'blue', fn: () => fix(e).then(() => { toast('✅ Adı değişti'); kkNameScan(); }).catch(() => toast('Olmadı, tekrar dene')) },
+    { label: '⛔ Kalıcı yasakla', fn: () => ban(e).then(() => fix(e)).then(() => { toast('⛔ Yasaklandı'); kkNameScan(); }).catch(() => toast('Olmadı, tekrar dene')) } ]) });
+  for (const [k, o] of SH.slice(0, 30)) items.push({ label: `🏪 ${esc(o.shop)}`, right: 'Düzelt', fn: () => set(ref(db, 'plots2/' + k + '/shop'), 'Dükkân').then(() => { toast('✅ Dükkân adı düzeldi'); kkNameScan(); }).catch(() => toast('Olmadı')) });
+  modal('🧹 Uygunsuz isimler', items, `<p>Oyuncular bu isimleri zaten göremez, yerine “Komşu1234” görünür. Buradan kalıcı olarak değiştirebilir ya da hesabı yasaklayabilirsin.</p>`);
 }
 async function herePkgMenu() {
   toast('📦 Paketler aranıyor…', 1500);
