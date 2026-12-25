@@ -186,7 +186,7 @@ const COUNTRIES = {
 let FULL1 = true; try { FULL1 = localStorage.getItem('kk_full1') !== '0'; } catch (e) { }   // Komşukent dolu mu: yönetici panelden açar/kapatır (pub/full1)
 const C = (() => { let c = 0; try { const u = +new URLSearchParams(location.search).get('c'), st = +localStorage.getItem('kk_c'), known = !!(localStorage.getItem('kk_me') || localStorage.getItem('kk_id')); c = u || (known ? st : 0) || (FULL1 ? 2 + Math.floor(Math.random() * 2) : 1); } catch (e) { c = 1; } try { const u2 = +new URLSearchParams(location.search).get('c'), tr = JSON.parse(localStorage.getItem('kk_trip') || 'null'); if (tr && location.hash !== '#yonetim') { if (tr.st === 'out' && Date.now() > tr.until) { tr.st = 'back'; localStorage.setItem('kk_trip', JSON.stringify(tr)); c = tr.home; } else if (tr.st === 'out' && !u2) c = tr.to; else if (tr.st === 'back' && !u2) c = tr.home; } } catch (e) { } if (!COUNTRIES[c] || !COUNTRIES[c].cfg) c = 1; try { localStorage.setItem('kk_c', String(c)); } catch (e) { } return c; })();
 const FB = {};
-const APP_V = '2026122601';
+const APP_V = '2026122602';
 let CAP = 0;   // bump on every upload (yyyymmddNN)
 const ADMIN = location.hash === '#yonetim';
 let TRIP = (() => { try { return JSON.parse(localStorage.getItem('kk_trip') || 'null'); } catch (e) { return null; } })();
@@ -3085,7 +3085,7 @@ function adminCountryHTML() {
   <button id="aVid" style="background:#d35400;margin:4px 0">🎬 Video için isim listesi</button>
   <button id="aGReq" style="background:#2874a6;margin:4px 0">🧳 Göç paketi talepleri</button>
   <button id="aGTz" style="background:#b9770e;margin:4px 0">🎁 Göç tazminatı dağıt</button>
-  <button id="aBadN" style="background:#c0392b;margin:4px 0">🧹 Uygunsuz isimler (küfür, bahis)</button>
+  <button id="aBadN" style="background:#c0392b;margin:4px 0">🧹 Uygunsuz isimler (3 ülke)</button>
   <button id="aOrph" style="background:#6e2c00;margin:4px 0">🏚 Sahipsiz mülkler (silinen / göç eden hesaplar)</button>
   <button id="aFix" style="background:#1e8449;margin:4px 0">🛠 Göç tamiri (geride kalanları yeni ülkesine gönder)</button>
   <h3>🎬 Video araçları</h3>
@@ -12631,30 +12631,42 @@ async function bankMergeTo(D, uid, b) {
 }
 // yönetim: uygunsuz isimleri listele, değiştir, yasakla
 async function kkNameScan() {
-  toast('🧹 İsimler taranıyor…', 1500);
-  const raw = async p => (await FB.D.get(ref(db, p))).val() || {}, P = await raw('players').catch(() => null), PL = await raw('plots2').catch(() => ({}));
-  if (!P) return alert('Oyuncular okunamadı, tekrar dene');
-  const L = Object.entries(P).filter(([, o]) => o && typeof o.name === 'string' && KKF.badName(o.name)), SH = Object.entries(PL).filter(([, o]) => o && typeof o.shop === 'string' && KKF.badName(o.shop));
-  const fix = async ([id, o]) => {
+  toast('🧹 Bütün ülkelerde isimler taranıyor…', 2000);
+  const cs = Object.keys(COUNTRIES).map(Number).filter(ctryOn).sort((a, b) => (b === C) - (a === C)), D = c => c === C ? db : DBS[c] && DBS[c].db, F = c => `${COUNTRIES[c].f} ${esc(ctryName(c))}`;
+  const R = await Promise.all(cs.map(async c => {   // ham kayıtlar: filtre uygulanmadan gerçek isimler
+    const d = D(c); if (!d) return { c, off: 1 };
+    try {
+      const raw = async p => (await FB.D.get(ref(d, p))).val() || {}, [P, PL] = await Promise.all([raw('players'), raw('plots2')]);
+      return { c, d, PL, L: Object.entries(P).filter(([, o]) => o && typeof o.name === 'string' && KKF.badName(o.name)), SH: Object.entries(PL).filter(([, o]) => o && typeof o.shop === 'string' && KKF.badName(o.shop)) };
+    } catch (e) { return { c, err: 1 }; }
+  }));
+  const online = async (r, id, v) => { if ((await FB.D.get(ref(r.d, 'online/' + id)).catch(() => null))?.exists()) await update(ref(r.d, 'online/' + id), v).catch(() => { }); };
+  const fix = async (r, [id, o]) => {
     const nn = 'Komşu' + id.slice(-4), nk = nameKey(nn), u = { ['players/' + id + '/name']: nn, ['players/' + id + '/cn']: nn, ['players/' + id + '/nk']: nk, ['names/' + nk]: id };
-    for (const k in PL) if (PL[k] && PL[k].id === id) u['plots2/' + k + '/name'] = nn;
-    for (const k in u) await set(ref(db, k), u[k]);
-    if (o.nk && o.nk !== nk) await remove(ref(db, 'names/' + o.nk)).catch(() => { });
-    if (others[id]) await update(ref(db, 'online/' + id), { name: nn }).catch(() => { });
+    for (const k in r.PL) if (r.PL[k] && r.PL[k].id === id) u['plots2/' + k + '/name'] = nn;
+    for (const k in u) await set(ref(r.d, k), u[k]);
+    if (o.nk && o.nk !== nk) await remove(ref(r.d, 'names/' + o.nk)).catch(() => { });
+    await online(r, id, { name: nn });
   };
-  const ban = async ([id, o]) => { await set(ref(db, 'bans/' + id), { name: o.name, t: now() }); if (others[id]) await update(ref(db, 'online/' + id), { kick: now() }).catch(() => { }); modLog('kalıcı yasak (isim)', id, o.name); };
-  if (!L.length && !SH.length) return modal('🧹 Uygunsuz isimler', [], '<p>Uygunsuz isim yok, şehir temiz 👍</p>');
-  const items = [];
-  if (L.length + SH.length > 1) items.push({ label: `✏️ Hepsinin adını düzelt (${L.length + SH.length})`, cls: 'blue', fn: async () => {
-    let ok = 0, er = 0; for (const e of L) { try { await fix(e); ok++; } catch (x) { er++; } }
-    for (const [k] of SH) { try { await set(ref(db, 'plots2/' + k + '/shop'), 'Dükkân'); ok++; } catch (x) { er++; } }
-    closeModal(); alert(`✅ ${ok} isim düzeltildi${er ? ` • ⚠️ ${er} tanesi olmadı` : ''}`);
+  const ban = async (r, [id, o]) => { await set(ref(r.d, 'bans/' + id), { name: o.name, t: now() }); await online(r, id, { kick: now() }); push(ref(r.d, 'modlog'), { by: 'Yönetici', act: 'kalıcı yasak (isim)', target: o.name, t: now() }).catch(() => { }); };
+  const shop = (r, k) => set(ref(r.d, 'plots2/' + k + '/shop'), 'Dükkân'), bad = () => toast('Olmadı, tekrar dene');
+  const items = [], ok = R.filter(r => r.L), n = ok.reduce((a, r) => a + r.L.length + r.SH.length, 0);
+  for (const r of R) {
+    if (r.off) items.push({ label: `🔌 ${F(r.c)}: bağlan ve tara`, right: 'Bağlan', fn: () => connectCountry(r.c, true).then(() => { try { adminUI(); } catch (e) { } kkNameScan(); }).catch(e => { if (e && e.code !== 'auth/cancelled-popup-request' && e.code !== 'auth/popup-closed-by-user') alert(e.message || e.code || e); }) });
+    if (r.err) items.push({ label: `⚠️ ${F(r.c)} okunamadı`, right: 'Tekrar', fn: () => kkNameScan() });
+  }
+  if (n > 1) items.push({ label: `✏️ Hepsinin adını düzelt (${n})`, cls: 'blue', fn: async () => {
+    let g = 0, er = 0; toast('✏️ Düzeltiliyor…', 3000);
+    for (const r of ok) { for (const e of r.L) { try { await fix(r, e); g++; } catch (x) { er++; } } for (const [k] of r.SH) { try { await shop(r, k); g++; } catch (x) { er++; } } }
+    closeModal(); alert(`✅ ${g} isim düzeltildi${er ? ` • ⚠️ ${er} tanesi olmadı` : ''}`);
   } });
-  for (const e of L.slice(0, 60)) items.push({ label: `👤 ${esc(e[1].name)}`, right: 'Seç', fn: () => modal(`👤 ${esc(e[1].name)}`, [
-    { label: `✏️ Adını “Komşu${esc(e[0].slice(-4))}” yap`, cls: 'blue', fn: () => fix(e).then(() => { toast('✅ Adı değişti'); kkNameScan(); }).catch(() => toast('Olmadı, tekrar dene')) },
-    { label: '⛔ Kalıcı yasakla', fn: () => ban(e).then(() => fix(e)).then(() => { toast('⛔ Yasaklandı'); kkNameScan(); }).catch(() => toast('Olmadı, tekrar dene')) } ]) });
-  for (const [k, o] of SH.slice(0, 30)) items.push({ label: `🏪 ${esc(o.shop)}`, right: 'Düzelt', fn: () => set(ref(db, 'plots2/' + k + '/shop'), 'Dükkân').then(() => { toast('✅ Dükkân adı düzeldi'); kkNameScan(); }).catch(() => toast('Olmadı')) });
-  modal('🧹 Uygunsuz isimler', items, `<p>Oyuncular bu isimleri zaten göremez, yerine “Komşu1234” görünür. Buradan kalıcı olarak değiştirebilir ya da hesabı yasaklayabilirsin.</p>`);
+  for (const r of ok) {
+    for (const e of r.L.slice(0, 60)) items.push({ label: `${COUNTRIES[r.c].f} 👤 ${esc(e[1].name)}`, right: 'Seç', fn: () => modal(`👤 ${esc(e[1].name)}`, [
+      { label: `✏️ Adını “Komşu${esc(e[0].slice(-4))}” yap`, cls: 'blue', fn: () => fix(r, e).then(() => { toast('✅ Adı değişti'); kkNameScan(); }).catch(bad) },
+      { label: '⛔ Kalıcı yasakla', fn: () => ban(r, e).then(() => fix(r, e)).then(() => { toast('⛔ Yasaklandı'); kkNameScan(); }).catch(bad) } ], `<p>${F(r.c)}</p>`) });
+    for (const [k, o] of r.SH.slice(0, 30)) items.push({ label: `${COUNTRIES[r.c].f} 🏪 ${esc(o.shop)}`, right: 'Düzelt', fn: () => shop(r, k).then(() => { toast('✅ Dükkân adı düzeldi'); kkNameScan(); }).catch(bad) });
+  }
+  modal('🧹 Uygunsuz isimler', items, `<p>${R.map(r => `${F(r.c)}: <b>${r.off ? 'bağlı değil' : r.err ? 'okunamadı' : r.L.length + r.SH.length || 'temiz 👍'}</b>`).join('<br>')}</p><p>Oyuncular bu isimleri zaten göremez, yerine “Komşu1234” görünür. Buradan kalıcı olarak değiştirebilir ya da hesabı yasaklayabilirsin.</p>`);
 }
 async function herePkgMenu() {
   toast('📦 Paketler aranıyor…', 1500);
