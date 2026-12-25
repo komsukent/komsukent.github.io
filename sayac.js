@@ -1,6 +1,6 @@
 /* Oyunlara kaç kişi giriyor: sadece sayı tutar. İsim, IP ya da kişiyi belli eden bir şey kaydetmez. */
 (function(){try{
-var o=(document.currentScript||{}).dataset;o=o&&o.oyun;if(!o||(location.hostname!=='komsukent.github.io'&&!window.__SAYAC))return;
+var o=(document.currentScript||{}).dataset;o=o&&o.oyun;if(!o||location.hash==='#yonetim'||(location.hostname!=='komsukent.github.io'&&!window.__SAYAC))return;
 var U=window.__SAYAC||'https://komsukent-default-rtdb.europe-west1.firebasedatabase.app',A='sayac_'+o,n=Date.now(),t=new Date(n+108e5).toISOString(),g=t.slice(0,10),s={};
 try{s=JSON.parse(localStorage.getItem(A))||{}}catch(e){}
 if(s.t&&n-s.t<18e5&&s.g===g)return;               /* yarım saat içinde tekrar açmak yeni giriş sayılmaz */
