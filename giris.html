@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
 <title>Komşukent Oyunları</title>
-<meta name="description" content="Ne oynamak istersin? Komşukent şehir oyunu, Düzenli Oda veya Çiftlik Ustası.">
+<meta name="description" content="Ne oynamak istersin? Komşukent şehir oyunu, Düzenli Oda, Çiftlik Ustası veya Doğra Bakalım.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#15233f">
 <link rel="icon" href="icon-192.png">
@@ -12,14 +12,14 @@
 body{margin:0;min-height:100dvh;background:#15233f;color:#fff;font:800 18px/1.2 Baloo,ui-rounded,system-ui,sans-serif;display:flex;flex-direction:column;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
 h1{font-size:clamp(27px,8vw,42px);line-height:1.05;margin:2px 0;text-align:center}
 main{flex:1;display:flex;flex-direction:column;gap:14px;width:100%;max-width:1000px;margin:auto}
-a{position:relative;flex:1;min-height:185px;border-radius:26px;overflow:hidden;color:#fff;text-decoration:none;display:flex;flex-direction:column;justify-content:flex-end;transition:transform .15s}
+a{position:relative;flex:1;min-height:165px;border-radius:26px;overflow:hidden;color:#fff;text-decoration:none;display:flex;flex-direction:column;justify-content:flex-end;transition:transform .15s}
 a:active{transform:scale(.98)}a:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 div{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px 14px 18px}
 .k div{background:#1e6fd0}.d div{background:#d9622b}
 b{display:block;font-size:clamp(25px,7vw,34px);line-height:1}small{font-size:16px;line-height:1.2;display:block;margin-top:3px}
-i{font-style:normal;flex:none;background:#fff;font-size:20px;padding:11px 22px;border-radius:26px}.k i{color:#14549f}.d i{color:#a8431a}.c div{background:#2f7d32}.c i{color:#256428}.y{position:absolute;z-index:1;left:14px;top:14px;background:#ffd23f;color:#472012;border-radius:16px;padding:4px 14px}
-@media(min-width:760px){main{flex-direction:row;max-height:620px}}
+i{font-style:normal;flex:none;background:#fff;font-size:20px;padding:11px 22px;border-radius:26px}.k i{color:#14549f}.d i{color:#a8431a}.b div{background:#1b7a6e}.b i{color:#14655b}.c div{background:#2f7d32}.c i{color:#256428}.y{position:absolute;z-index:1;left:14px;top:14px;background:#ffd23f;color:#472012;border-radius:16px;padding:4px 14px}
+@media(min-width:760px){main{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;max-height:760px}}
 @media(prefers-reduced-motion:reduce){a{transition:none}}
 </style></head><body>
 <h1>Ne oynamak istersin?</h1>
@@ -27,6 +27,7 @@ i{font-style:normal;flex:none;background:#fff;font-size:20px;padding:11px 22px;b
 <a class="k" id="kk" href="index.html?oyun=komsukent"><img src="komsukent-kapak.jpg" alt=""><div><span><b>Komşukent</b><small>Ev al, iş kur, şehirde yaşa</small></span><i>Oyna</i></div></a>
 <a class="d" href="duzenli-oda/"><img src="duzenli-oda/kapak.jpg" alt=""><div><span><b>Düzenli Oda</b><small>Dağınık odayı topla</small></span><i>Oyna</i></div></a>
 <a class="c" href="ciftlik-ustasi/"><img src="ciftlik-ustasi/kapak.jpg" alt=""><span class="y">Yeni</span><div><span><b>Çiftlik Ustası</b><small>Hayvan besle, üret, sat</small></span><i>Oyna</i></div></a>
+<a class="b" href="dogra-bakalim/"><img src="dogra-bakalim/kapak.jpg" alt=""><span class="y">Yeni</span><div><span><b>Doğra Bakalım</b><small>Kes, tencereye düşür</small></span><i>Oyna</i></div></a>
 </main>
 <script>
 // Linkteki ek bilgiler (reklam/takip kodları) Komşukent'e aynen taşınır

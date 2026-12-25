@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<title>Oyun Sayacı</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#15233f">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#15233f;color:#fff;font:600 16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:calc(18px + env(safe-area-inset-top)) 14px 40px}
+main{max-width:980px;margin:0 auto}h1{font-size:27px;margin:0;line-height:1.15}#z{color:#b9c8e6;font-size:14px;margin:4px 0 16px}
+.o{background:#fff;color:#1b2740;border-radius:20px;padding:16px;margin:0 0 14px}.o h2{margin:0 0 10px;font-size:20px}
+.b{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end;margin-bottom:12px}.b div{min-width:0}.b b{display:block;font-size:26px;line-height:1.05;font-variant-numeric:tabular-nums}.b .a b{font-size:46px;color:#1f6fc0}.b span{font-size:13.5px;color:#55627d}
+.g{display:flex;align-items:flex-end;gap:4px;height:92px;border-bottom:2px solid #d5dcea}.g i{flex:1;min-width:0;background:#9cc3ec;border-radius:5px 5px 0 0;position:relative;min-height:2px}.g i.s{background:#1f6fc0}.g i em{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);font:700 11.5px system-ui;color:#3a4763}
+.t{display:flex;gap:4px;font-size:11.5px;color:#55627d;margin-top:3px}.t span{flex:1;text-align:center;min-width:0;white-space:nowrap}
+.n{font-size:13.5px;color:#55627d;margin:10px 0 0}#kur{background:#fff1c9;color:#3d2c00;border-radius:20px;padding:16px;margin-bottom:14px}#kur h2{margin:0 0 6px;font-size:20px}#kur ol{padding-left:22px;margin:8px 0}pre{background:#2b2416;color:#ffe9a8;border-radius:12px;padding:12px;font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;margin:10px 0}
+button{border:0;border-radius:14px;background:#2f7d32;color:#fff;font:800 17px system-ui;padding:14px 20px;cursor:pointer}#bilgi{color:#b9c8e6;font-size:14px}[hidden]{display:none!important}
+@media(min-width:760px){#l{display:grid;grid-template-columns:1fr 1fr;gap:14px}.o{margin:0}}
+</style></head><body><main>
+<h1>Oyunlara kaç kişi giriyor?</h1><div id="z" role="status">Yükleniyor…</div>
+<section id="kur" hidden><h2>Sayaç için bir ayar kaldı</h2><p>Firebase henüz sayı yazmaya izin vermiyor. Bir kere şunu yap:</p>
+<ol><li>console.firebase.google.com adresinde <b>komsukent</b> projesini aç.</li><li>Soldan <b>Realtime Database</b>, üstten <b>Kurallar (Rules)</b> sekmesine gir.</li><li>En üstteki <b>"rules": {</b> satırının hemen altına boş satır aç, aşağıdaki yazıyı yapıştır. Oradaki hiçbir şeyi silme.</li><li><b>Yayınla (Publish)</b> düğmesine bas, sonra bu sayfayı yenile.</li></ol>
+<pre id="k">"sayac": {
+  ".read": true,
+  "$oyun": { "$gun": { "$alan": {
+    ".write": "$oyun.matches(/^[a-z]{3,12}$/) &amp;&amp; $gun.matches(/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/) &amp;&amp; $alan.matches(/^(g|k|y|s[0-9]{2})$/) &amp;&amp; newData.isNumber() &amp;&amp; newData.val() === (data.exists() ? data.val() : 0) + 1"
+  } } }
+},</pre><button id="kp">Yazıyı kopyala</button></section>
+<div id="l"></div>
+<p id="bilgi"><b>Kişi:</b> o gün oyunu açan farklı telefon ya da tarayıcı. Aynı kişi hem Instagram içinden hem Chrome’dan girerse 2 sayılır. <b>Giriş:</b> oyunun kaç kere açıldığı; yarım saat içinde tekrar açmak sayılmaz. İnternetsiz oynayanlar sayılmaz. İsim ya da kişisel bilgi tutulmaz.</p>
+</main><script>
+var U=window.__SAYAC||'https://komsukent-default-rtdb.europe-west1.firebasedatabase.app',AD={ciftlik:'🐄 Çiftlik Ustası',duzenli:'🧸 Düzenli Oda',dogra:'🍉 Doğra Bakalım',sahil:'🏖️ Sahil Kaçışı'},SIRA=['ciftlik','duzenli','dogra'],$=function(i){return document.getElementById(i)},f=function(n){return n.toLocaleString('tr-TR')};
+function gun(k){return new Date(Date.now()+108e5-k*864e5).toISOString().slice(0,10)}
+function kut(c,b,s){var d=document.createElement('div');d.className=c;d.innerHTML='<b></b><span></span>';d.children[0].textContent=f(b);d.children[1].textContent=s;return d}
+function ciz(j){var L=$('l');L.textContent='';SIRA.concat(Object.keys(j).filter(function(k){return SIRA.indexOf(k)<0&&AD[k]})).forEach(function(o){var D=j[o]||{},v=function(g,a){return(D[g]&&+D[g][a])||0},e=document.createElement('section');e.className='o';var h=document.createElement('h2');h.textContent=AD[o];e.appendChild(h);
+var saat=+new Date(Date.now()+108e5).toISOString().slice(11,13),s24=0,i;for(i=0;i<24;i++){var x=saat-i;s24+=v(gun(x<0?1:0),'s'+String((x+24)%24).padStart(2,'0'))}
+var h7=0,tg=0,ty=0;for(i=0;i<7;i++)h7+=v(gun(i),'k');Object.keys(D).forEach(function(g){tg+=v(g,'g');ty+=v(g,'y')});
+var b=document.createElement('div');b.className='b';b.append(kut('a',v(gun(0),'k'),'kişi bugün'),kut('',v(gun(1),'k'),'kişi dün'),kut('',s24,'giriş, son 24 saat'));e.appendChild(b);
+b=document.createElement('div');b.className='b';b.append(kut('',ty,'farklı kişi, toplam'),kut('',v(gun(0),'y'),'ilk kez gelen, bugün'),kut('',tg,'giriş, toplam'));e.appendChild(b);
+var G=document.createElement('div'),T=document.createElement('div'),m=1;G.className='g';T.className='t';G.style.marginTop='26px';for(i=13;i>=0;i--)m=Math.max(m,v(gun(i),'k'));for(i=13;i>=0;i--){var k=v(gun(i),'k'),c=document.createElement('i'),q=document.createElement('span');c.style.height=100*k/m+'%';if(!i)c.className='s';if(k){var u=document.createElement('em');u.textContent=k>999?Math.round(k/100)/10+'b':k;c.appendChild(u)}G.appendChild(c);q.textContent=+gun(i).slice(8);T.appendChild(q)}G.setAttribute('role','img');G.setAttribute('aria-label','Son 14 günde günlük kişi sayısı');e.append(G,T);
+var p=document.createElement('p');p.className='n';p.textContent='Son 14 gün, günlük kişi';e.appendChild(p);L.appendChild(e)})}
+function yukle(){fetch(U+'/sayac.json',{cache:'no-store'}).then(function(r){if(r.status===401||r.status===403){$('kur').hidden=false;$('l').hidden=true;$('z').textContent='Sayaç henüz açılmadı';return}if(!r.ok)throw 0;return r.json().then(function(j){$('kur').hidden=true;$('l').hidden=false;ciz(j||{});$('z').textContent='Son bakış '+new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+' · dakikada bir yenilenir'})}).catch(function(){$('z').textContent='Sayılar alınamadı. İnternetini kontrol et, birazdan tekrar denenecek.'})}
+$('kp').onclick=function(){var t=$('k').textContent,b=this,ok=function(){b.textContent='Kopyalandı'};(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(ok).catch(function(){var r=document.createRange();r.selectNodeContents($('k'));var s=getSelection();s.removeAllRanges();s.addRange(r);if(document.execCommand('copy'))ok()})};
+yukle();setInterval(function(){if(!document.hidden)yukle()},6e4);document.addEventListener('visibilitychange',function(){if(!document.hidden)yukle()});
+</script></body></html>

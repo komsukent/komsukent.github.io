@@ -1,5 +1,5 @@
 // Düzenli Oda: internetsiz de açılsın. İnternet varsa yeni sürümü alır, yoksa saklanan sürümle açar.
-const AD = 'duzenli-oda-1', DOSYA = ['./', 'manifest.json', 'icon-192.png'];
+const AD = 'duzenli-oda-2', DOSYA = ['./', 'manifest.json', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(AD).then(c => c.addAll(DOSYA)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('duzenli-oda-') && x !== AD).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
