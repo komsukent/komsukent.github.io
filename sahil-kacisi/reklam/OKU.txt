@@ -1,0 +1,3 @@
+Reklam resimlerini bu klasöre koy (en iyi boyut 1200x600, yatay JPG/PNG).
+Sonra config.js içindeki REKLAMLAR listesine yollarını yaz.
+Örnek: window.REKLAMLAR = ['reklam/reklam1.jpg'];

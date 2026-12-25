@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2bb3c0">
+<title>Sahil Kaçışı</title>
+<meta name="claude:search" content="Sahil kenarında geçen sonsuz koşu oyunu. Hamam böceği Kıpır, terlikli teyzeden kaçarken banklardan zıplar, tabelaların altından kayar, arabalardan ve bisikletlilerden kaçar, deniz kabuğu toplar. Günlük görevler, giriş takvimi, sandık ve kıyafet dolabı var. Subway Surfers benzeri endless runner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#2bb3c0;font-family:'Baloo 2',system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;touch-action:none;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+.btn{border:0;border-radius:18px;font:inherit;font-weight:800;cursor:pointer;color:#fff;padding:12px 18px;box-shadow:0 5px 0 rgba(0,0,0,.22);transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.22)}
+.b-or{background:linear-gradient(#ffb347,#ff7a2f)}.b-gr{background:linear-gradient(#5fd47a,#2ea84f)}.b-bl{background:linear-gradient(#5cc8ff,#2b8fd9)}.b-pk{background:linear-gradient(#ff8fc0,#ff4b8b)}.b-pu{background:linear-gradient(#b48cff,#7b4cd9)}.b-gy{background:linear-gradient(#9aa7b3,#6b7884)}.b-rd{background:linear-gradient(#ff6b6b,#e03131)}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+.pill{position:absolute;background:rgba(0,40,60,.38);backdrop-filter:blur(4px);border-radius:16px;padding:4px 12px;font-weight:800;display:flex;align-items:center;gap:6px;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+#hShell{left:12px;top:calc(12px + env(safe-area-inset-top));font-size:22px}
+#hScore{right:12px;top:calc(12px + env(safe-area-inset-top));font-size:24px;flex-direction:column;align-items:flex-end;gap:0;line-height:1.05}
+#hScore small{font-size:14px;opacity:.9}
+#hMult{left:12px;top:calc(56px + env(safe-area-inset-top));font-size:16px;background:rgba(255,120,40,.6)}
+#hPause{position:absolute;right:12px;top:calc(76px + env(safe-area-inset-top));pointer-events:auto;width:44px;height:44px;border-radius:14px;padding:0;font-size:20px}
+#hPow{position:absolute;left:12px;top:calc(96px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px}
+.pw{background:rgba(0,40,60,.45);border-radius:14px;padding:4px 10px;font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px;min-width:130px}
+.pw i{display:block;height:6px;border-radius:3px;background:#ffd23f;flex:1}
+#warn{position:absolute;left:50%;top:30%;transform:translateX(-50%);font-size:34px;font-weight:800;color:#fff;background:rgba(230,40,40,.8);padding:6px 20px;border-radius:20px;animation:blink .35s infinite alternate}
+@keyframes blink{from{opacity:1}to{opacity:.55}}
+#bubble{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#2b1608;font-weight:800;font-size:19px;padding:8px 14px;border-radius:18px;white-space:nowrap;box-shadow:0 4px 0 rgba(0,0,0,.2);pointer-events:none}
+#bubble:after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-10px;border:10px solid transparent;border-top-color:#fff;border-bottom:0}
+#pop{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:30px;font-weight:800;text-shadow:0 3px 0 rgba(0,0,0,.3);pointer-events:none;white-space:nowrap}
+.popin{animation:popin .9s ease-out forwards}
+@keyframes popin{0%{transform:translate(-50%,10px) scale(.6);opacity:0}20%{transform:translate(-50%,0) scale(1.15);opacity:1}80%{opacity:1}100%{transform:translate(-50%,-30px) scale(1);opacity:0}}
+#hint{position:absolute;left:50%;bottom:calc(16% + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:18px;font-weight:800;background:rgba(0,40,60,.45);padding:6px 16px;border-radius:16px;text-align:center;white-space:nowrap}
+/* Ekranlar */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+#menu{justify-content:space-between;background:linear-gradient(rgba(0,0,0,.0),rgba(0,0,0,0) 55%,rgba(0,30,50,.45))}
+.title{font-size:46px;line-height:.95;font-weight:800;text-align:center;text-shadow:0 4px 0 #e0602a,0 8px 0 rgba(0,0,0,.2);letter-spacing:1px;margin-top:4px}
+.title small{display:block;font-size:17px;text-shadow:0 2px 0 rgba(0,0,0,.25);letter-spacing:0;margin-top:6px;opacity:.95}
+.topbar{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chip{background:rgba(0,40,60,.4);border-radius:14px;padding:4px 12px;font-weight:800;font-size:17px;display:flex;align-items:center;gap:6px}
+.menuBottom{width:100%;max-width:520px;display:flex;flex-direction:column;gap:10px;align-items:center}
+#bPlay{font-size:34px;padding:12px 70px;border-radius:24px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%}
+.row .btn{flex:1;min-width:0;font-size:15px;padding:10px 6px;position:relative;line-height:1.1}
+.row .btn b{display:block;font-size:22px}
+.badge{position:absolute;top:-6px;right:-4px;background:#e03131;color:#fff;border-radius:12px;font-size:13px;padding:1px 7px;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+#charSel{display:flex;align-items:center;gap:10px;width:100%;max-width:520px}#charSel .btn{width:56px;height:56px;padding:0;font-size:24px;border-radius:18px;flex:none}#charSel>div{flex:1;text-align:center;background:rgba(0,40,60,.45);border-radius:18px;padding:6px 10px}#charSel b{display:block;font-size:26px;line-height:1.05}#charSel small{font-size:15px;opacity:.95}
+#weather{background:rgba(255,255,255,.9);color:#16414d;border-radius:16px;padding:6px 14px;font-weight:800;font-size:15px;text-align:center;max-width:520px}
+/* Modallar */
+.modal{position:fixed;inset:0;background:rgba(0,25,40,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.card{background:#fffaf0;color:#3a2410;border-radius:26px;width:100%;max-width:440px;max-height:88vh;overflow:auto;padding:18px;box-shadow:0 8px 0 rgba(0,0,0,.2);position:relative}
+.card h2{margin:0 0 10px;font-size:28px;text-align:center;color:#ff7a2f;line-height:1}
+.card .x{position:absolute;right:12px;top:10px;width:38px;height:38px;border-radius:12px;padding:0;font-size:20px}
+.task{background:#fff;border-radius:16px;padding:10px 12px;margin:8px 0;box-shadow:0 3px 0 rgba(0,0,0,.08);display:flex;gap:10px;align-items:center}
+.task .t{flex:1;font-weight:800;font-size:16px;line-height:1.15}
+.task .bar{height:10px;border-radius:5px;background:#eee;margin-top:6px;overflow:hidden}
+.task .bar i{display:block;height:100%;background:linear-gradient(90deg,#5fd47a,#2ea84f)}
+.task .r{font-weight:800;color:#ff7a2f;white-space:nowrap;font-size:15px}
+.task.done{background:#e8ffe9}
+.cal{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.day{background:#fff;border-radius:16px;padding:8px 4px;text-align:center;font-weight:800;font-size:14px;box-shadow:0 3px 0 rgba(0,0,0,.08);line-height:1.15}
+.day b{display:block;font-size:22px}
+.day.got{background:#d7f8dc;color:#2a7a3a}.day.today{outline:3px solid #ff7a2f}.day.big{grid-column:span 2}
+.skins{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.skin{background:#fff;border-radius:18px;padding:10px;text-align:center;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.08)}
+.skin .sw{height:56px;border-radius:14px;margin-bottom:6px;display:flex;align-items:center;justify-content:center;font-size:32px}
+.skin .btn{width:100%;padding:8px;font-size:15px;margin-top:6px}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.res div{background:#fff;border-radius:14px;padding:8px;text-align:center;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.08)}
+.res b{display:block;font-size:26px;color:#ff7a2f}
+.cent{text-align:center}
+.mt{margin-top:12px}
+.big{font-size:22px}
+#loading{position:fixed;inset:0;background:linear-gradient(#ffb36b,#ff7a59 45%,#2bb3c0);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:50}
+#loading .bar{width:min(320px,80vw);height:18px;background:rgba(255,255,255,.35);border-radius:10px;overflow:hidden;margin-top:18px}
+#loading .bar i{display:block;height:100%;width:0;background:#fff;border-radius:10px;transition:width .2s}
+#reviveTimer{height:8px;border-radius:4px;background:#ffe0c7;overflow:hidden;margin:10px 0}
+#reviveTimer i{display:block;height:100%;background:#ff7a2f}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16414d;color:#fff;padding:10px 18px;border-radius:16px;font-weight:800;z-index:60;box-shadow:0 4px 0 rgba(0,0,0,.2);text-align:center;max-width:90vw}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="loading"><div class="title">SAHİL<br>KAÇIŞI<small>Kıpır hazırlanıyor…</small></div><div class="bar"><i id="loadBar"></i></div></div>
+
+<div id="hud" class="hide">
+  <div class="pill" id="hShell">🐚 <span id="hShellN">0</span></div>
+  <div class="pill" id="hMult">x<span id="hMultN">1</span></div>
+  <div class="pill" id="hScore"><span id="hScoreN">0</span><small><span id="hDist">0</span> m</small></div>
+  <button class="btn b-bl" id="hPause">❚❚</button>
+  <div id="hPow"></div>
+  <div id="warn" class="hide">👡 TERLİK!</div>
+  <div id="bubble" class="hide"></div>
+  <div id="pop"></div>
+  <div id="hint" class="hide"></div>
+</div>
+
+<div id="menu" class="screen hide">
+  <div class="topbar">
+    <div class="chip">🐚 <span id="mShell">0</span></div>
+    <div class="chip">🏆 <span id="mBest">0</span></div>
+    <button class="btn b-gy" id="bSound" style="padding:6px 12px;font-size:18px">🔊</button>
+  </div>
+  <div class="title">SAHİL<br>KAÇIŞI<small>Terlikli teyzeden kaç, kabukları topla!</small></div>
+  <div style="flex:1"></div>
+  <div class="menuBottom">
+    <div id="charSel"><button class="btn b-or" id="cPrev">◀</button><div><b id="cName">Kıpır</b><small id="cDesc"></small></div><button class="btn b-or" id="cNext">▶</button></div>
+    <div id="weather"></div>
+    <button class="btn b-or" id="bPlay">OYNA</button>
+    <div class="row">
+      <button class="btn b-gr" id="bTasks"><b>📋</b>Görevler<span class="badge hide" id="tBadge"></span></button>
+      <button class="btn b-pu" id="bCal"><b>📅</b>Takvim<span class="badge hide" id="cBadge">!</span></button>
+      <button class="btn b-pk" id="bChest"><b>🎁</b><span id="chestTxt">Sandık</span><span class="badge hide" id="chBadge">!</span></button>
+      <button class="btn b-bl" id="bWard"><b>👕</b>Dolap</button>
+    </div>
+    <div class="row"><a class="btn b-gy" href="../giris.html" style="text-decoration:none;text-align:center;flex:none;padding:8px 18px;font-size:15px">← Diğer oyunlar</a></div>
+  </div>
+</div>
+
+<div id="modal" class="modal hide"><div class="card" id="mcard"></div></div>
+<div id="toast" class="hide"></div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="config.js"></script>
+<script src="game.js"></script>
+<script src="../sayac.js" data-oyun="sahil" async></script>
+</body>
+</html>
