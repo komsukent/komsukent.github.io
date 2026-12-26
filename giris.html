@@ -42,7 +42,7 @@ document.getElementById('kk').addEventListener('click',function(){try{sessionSto
 // 7. karta kaç kere basıldı (sadece sayı)
 document.getElementById('yed').addEventListener('click',function(){try{if(location.hostname!=='komsukent.github.io'&&!window.__SAYAC)return;var g=new Date(Date.now()+108e5).toISOString().slice(0,10),b={'.sv':{increment:1}},p={g:b};if(localStorage.getItem('sayac_yedinci')!==g){p.k=b;localStorage.setItem('sayac_yedinci',g)}fetch((window.__SAYAC||'https://komsukent-default-rtdb.europe-west1.firebasedatabase.app')+'/sayac/yedinci/'+g+'.json?print=silent',{method:'PATCH',body:JSON.stringify(p),keepalive:true})}catch(e){}});
 </script>
-<script src="siralama.js?v=3"></script>
+<script src="siralama.js?v=4"></script>
 <script>// taç: geçen haftanın birincisi; yoksa bu haftanın lideri. Sıralama kapalıysa görünmez.
 if(window.SR)Promise.all([SR.birinci(),SR.liste(SR.hafta())]).then(function(r){var t=document.getElementById('taht'),b=r[0],l=r[1][0],y=t.querySelectorAll('b,small');if(b){t.querySelector('em').textContent='👑';y[0].textContent='@'+b.n;y[1].textContent='Haftanın Komşusu · '+SR.f(b.p)+' m koştu'}else{y[0].textContent=l?'Lider: @'+l.n:'Haftanın Yarışı';y[1].textContent=l?SR.OYUNAD+'’nda '+SR.f(l.p)+' m · Geçebilir misin?':SR.OYUNAD+'’nda en uzağa koş, ismin burada yazsın!'}t.hidden=false;t.onclick=function(){SR.ac()}}).catch(function(){});
 </script></body></html>
