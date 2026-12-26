@@ -21,6 +21,8 @@ b{display:block;font-size:clamp(25px,7vw,34px);line-height:1}small{font-size:16p
 i{font-style:normal;flex:none;background:#fff;font-size:20px;padding:11px 22px;border-radius:26px}.k i{color:#14549f}.d i{color:#a8431a}.b div{background:#1b7a6e}.b i{color:#14655b}.c div{background:#2f7d32}.c i{color:#256428}.s div{background:#0e8fa8}.s i{color:#0b6f83}.w div{background:#6a3fc0}.w i{color:#4f2a9c}.w b{font-size:clamp(20px,5.7vw,34px)}.w small{font-size:15px}.y{position:absolute;z-index:1;left:14px;top:14px;background:#ffd23f;color:#472012;border-radius:16px;padding:4px 14px}
 @media(min-width:760px){main{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;max-height:760px}}
 @media(prefers-reduced-motion:reduce){a{transition:none}}
+.q{background:#6a2fd0;isolation:isolate}.q:before{content:'?';position:absolute;inset:0 0 82px;display:grid;place-items:center;font-size:92px;line-height:1;color:#ffd23f;text-shadow:0 6px 0 #3b1585;animation:sal 2.4s ease-in-out infinite;z-index:-1}.q div{background:#4a1c9e}.q i{color:#4a1c9e;padding:11px 16px}.q b{font-size:clamp(20px,5.9vw,32px)}.q small{font-size:15px}@keyframes sal{50%{transform:rotate(9deg) scale(1.07)}}
+@media(min-width:760px){.q{grid-column:1/-1}main{max-height:980px}}@media(prefers-reduced-motion:reduce){.q:before{animation:none}}
 </style></head><body>
 <h1>Ne oynamak istersin?</h1>
 <main>
@@ -30,8 +32,11 @@ i{font-style:normal;flex:none;background:#fff;font-size:20px;padding:11px 22px;b
 <a class="s" href="sahil-kacisi/"><img src="sahil-kacisi/kapak.jpg" alt=""><span class="y">Yeni</span><div><span><b>Sahil Kaçışı</b><small>Terlikli teyzeden kaç!</small></span><i>Oyna</i></div></a>
 <a class="w" href="kelime-baloncuklari/"><img src="kelime-baloncuklari/kapak.jpg" alt=""><span class="y">Yeni</span><div><span><b>Kelime Baloncukları</b><small>Benzer kelimeleri birleştir</small></span><i>Oyna</i></div></a>
 <a class="b" href="dogra-bakalim/"><img src="dogra-bakalim/kapak.jpg" alt=""><span class="y">Yeni</span><div><span><b>Doğra Bakalım</b><small>Kes, tencereye düşür</small></span><i>Oyna</i></div></a>
+<a class="q" id="yed" href="https://www.instagram.com/share/DyDKpPC2q"><div><span><b>7. oyun ne gelsin?</b><small>Fikrini videoya yorum yaz</small></span><i>Yorum yaz</i></div></a>
 </main>
 <script>
 // Linkteki ek bilgiler (reklam/takip kodları) Komşukent'e aynen taşınır
 document.getElementById('kk').addEventListener('click',function(){try{sessionStorage.setItem('kk_oyun','1')}catch(e){}try{var q=new URLSearchParams(location.search);q.set('oyun','komsukent');this.href='index.html?'+q}catch(e){}});
+// 7. karta kaç kere basıldı (sadece sayı)
+document.getElementById('yed').addEventListener('click',function(){try{if(location.hostname!=='komsukent.github.io'&&!window.__SAYAC)return;var g=new Date(Date.now()+108e5).toISOString().slice(0,10),b={'.sv':{increment:1}},p={g:b};if(localStorage.getItem('sayac_yedinci')!==g){p.k=b;localStorage.setItem('sayac_yedinci',g)}fetch((window.__SAYAC||'https://komsukent-default-rtdb.europe-west1.firebasedatabase.app')+'/sayac/yedinci/'+g+'.json?print=silent',{method:'PATCH',body:JSON.stringify(p),keepalive:true})}catch(e){}});
 </script></body></html>

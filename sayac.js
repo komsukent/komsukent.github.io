@@ -13,4 +13,10 @@ fetch(U+'/sayac/'+o+'.json?print=silent',{method:'PATCH',body:JSON.stringify(p),
 say();
 document.addEventListener('visibilitychange',function(){kez=0;say()}); /* oyun açık kalıp sonra geri dönülürse */
 addEventListener('online',function(){kez=0;say()});
+/* aktif süre: ekran açıkken ve son bir dakikada dokunulmuşsa işler, her dolan dakika +1 yazılır */
+var B='sayacs_'+o,dok=Date.now(),son=Date.now(),bir=0,yol=false;
+try{bir=Math.min(6e4,Math.max(0,+localStorage.getItem(B)||0))}catch(e){}
+['pointerdown','pointermove','touchstart','touchmove','mousedown','keydown','wheel'].forEach(function(e){addEventListener(e,function(){dok=Date.now()},{capture:true,passive:true})});
+setInterval(function(){var n=Date.now(),f=n-son;son=n;if(document.hidden||f>15e3||f<0||n-dok>6e4)return;bir+=f;try{localStorage.setItem(B,Math.min(bir,6e4))}catch(e){}
+if(bir<6e4||yol)return;yol=true;fetch(U+'/sayac/'+o+'/'+new Date(n+108e5).toISOString().slice(0,10)+'.json?print=silent',{method:'PATCH',body:'{"s60":{".sv":{"increment":1}}}',keepalive:true}).then(function(r){yol=false;if(r.ok){bir=Math.max(0,bir-6e4);try{localStorage.setItem(B,Math.min(bir,6e4))}catch(e){}}},function(){yol=false})},5e3);
 }catch(e){}})();
