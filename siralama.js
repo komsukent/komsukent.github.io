@@ -57,7 +57,14 @@ const KKF = (() => {
   const snap = s => { if (!s || typeof s.val !== 'function') return s; let done = false, val; return new Proxy(s, { get(t, p) { if (p === 'val') return () => { if (!done) { val = t.val(); try { val = deep(val, t.key, 0); } catch (e) { } done = true; } return val; }; const x = t[p]; return typeof x === 'function' ? x.bind(t) : x; } }); };
   return { badName, text, html, name, deep, snap };
 })();
-var kotu=function(n){return KKF.badName(String(n).replace(/[._]+/g,' '))||KKF.badName(n)};
+/* yarış listesi için sıkı ek filtre: bahis adları (…bet, …jet, bahis, slot…) ve noktayla, rakamla gizlenmiş küfürler */
+var IYI=/sohbet|muhabbet|muhabet|rekabet|isabet|tibet|diyabet|eli[sz]abeth?|alfabet|alphabet|musibet|nobet|elbette?|serbet|akibet|nisbet|necabet|heybet|bet(?:ul|us(?:h)?(?![a-z])|os(?![a-z])|ty|y(?![a-z])|t?ina|ti(?!l)|im|on(?!win|bah|bet)|igul|[aho](?![a-z])|sy|nur|can(?!l)|t?er)|jet(?:ta|a(?![a-z])|ski|gil)|objet|projet/g,
+EK='(?:$|[0-9._]|li|ci|cu|lik|giris|tr|com|net|win|spor|sport|guncel|resmi|bonus|canli|link|adres|turk|vip|oyna|kazan|king|park|pas|sat|son|boo|ist|gar|kom|ex|on|in|bet|jet|casino|slot|para|tv|matik|uye)',
+KUM=new RegExp('(?:bet|jet)'+EK+'|(?:^|[._0-9])(?:bet|jet)|bahis|bahsi?s|bahseg|casin|kasin|kazino|kumar|slot|rulet|poker|iddaa|jackpot|bonus|bonanza|freespin|aviator|tipster|banko|kupon|blackjack|barbut|(?:^|[._0-9])(?:got|gotu|pic|amk|aq)(?:$|[._0-9])'),
+SAYI={0:'o',1:'i',3:'e',4:'a',5:'s',7:'t',8:'b'};
+var kumar=function(n){var c=n.replace(/[^a-z0-9]/g,''),L=function(x){return x.replace(/[0134578]/g,function(r){return SAYI[r]})};
+return[n,c,L(n),L(c),L(n.replace(/\d+$/,'')),L(c.replace(/\d+$/,''))].some(function(x){x=x.replace(IYI,'~');return KUM.test(x)||KUM.test(x.replace(/([a-z])\1+/g,'$1').replace(IYI,'~'))})};
+var kotuB={},kotu=function(n){n=String(n).toLowerCase();if(n in kotuB)return kotuB[n];var d=n.replace(/[._]+/g,' ');return kotuB[n]=kumar(n)||KKF.badName(d)||KKF.badName(n)||KKF.badName(n.replace(/[._]/g,''))||KKF.badName(d.replace(/\d+/g,' ').trim())};
 var hafta=function(){return Math.floor((Date.now()+OF)/HF)},bas=function(w){return w*HF-OF};
 var L={get:function(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:function(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 var f=function(n){return Math.floor(n).toLocaleString('tr-TR')},$c=function(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -74,7 +81,7 @@ var yeni=function(){return form('https://identitytoolkit.googleapis.com/v1/accou
 if(!a||!a.r)return yeni();
 return form('https://securetoken.googleapis.com/v1/token?key='+KEY,'grant_type=refresh_token&refresh_token='+encodeURIComponent(a.r),'application/x-www-form-urlencoded').then(function(j){L.set('sr_a',{r:j.refresh_token,u:j.user_id});return tok={i:j.id_token,u:j.user_id,z:Date.now()+3e6}},function(e){if(e&&e.error){L.set('sr_a',null);return yeni()}throw e})}
 function yaz(w,m,v){return giris().then(function(t){return fetch(U+'/siralama/'+OYUN+'/'+w+'/'+t.u+'.json?print=silent&auth='+t.i,{method:m,body:v?JSON.stringify(v):undefined}).then(function(r){if(!r.ok)throw{red:r.status};delete on[w]})})}
-var isim=function(){return L.get('sr_n')},enIyi=function(){var b=L.get('sr_b');return b&&b.w===hafta()?b:null};
+var isim=function(){var n=L.get('sr_n');return n&&!kotu(n)?n:null},enIyi=function(){var b=L.get('sr_b');return b&&b.w===hafta()?b:null};
 /* koşu bitince: haftalık en iyisiyse ve katıldıysa gönderir */
 function kosu(m,s){m=Math.floor(m);s=Math.ceil(s);if(m<1)return Promise.resolve(null);var w=hafta(),b=enIyi();if(!b||m>b.p){b={w:w,p:m,s:s,g:0};L.set('sr_b',b)}return gonder()}
 function gonder(){var b=enIyi(),n=isim();if(!n||!b)return Promise.resolve(null);var is=b.g?Promise.resolve():yaz(b.w,'PUT',{n:n,p:b.p,s:b.s,t:{'.sv':'timestamp'}}).then(function(){b.g=1;L.set('sr_b',b)});return is.then(function(){return liste(b.w,1)}).then(function(l){var i=l.map(function(x){return x.n}).indexOf(n);return{p:b.p,sira:i+1,liste:l}})}
@@ -99,9 +106,9 @@ if(isim()){var ik=$c('div','ikl');J.append($c('p','','Yarışta adın: @'+isim()
 c.onclick=function(){if(c.dataset.e!=='1'){c.dataset.e='1';c.textContent='Emin misin? Çık';return}c.disabled=true;yaz(w,'DELETE').then(function(){L.set('sr_n',null);var b=enIyi();if(b){b.g=0;L.set('sr_b',b)}ciz(S,'Listeden çıktın.')},function(){c.disabled=false;c.textContent='Olmadı, tekrar dene'})};ik.append(d,c);J.append(ik);oyna(J)}else katil(J);
 function katil(J){J.textContent='';var h=$c('div','ht'),i=$c('input'),k=$c('button','',isim()?'Kaydet':'Yarışa katıl'),n=$c('small','','Kullanıcı adın ve kaç metre koştuğun listede herkese görünür. İstediğin an çıkabilirsin. Kazanırsan bu Instagram hesabından @komsukent’e yazman yeterli. Başkasının adını yazma. ');var a=$c('a','','Gizlilik');a.href=(location.pathname.indexOf(YOL)>=0?'../':'')+'gizlilik.html';a.target='_blank';a.rel='noopener';n.append(a);
 i.placeholder='Instagram kullanıcı adın';i.maxLength=31;i.autocomplete='off';i.setAttribute('autocapitalize','none');i.spellcheck=false;i.setAttribute('aria-label','Instagram kullanıcı adın');i.value=isim()||'';k.style.width='100%';h.setAttribute('role','alert');J.append(o,i,n,h,k);
-var git=function(){var v=i.value.trim().replace(/^@+/,'').toLowerCase();if(!/^[a-z0-9._]{2,30}$/.test(v)){h.textContent='Instagram’daki gibi yaz: harf, rakam, nokta ve alt çizgi olur. Boşluk ve Türkçe harf olmaz.';return}if(kotu(v)||/^(komsukent|komsu_?kent.*|admin|instagram)$/.test(v)){h.textContent='Bu isim kullanılamıyor, başka bir isim yaz.';return}
+var git=function(){var v=i.value.trim().replace(/^@+/,'').toLowerCase();if(!/^[a-z0-9._]{2,30}$/.test(v)){h.textContent='Instagram’daki gibi yaz: harf, rakam, nokta ve alt çizgi olur. Boşluk ve Türkçe harf olmaz.';return}if(kotu(v)||/^(komsukent|komsu_?kent.*|admin|instagram)$/.test(v)){h.textContent='Küfürlü ya da bahis çağrıştıran isimler kullanılamaz, başka bir isim yaz.';return}
 k.disabled=true;k.textContent='Kaydediliyor…';var es=isim();L.set('sr_n',v);var b=enIyi();if(b){b.g=0;L.set('sr_b',b)}gonder().then(function(r){ciz(S,r?(r.sira?'Tamamdır, '+r.sira+'. sıradasın! 🎉':'Tamamdır, listedesin!'):'Katıldın! Şimdi koş, en iyi mesafen kendiliğinden yazılır.')},function(e){L.set('sr_n',es);k.disabled=false;k.textContent='Tekrar dene';h.textContent=e&&e.red?'Şu an kaydedilemedi. Telefonunun saati doğru mu? Birazdan tekrar dene.':'Bağlantı kurulamadı. İnternetini kontrol et.'})};
 k.onclick=git;i.onkeydown=function(e){if(e.key==='Enter')git()};if(!isim())return;i.focus()}
 function oyna(J){if(location.pathname.indexOf(YOL)>=0)return;var b=$c('button','','Koşmaya başla');b.style.cssText='width:100%;margin-top:10px';b.onclick=function(){location.href=YOL};J.append(b)}}
-return{ac:ac,kosu:kosu,liste:liste,birinci:birinci,hafta:hafta,ILK:ILK,isim:isim,f:f,OYUNAD:OYUNAD}
+return{kotu:kotu,ac:ac,kosu:kosu,liste:liste,birinci:birinci,hafta:hafta,ILK:ILK,isim:isim,f:f,OYUNAD:OYUNAD}
 })();
