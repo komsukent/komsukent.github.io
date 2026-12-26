@@ -58,7 +58,7 @@ const KKF = (() => {
   return { badName, text, html, name, deep, snap };
 })();
 /* yarış listesi için sıkı ek filtre: bahis adları (…bet, …jet, bahis, slot…) ve noktayla, rakamla gizlenmiş küfürler */
-var IYI=/sohbet|muhabbet|muhabet|rekabet|isabet|tibet|diyabet|eli[sz]abeth?|alfabet|alphabet|musibet|nobet|elbette?|serbet|akibet|nisbet|necabet|heybet|bet(?:ul|us(?:h)?(?![a-z])|os(?![a-z])|ty|y(?![a-z])|t?ina|ti(?!l)|im|on(?!win|bah|bet)|igul|[aho](?![a-z])|sy|nur|can(?!l)|t?er)|jet(?:ta|a(?![a-z])|ski|gil)|objet|projet/g,
+var IYI=/bet(?:ul|us(?:h)?(?![a-z])|igul|ty|t?ina|nur)|jet(?:ta|a(?![a-z])|ski)/g,
 EK='(?:$|[0-9._]|li|ci|cu|lik|giris|tr|com|net|win|spor|sport|guncel|resmi|bonus|canli|link|adres|turk|vip|oyna|kazan|king|park|pas|sat|son|boo|ist|gar|kom|ex|on|in|bet|jet|casino|slot|para|tv|matik|uye)',
 KUM=new RegExp('(?:bet|jet)'+EK+'|(?:^|[._0-9])(?:bet|jet)|bahis|bahsi?s|bahseg|casin|kasin|kazino|kumar|slot|rulet|poker|iddaa|jackpot|bonus|bonanza|freespin|aviator|tipster|banko|kupon|blackjack|barbut|(?:^|[._0-9])(?:got|gotu|pic|amk|aq)(?:$|[._0-9])'),
 SAYI={0:'o',1:'i',3:'e',4:'a',5:'s',7:'t',8:'b'};
