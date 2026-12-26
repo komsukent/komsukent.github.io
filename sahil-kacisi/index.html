@@ -118,7 +118,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2bb3c0;font-family:'B
       <button class="btn b-pk" id="bChest"><b>🎁</b><span id="chestTxt">Sandık</span><span class="badge hide" id="chBadge">!</span></button>
       <button class="btn b-bl" id="bWard"><b>👕</b>Dolap</button>
     </div>
-    <div class="row"><a class="btn b-gy" href="../giris.html" style="text-decoration:none;text-align:center;flex:none;padding:8px 18px;font-size:15px">← Diğer oyunlar</a></div>
+    <div class="row"><a class="btn b-gy" href="../giris.html" style="text-decoration:none;text-align:center;flex:none;padding:8px 18px;font-size:15px">← Diğer oyunlar</a><button class="btn b-pu hide" id="bSira" style="flex:none;padding:8px 18px;font-size:15px">🏆 Sıralama</button></div>
   </div>
 </div>
 
@@ -128,7 +128,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2bb3c0;font-family:'B
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="config.js"></script>
+<script src="../siralama.js"></script>
 <script src="game.js"></script>
+<script>window.SR&&SR.liste(SR.hafta()).then(function(){var b=document.getElementById("bSira");b.classList.remove("hide");b.onclick=function(){SR.ac()}}).catch(function(){})</script>
 <script src="../sayac.js" data-oyun="sahil" async></script>
 </body>
 </html>

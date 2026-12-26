@@ -332,7 +332,9 @@ function makeAds(){
     g=>{g.fillStyle='#fff6e0';g.fillRect(0,0,1024,512);g.fillStyle='#2bb3c0';g.fillRect(0,0,1024,120);txt(g,'SAHİL KOŞUSU',512,62,76,'#fff');txt(g,'Her gün yeni görev!',512,250,96,'#ff7a2f');txt(g,'Takvimini kaçırma 📅',512,380,64,'#16414d')}
   ];
   defs.forEach(d=>ADS.push(new THREE.MeshBasicMaterial({map:adCanvas(d)})));
+  srPano(ADS[3]);
 }
+function srPano(m){if(!window.SR)return;SR.birinci().then(b=>{if(!b)return;const c=g=>{const gr=g.createLinearGradient(0,0,1024,512);gr.addColorStop(0,'#6a2fd0');gr.addColorStop(1,'#a13fd0');g.fillStyle=gr;g.fillRect(0,0,1024,512);txt(g,'👑 HAFTANIN KOMŞUSU',512,110,78,'#ffd23f');txt(g,'@'+b.n,512,262,118,'#fff',940);txt(g,SR.f(b.p)+' metre koştu!',512,410,70,'#ffe9a3')};if(m){c(m.map.image.getContext('2d'));m.map.needsUpdate=true}else ADS.push(new THREE.MeshBasicMaterial({map:adCanvas(c)}))}).catch(()=>{})}
 function nextAd(){const m=ADS[adIdx%ADS.length];adIdx++;return m}
 /* ---------------- OYUNCU ---------------- */
 let kip,kr,kipShadow,teyze,tr,doktor,dr,board;
@@ -817,7 +819,7 @@ function animWorld(dt){
 let kemer=null,fans=[],confetti=null,confT=0,outlineMat=null;
 function startRun(){
   initAudio();closeModal();ensureDay();
-  resetRun();
+  resetRun();P.srT=performance.now();
   if(S.tickets.kaykay>0){S.tickets.kaykay--;P.pow.kaykay=POW.kaykay.d;board.visible=true;toast('🛹 Başlangıç kaykayı takıldı!')}
   G.state='intro';G.introT=0;G.cd=-1;G.revivePanel=false;G.doc=null;
   $('menu').classList.add('hide');$('hud').classList.remove('hide');
@@ -877,12 +879,18 @@ function gameOver(){
   $('hud').classList.add('hide');
   openModal(`<h2>${newBest?'🏆 YENİ REKOR!':'Teyze yakaladı! 👡'}</h2>
    <div class="res"><div>Puan<b>${Math.floor(P.score).toLocaleString('tr-TR')}</b></div><div>Mesafe<b>${Math.floor(P.dist)} m</b></div><div>Kabuk<b>🐚 ${sh}</b></div><div>Rekor<b>${S.best.toLocaleString('tr-TR')}</b></div></div>
+   <div id="srSon" class="cent" style="font-weight:800;margin:4px 0 8px"></div>
    ${tasksHtml(true)}
    <button class="btn b-or big mt" id="goAgain" style="width:100%">TEKRAR KOŞ</button>
    <button class="btn b-bl mt" id="goMenu" style="width:100%">Menü</button>`,true);
   $('goAgain').onclick=()=>{sfx('click');startRun()};
   $('goMenu').onclick=()=>{sfx('click');showMenu()};
+  srSonuc(P.dist,(performance.now()-(P.srT||0))/1000);
 }
+/* haftalık sıralama (../siralama.js) */
+function srSonuc(m,s){if(!window.SR)return;const e=$('srSon'),g=SR.kosu(m,s);
+  SR.liste(SR.hafta()).then(()=>{if(!e.isConnected)return;const b=document.createElement('button');b.className='btn b-pu';b.style.cssText='width:100%;margin-top:6px;font-size:18px;padding:10px';b.textContent=SR.isim()?'🏆 Haftanın Sıralaması':'🏆 Haftanın yarışına katıl';b.onclick=()=>{sfx('click');SR.ac()};e.append(b);
+    return g.then(r=>{if(r&&e.isConnected)e.prepend(r.sira?`Bu hafta ${r.sira}. sıradasın! En iyin ${SR.f(r.p)} m`:`Bu haftaki en iyin ${SR.f(r.p)} m`)})}).catch(()=>{});g.catch(()=>{})}
 function showMenu(){
   closeModal();ensureDay();G.state='menu';G.menuPhase=0;resize();
   if(P){obstacles.forEach(o=>release(o));obstacles.length=0;coins.forEach(c=>releaseCoin(c));coins.length=0;pickups.forEach(p=>scene.remove(p.o));pickups.length=0;terlikP&&(scene.remove(terlikP.o),terlikP=null)}

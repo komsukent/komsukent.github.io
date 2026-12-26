@@ -23,8 +23,10 @@ i{font-style:normal;flex:none;background:#fff;font-size:20px;padding:11px 22px;b
 @media(prefers-reduced-motion:reduce){a{transition:none}}
 .q{background:#6a2fd0;isolation:isolate}.q:before{content:'?';position:absolute;inset:0 0 82px;display:grid;place-items:center;font-size:92px;line-height:1;color:#ffd23f;text-shadow:0 6px 0 #3b1585;animation:sal 2.4s ease-in-out infinite;z-index:-1}.q div{background:#4a1c9e}.q i{color:#4a1c9e;padding:11px 16px}.q b{font-size:clamp(20px,5.9vw,32px)}.q small{font-size:15px}@keyframes sal{50%{transform:rotate(9deg) scale(1.07)}}
 @media(min-width:760px){.q{grid-column:1/-1}main{max-height:980px}}@media(prefers-reduced-motion:reduce){.q:before{animation:none}}
+#taht{border:0;width:100%;max-width:1000px;margin:0 auto;border-radius:26px;background:linear-gradient(90deg,#ffd23f,#ffab2e);color:#472012;font:inherit;text-align:left;padding:11px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;min-height:64px}#taht[hidden]{display:none}#taht em{font-style:normal;font-size:34px;line-height:1}#taht span{flex:1;min-width:0}#taht b{font-size:clamp(19px,5.6vw,26px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}#taht small{font-size:15px;margin:0}#taht i{background:#472012;color:#ffd23f;font-size:16px;padding:9px 14px}#taht:focus-visible{outline:4px solid #fff;outline-offset:2px}
 </style></head><body>
 <h1>Ne oynamak istersin?</h1>
+<button id="taht" type="button" hidden><em>🏆</em><span><b></b><small></small></span><i>Bak</i></button>
 <main>
 <a class="k" id="kk" href="index.html?oyun=komsukent"><img src="komsukent-kapak.jpg" alt=""><div><span><b>Komşukent</b><small>Ev al, iş kur, şehirde yaşa</small></span><i>Oyna</i></div></a>
 <a class="d" href="duzenli-oda/"><img src="duzenli-oda/kapak.jpg" alt=""><div><span><b>Düzenli Oda</b><small>Dağınık odayı topla</small></span><i>Oyna</i></div></a>
@@ -39,4 +41,8 @@ i{font-style:normal;flex:none;background:#fff;font-size:20px;padding:11px 22px;b
 document.getElementById('kk').addEventListener('click',function(){try{sessionStorage.setItem('kk_oyun','1')}catch(e){}try{var q=new URLSearchParams(location.search);q.set('oyun','komsukent');this.href='index.html?'+q}catch(e){}});
 // 7. karta kaç kere basıldı (sadece sayı)
 document.getElementById('yed').addEventListener('click',function(){try{if(location.hostname!=='komsukent.github.io'&&!window.__SAYAC)return;var g=new Date(Date.now()+108e5).toISOString().slice(0,10),b={'.sv':{increment:1}},p={g:b};if(localStorage.getItem('sayac_yedinci')!==g){p.k=b;localStorage.setItem('sayac_yedinci',g)}fetch((window.__SAYAC||'https://komsukent-default-rtdb.europe-west1.firebasedatabase.app')+'/sayac/yedinci/'+g+'.json?print=silent',{method:'PATCH',body:JSON.stringify(p),keepalive:true})}catch(e){}});
+</script>
+<script src="siralama.js"></script>
+<script>// taç: geçen haftanın birincisi; yoksa bu haftanın lideri. Sıralama kapalıysa görünmez.
+if(window.SR)Promise.all([SR.birinci(),SR.liste(SR.hafta())]).then(function(r){var t=document.getElementById('taht'),b=r[0],l=r[1][0],y=t.querySelectorAll('b,small');if(b){t.querySelector('em').textContent='👑';y[0].textContent='@'+b.n;y[1].textContent='Haftanın Komşusu · '+SR.f(b.p)+' m koştu'}else{y[0].textContent=l?'Lider: @'+l.n:'Haftanın Yarışı';y[1].textContent=l?SR.OYUNAD+'’nda '+SR.f(l.p)+' m · Geçebilir misin?':SR.OYUNAD+'’nda en uzağa koş, ismin burada yazsın!'}t.hidden=false;t.onclick=function(){SR.ac()}}).catch(function(){});
 </script></body></html>
